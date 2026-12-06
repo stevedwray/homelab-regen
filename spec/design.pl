@@ -1,0 +1,17 @@
+% How the lab is built and operated. These are part of the spec: follow them, do not redesign them.
+
+% requirement(Id, What must be true)
+requirement(one_guest,   'create, change or destroy one guest without touching any other').
+requirement(guest_group, 'do the same for a group of guests (a tier or a named set), in dependency order').
+
+% decision(Id, What is used)
+decision(infrastructure, 'Terragrunt over a shared Terraform module: one unit, with its own state, per guest and node').
+decision(orchestration,  'scripts/provision.sh runs one or more stacks (--stack, repeatable) or a tier (--tier), on top of Terragrunt').
+decision(configuration,  'Terraform creates the guest and its inventory; Ansible configures what is inside it').
+
+% meets(Decision, Requirement)
+meets(infrastructure, one_guest).
+meets(orchestration, guest_group).
+
+% reason(Decision, Why)
+reason(infrastructure, 'plain Terraform could not work with one container at a time as well as with groups of containers').

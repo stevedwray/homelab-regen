@@ -1,5 +1,6 @@
 :- dynamic observed/3.
 :- discontiguous needs/3, breaks/4.
+:- consult(design).
 :- consult(services).
 :- consult(step_ca).
 :- consult(environment).

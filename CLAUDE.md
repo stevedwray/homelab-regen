@@ -9,5 +9,6 @@ This repository is the specification of a homelab's critical infrastructure, in 
   A sentence that mixes the two is split. Before saying the spec does not record something, search the facts for it, including the text of `step/3`, `caution/2` and `smoke_test/2`.
 - If the spec cannot answer something, say so. Do not guess a value and present it as fact.
 - To change the design, change the facts or rules in `spec/`, then run `python3 -m unittest test_spec`. Ask before changing what a service needs or what a bootstrap exception breaks.
+- `spec/design.pl` holds requirements and settled decisions. Code must follow them; query them before designing anything (`./ask.sh 'decision(D, What)'`).
 - To produce code from the spec, follow docs/process.md: output goes in a separate directory with a `GAPS.md`.
 - Never write secrets, or any other environment's addresses, domain or root certificate, into this repo.

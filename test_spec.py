@@ -35,6 +35,9 @@ class SpecTest(unittest.TestCase):
     def test_before_openbao_is_only_step_ca(self):
         self.assertEqual(ask("before(openbao, P)"), "before(openbao,[step_ca])")
 
+    def test_every_requirement_is_met_by_a_decision(self):
+        self.assertEqual(ask("requirement(R, _), \\+ meets(_, R)"), "false")
+
     def test_output_check(self):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "stack.yaml"
