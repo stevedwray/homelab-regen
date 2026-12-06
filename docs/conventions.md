@@ -15,7 +15,7 @@ The builder's output must fit a repository with these conventions. Paths are rel
 | `terraform/lxc/flows/guests.yaml` | One entry per guest that has a firewall file (name, node, vmid, zone, blocking) |
 | `.env.<node>` additions | Non-secret variable names and values for the new guest (below) |
 
-Generated files (`inventory.yml`, `inventory.generated.yml`, `generated/*.fw`) are not written by hand.
+Generated files (`inventory.yml`, `inventory.generated.yml`, `generated/*.fw`) are not written by hand. After adding a flow record or guest, the target repository regenerates `generated/*.fw` with `python3 scripts/firewall_sim_rules.py --write`; that is an integration step, not part of the builder's output.
 
 ## stack.yaml fields
 
@@ -84,7 +84,7 @@ flows:
   from: <a stack hostname or a nodes.yaml name>
   service: <a `provides` service id of the destination>   # or protocol + port
   why: <reason>
-  status: approved            # carried-over | approved; a new record is approved only with evidence
+  status: approved            # carried-over | approved; approved needs the operator's approval in evidence. If flow_status/4 says otherwise, write that
   trigger: runtime            # runtime | deploy-time | scheduled | on-demand
   evidence:
   - <where this came from>

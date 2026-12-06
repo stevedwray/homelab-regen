@@ -2,6 +2,8 @@
 
 By the reviewer, against this spec, the lab's real repository and the live environment. None of it is applied.
 
+The current phase is a mock-up (`phase/2`): the output is judged as code for review and as a test of the spec, not for readiness to deploy.
+
 ## Mechanical checks
 
 0. **Wiring:** every `wiring/3` item is delivered as an addition, and its cautions are stated.

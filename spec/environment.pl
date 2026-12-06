@@ -16,6 +16,9 @@ value(step_ca, ca_dns_name, 'step-ca-2').
 value(step_ca, root_cert_output, 'certs/homelab-root.step-ca-2.crt').
 % flow_in(Service, From, ProvidedService, Why): the only inbound connections to allow.
 flow_in(step_ca, workstation, 'step-ca-acme', 'operator smoke test').
+% The operator has NOT approved this flow. flow_status/4 is what the record's status field must say.
+% The target repository rejects 'proposed', which is intended while this is a mock-up.
+flow_status(step_ca, workstation, 'step-ca-acme', proposed).
 
 % secret_variable(Service, Secret, EnvName): this guest's own variables. forbidden_variable: another CA's; the code must never read them.
 secret_variable(step_ca, root_password, 'STEP_CA_2_PASSWORD').

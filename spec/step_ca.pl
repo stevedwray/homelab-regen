@@ -30,17 +30,19 @@ step(step_ca, 4, 'assert both passwords are non-empty before anything is written
 step(step_ca, 5, 'if the guest cannot resolve github.com, write a temporary resolver (1.1.1.1, 8.8.8.8) so downloads work').
 step(step_ca, 6, 'install the step CLI and step-ca, version 0.30.2 both, from release/4 and archive_member/3, only when not already installed; retry the downloads').
 step(step_ca, 7, 'create the CA directory (mode 0750), write the two password files (mode 0600, no_log)').
-step(step_ca, 8, 'ONLY when no ca.json exists: run `step ca init` as standalone, name \'Homelab CA\', DNS names = value(step_ca, ca_dns_name, N), written as a playbook variable (not a new environment variable), AND the guest\'s address, listen :443, ACME enabled, provisioner \'homelab-admin\', with the two password files. Never re-run it when a ca.json exists: that would create a new root CA').
+step(step_ca, 8, 'ONLY when no ca.json exists: run `step ca init` as standalone, name \'Homelab CA\', DNS names = value(step_ca, ca_dns_name, N), written as a playbook variable (not a new environment variable), AND the guest\'s address, each as its own --dns flag (not comma-joined), listen :443, ACME enabled, provisioner \'homelab-admin\', with the two password files. Never re-run it when a ca.json exists: that would create a new root CA').
 step(step_ca, 9, 'edit ca.json: set metricsAddress to :9443 and the \'homelab-admin\' provisioner\'s claims: maxTLSCertDuration 2160h, defaultTLSCertDuration 720h; keep every other provisioner').
 step(step_ca, 10, 'install a systemd unit: after network-online, runs step-ca with the ca.json and the password file, restart on failure after 5 s, enabled and started; restart when ca.json changed').
 step(step_ca, 11, 'wait for `step ca health` against the guest\'s address with the root certificate, 30 tries 10 s apart').
 step(step_ca, 12, 'fetch the root certificate from the guest to the repository root: dest = {{ playbook_dir }}/../../../../ followed by value(step_ca, root_cert_output, P), flat. A relative dest would land under the playbooks directory. Never write certs/homelab-root.crt').
-step(step_ca, 13, 'last: restore the guest\'s resolver to the internal DNS address').
+step(step_ca, 13, 'restore the guest\'s resolver to the internal DNS address').
+step(step_ca, 14, 'last: apply the unattended_upgrades role, after every package task').
 
 % uses_role(Service, Role) and setting(Service, Switch, Value): set the switches as playbook variables.
 % monitoring_enabled false follows from the exclusions below; without it the base role reads another CA's password.
 uses_role(step_ca, lxc_base).
 uses_role(step_ca, portainer_agent_retire).
+uses_role(step_ca, unattended_upgrades).
 setting(step_ca, monitoring_enabled, false).
 
 % accepted(Service, What, Why): a deliberate exception to a general rule, decided by the operator.

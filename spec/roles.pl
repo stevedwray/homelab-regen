@@ -4,6 +4,7 @@ role(lxc_base, 'first step on every guest').
 role(node_exporter, 'OS metrics, served with TLS and basic auth; included by lxc_base').
 role(rsyslog_forward, 'forwards system logs to the log service; included by lxc_base').
 role(portainer_agent_retire, 'removes the container-management agent').
+role(unattended_upgrades, 'automatic security updates; applied last, never from lxc_base').
 
 % role_input(Role, Name, SuppliedBy, Use)
 role_input(lxc_base, dns_server, inventory, 'written to /etc/resolv.conf; falls back to public DNS if it cannot resolve').
@@ -15,6 +16,9 @@ role_does(lxc_base, 'sets the resolver').
 role_does(lxc_base, 'configures apt through the package cache').
 role_does(lxc_base, 'installs a root certificate: certs/homelab-root.<PVE_ENV>.crt if it exists, otherwise the shared certs/homelab-root.crt; skips only if neither exists. There is no switch to turn this off').
 role_does(lxc_base, 'ensures a machine id; removes OpenIPMI and promtail').
+
+role_does(unattended_upgrades, 'installs unattended-upgrades for Debian security updates only, with no automatic reboot').
+role_does(unattended_upgrades, 'unmasks and enables the daily apt timers; it must run after the other package tasks or it competes for the package lock').
 
 % includes(Role, Included, Switches): Included runs only while every switch is true. Switches default to true.
 includes(lxc_base, node_exporter, [monitoring_enabled, node_exporter_enabled]).

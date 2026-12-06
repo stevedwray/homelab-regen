@@ -15,3 +15,6 @@ meets(orchestration, guest_group).
 
 % reason(Decision, Why)
 reason(infrastructure, 'plain Terraform could not work with one container at a time as well as with groups of containers').
+
+% The current phase of this work (operator 2026-12-07).
+phase(mock_up, 'code is generated for review, to improve the spec; no smoke tests are run and nothing is deployed').
