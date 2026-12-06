@@ -26,6 +26,9 @@ def observed(doc: dict, service: str) -> list[str]:
     mount = doc.get("extra_mount") or {}
     if mount:
         rows.append(("data_volume", f"{atom(mount.get('path'))}-{atom(mount.get('size'))}-{atom(mount.get('backup_policy'))}"))
+    docker = doc.get("docker_mount") or {}
+    if docker:
+        rows.append(("docker_volume", f"{atom(docker.get('size'))}-{atom(docker.get('backup_policy'))}"))
     return [f"assertz(observed({service}, {k}, {v}))" for k, v in rows]
 
 

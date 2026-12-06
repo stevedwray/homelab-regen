@@ -37,6 +37,8 @@ expected(S, ansible_playbook, V) :- value(S, playbook, V).
 expected(S, template_name, V) :- value(S, template_name, V).
 expected(S, zone, V) :- zone(S, V).
 expected(S, depends_on, N) :- depends_on(S, P), stack_name(P, N).
+expected(S, depends_on, N) :- depends_on_stack(S, N).
+expected(S, docker_volume, Size-Backup) :- docker_volume(S, Size, Backup).
 expected(S, provides, N-P-Proto) :- provides(S, N, P, Proto).
 expected(S, data_volume, Path-Size-Backup) :- data_volume(S, _, Path, Size, Backup).
 mismatch(S, K, V, Got) :-
@@ -49,3 +51,4 @@ runs_role(S, I) :- uses_role(S, R), includes(R, I, Switches), \+ (member(W, Swit
 
 % forbidden_read(Service, Role, EnvName): a role that runs would read a variable this service must never read
 forbidden_read(S, R, V) :- runs_role(S, R), role_reads(R, V, _), forbidden_variable(S, V).
+forbidden_read(S, R, V) :- runs_role(S, R), role_default_reads(R, V, Var), forbidden_variable(S, V), \+ setting(S, Var, _).

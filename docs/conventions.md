@@ -127,3 +127,15 @@ extra_mount:
   mutation_policy: grow-only
   resize_control_plane: operational
 ```
+
+A `docker_volume/3` fact (a service that runs containers) becomes:
+
+```yaml
+docker_mount:
+  logical_name: docker-data
+  path: /var/lib/docker
+  size: "<size>"
+  backup_policy: include|exclude
+  mutation_policy: grow-only
+  resize_control_plane: operational
+```

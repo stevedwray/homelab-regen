@@ -1,3 +1,4 @@
+:- discontiguous wiring/3, wiring_caution/2.
 % What a new guest must be wired into, in files that already exist. The builder delivers these as ADDITIONS (snippets), never as replacement files.
 % Read from the target repository on 2026-12-07.
 
@@ -15,3 +16,6 @@ wiring_caution(flow_record, 'the target repository loads all flow records togeth
 
 % smoke_test_contract: how the orchestrator runs it
 smoke_test_runs('executable; run by provision.sh with REPO_ROOT set and the wrapper environment (PVE_ENV, LAB_IP_*); no other variables are provided').
+
+wiring(other_guest_flow, 'terraform/lxc/flows/to/<other hostname>.yaml', 'when a flow_in/4 names this guest as the source, deliver that record as an addition to the OTHER guest\'s file').
+wiring_caution(secret_entry, 'list a variable in only one entry: one already provided by another service\'s entry (such as the new CA\'s provisioner password) is not repeated').

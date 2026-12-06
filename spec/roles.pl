@@ -1,3 +1,4 @@
+:- discontiguous role_input/4.
 % Shared roles that exist in the target repository. Reference them by name; do not rewrite them. These facts say what they do on your behalf.
 % Read from the role code on 2026-12-07.
 :- discontiguous role/2, role_does/2.
@@ -37,3 +38,27 @@ role_reads(node_exporter, 'NODE_EXPORTER_SCRAPE_PASSWORD', secret).
 role_reads(node_exporter, 'NODE_EXPORTER_SCRAPE_PASSWORD_HASH', secret).
 role_reads(node_exporter, 'LAB_IP_STEP_CA', setting).
 role_reads(rsyslog_forward, 'LAB_IP_GRAYLOG', setting).
+
+role(docker_base, 'prepares the container runtime already in the guest template; removes old images daily').
+role(lxc_tls, 'issues one certificate from a CA for a service that terminates TLS itself, and renews it daily').
+role(technitium_zone, 'ensures one DNS zone exists, through the server\'s API').
+role(technitium_dns_record, 'publishes A records, through the server\'s API').
+
+role_does(docker_base, 'starts the runtime and installs its Python library; writes daemon.json only when docker_base_manage_daemon_json is true').
+role_input(docker_base, docker_base_log_driver, playbook, 'default syslog, to a forwarder installed only with monitoring').
+role_input(lxc_tls, lxc_tls_step_ca_ip, playbook, 'the CA to ask; the default is the existing CA').
+role_input(lxc_tls, lxc_tls_step_ca_provisioner_password, playbook, 'the default reads the existing CA\'s password').
+role_input(lxc_tls, lxc_tls_step_ca_provisioner, playbook, 'the default reads an environment variable').
+role_input(lxc_tls, lxc_tls_root_cert, playbook, 'the default is the existing root').
+role_input(lxc_tls, lxc_tls_extra_sans, playbook, 'names clients connect to; the guest address is always included').
+role_input(lxc_tls, lxc_tls_pkcs12_file, playbook, 'also write a PKCS#12 bundle').
+role_does(lxc_tls, 'fails if there is no certificate and the CA cannot be reached; renewal later contacts the CA from the guest').
+role_input(technitium_zone, technitium_zone_name, playbook, 'the zone').
+role_input(technitium_zone, technitium_api_base, playbook, 'API address ending /api; the caller has already logged in').
+role_input(technitium_zone, technitium_token, playbook, 'API token').
+role_input(technitium_dns_record, technitium_dns_record_records, playbook, 'list of {name, zone, ip, ptr}; also needs technitium_api_base and technitium_token').
+
+% role_default_reads(Role, EnvName, Variable): read only when the playbook does not set Variable.
+role_default_reads(lxc_tls, 'LAB_IP_STEP_CA', lxc_tls_step_ca_ip).
+role_default_reads(lxc_tls, 'STEP_CA_PROVISIONER_PASSWORD', lxc_tls_step_ca_provisioner_password).
+role_default_reads(lxc_tls, 'STEP_CA_PROVISIONER_NAME', lxc_tls_step_ca_provisioner).

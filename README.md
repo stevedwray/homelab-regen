@@ -16,6 +16,7 @@ The spec is Prolog (needs `swipl`). Ask it rather than guessing:
 ./ask.sh 'value(step_ca, K, V)'           # the values for the guest being built
 python3 check.py output/task-01           # generated stack.yaml against the spec
 python3 check.py output/task-02 apt_cacher
+python3 check.py output/task-03 technitium
 ```
 
 ## Contents
@@ -27,6 +28,7 @@ python3 check.py output/task-02 apt_cacher
 | `spec/wiring.pl` | What a new guest must be added to in existing files |
 | `spec/services.pl` | The nine core services, what each needs, the two bootstrap exceptions, environment items |
 | `spec/step_ca.pl` | The certificate authority: properties and the ordered deploy steps |
+| `spec/technitium.pl` | The DNS server: container, certificate, zone and the ordered deploy steps |
 | `spec/apt_cacher.pl` | The package cache: properties, data volume and the ordered deploy steps |
 | `spec/environment.pl` | Values for the guest being built |
 | `spec/rules.pl` | The questions the spec can answer |
