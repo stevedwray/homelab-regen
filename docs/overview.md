@@ -14,7 +14,7 @@ The lab is a set of guests (LXC containers) on Proxmox nodes. Nine of them are c
 | graylog | logging | Log collection; can be attached later |
 | ci-runner-01 | build | Scheduled jobs; needs nothing at build time |
 
-How much each needs from the others is in [spec/core.yaml](../spec/core.yaml) (`needs`): `hard` means the consumer's deploy fails without it, `late` means it is attached on a later pass, `soft` means optional.
+How much each needs from the others is in [spec/services.pl](../spec/services.pl): `needs` means the consumer's deploy fails without it, `attached_later` means it is added on a later pass, `soft_need` means optional.
 
 ## Build order
 

@@ -6,22 +6,24 @@ There is no infrastructure code in here, on purpose. The point is to find out wh
 
 ## How to use this
 
-1. Read [docs/process.md](docs/process.md): who does what, and what you may and may not look at.
-2. Read [docs/overview.md](docs/overview.md), [docs/conventions.md](docs/conventions.md) and [docs/parallel-lab.md](docs/parallel-lab.md).
-3. Do the task in [docs/task-01-second-step-ca.md](docs/task-01-second-step-ca.md), using [spec/stacks/step-ca.yaml](spec/stacks/step-ca.yaml) and [spec/inputs.yaml](spec/inputs.yaml).
-4. Write your output in a **separate working directory**, not in this repo, and write down every place the spec did not tell you something (see the task).
+The spec is Prolog (needs `swipl`). Ask it rather than guessing:
+
+```bash
+./ask.sh 'build_order(L)'                 # what is built when
+./ask.sh 'before(openbao, P)'             # what must be up first
+./ask.sh 'blocked_without(step_ca, C)'    # who cannot be (re)built while it is down
+./ask.sh 'step(step_ca, N, What)'         # what the deploy must do, in order
+./ask.sh 'value(step_ca, K, V)'           # the values for the guest being built
+python3 check.py <output-dir>             # generated stack.yaml against the spec
+```
 
 ## Contents
 
 | Path | What |
 |---|---|
-| `docs/process.md` | The test: roles, rules, what to hand back |
-| `docs/overview.md` | The nine core services, what each does, build order |
-| `docs/bootstrap.md` | Why the order is what it is, the cycle and how it is broken |
-| `docs/parallel-lab.md` | What a new environment must supply or generate, and must never inherit |
-| `docs/conventions.md` | The target repository's layout and file formats |
-| `docs/acceptance.md` | How the output is judged |
-| `docs/task-01-second-step-ca.md` | The first task |
-| `spec/core.yaml` | The core set, kinds, needs, fallbacks, environment inputs |
-| `spec/stacks/step-ca.yaml` | The certificate authority, as a parameterised model |
-| `spec/inputs.yaml` | The values for the new guest |
+| `spec/services.pl` | The nine core services, what each needs, the two bootstrap exceptions, environment items |
+| `spec/step_ca.pl` | The certificate authority: properties and the ordered deploy steps |
+| `spec/environment.pl` | Values for the guest being built |
+| `spec/rules.pl` | The questions the spec can answer |
+| `docs/` | Process, overview, conventions, parallel-lab rules, acceptance, task 1 |
+| `ask.sh`, `check.py`, `test_spec.py` | Query, check, tests (`python3 -m unittest test_spec`) |

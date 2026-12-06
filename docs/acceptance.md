@@ -5,7 +5,7 @@ By the reviewer, against this spec, the lab's real repository and the live envir
 ## Mechanical checks
 
 1. **Files:** every file in [conventions.md](conventions.md) for the guest exists, with the fields it requires, and no extra tracked files.
-2. **Spec facts:** hostname, zone, sizing, `depends_on` and `provides` match `spec/stacks/<stack>.yaml` and `spec/inputs.yaml`.
+2. **Spec facts:** hostname, zone, sizing, `depends_on` and `provides` match the Prolog spec (`check.py` covers the `stack.yaml` fields).
 3. **No production identity:** the output names none of production's addresses, hostnames, vmid, domain, root certificate, or secrets, and no environment value falls back to a production default.
 4. **No collision:** the new address, hostname and vmid are not in use by a production guest (checked against the lab's own facts).
 5. **Parses:** YAML parses; `ansible-playbook --syntax-check` passes on the playbook; the stack loads under the lab's own checker without new violations.
