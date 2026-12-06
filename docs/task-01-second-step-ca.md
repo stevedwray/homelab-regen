@@ -11,13 +11,14 @@ In `output/task-01/`, laid out as in conventions:
 - the deploy playbook, with every behaviour item in the stack spec
 - the flow record file and the `guests.yaml` entry
 - the `.env.<node>` additions
+- the additions to existing files listed in `wiring/3` (Terraform variable and template map, secret manifest), as snippets under `output/task-01/additions/`, with their cautions
 - `GAPS.md` (see [process.md](process.md))
 
 ## Out of scope
 
 - Applying anything, or running anything against a real system.
 - Switching any client to the new CA, or distributing its root certificate.
-- Any change to the existing CA, DNS, or other guests.
+- Any change to the existing CA, DNS, or other guests (the `wiring/3` additions are additive and are in scope).
 - Writing the carried roles.
 
 ## Done when

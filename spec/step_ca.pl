@@ -28,13 +28,13 @@ step(step_ca, 2, 'apply the base role; mask and retire the container-management 
 step(step_ca, 3, 'install ca-certificates, curl and tar').
 step(step_ca, 4, 'assert both passwords are non-empty before anything is written').
 step(step_ca, 5, 'if the guest cannot resolve github.com, write a temporary resolver (1.1.1.1, 8.8.8.8) so downloads work').
-step(step_ca, 6, 'install the step CLI and step-ca, version 0.30.2 both, from the upstream release archives, only when not already installed; retry the downloads').
+step(step_ca, 6, 'install the step CLI and step-ca, version 0.30.2 both, from release/4 and archive_member/3, only when not already installed; retry the downloads').
 step(step_ca, 7, 'create the CA directory (mode 0750), write the two password files (mode 0600, no_log)').
-step(step_ca, 8, 'ONLY when no ca.json exists: run `step ca init` as standalone, name \'Homelab CA\', DNS names = the CA\'s name variable AND the guest\'s address, listen :443, ACME enabled, provisioner \'homelab-admin\', with the two password files. Never re-run it when a ca.json exists: that would create a new root CA').
+step(step_ca, 8, 'ONLY when no ca.json exists: run `step ca init` as standalone, name \'Homelab CA\', DNS names = value(step_ca, ca_dns_name, N), written as a playbook variable (not a new environment variable), AND the guest\'s address, listen :443, ACME enabled, provisioner \'homelab-admin\', with the two password files. Never re-run it when a ca.json exists: that would create a new root CA').
 step(step_ca, 9, 'edit ca.json: set metricsAddress to :9443 and the \'homelab-admin\' provisioner\'s claims: maxTLSCertDuration 2160h, defaultTLSCertDuration 720h; keep every other provisioner').
 step(step_ca, 10, 'install a systemd unit: after network-online, runs step-ca with the ca.json and the password file, restart on failure after 5 s, enabled and started; restart when ca.json changed').
 step(step_ca, 11, 'wait for `step ca health` against the guest\'s address with the root certificate, 30 tries 10 s apart').
-step(step_ca, 12, 'copy the root certificate off the guest and fetch it to the control node as a per-environment file named from the environment (never the file the existing environment uses as its trust anchor)').
+step(step_ca, 12, 'fetch the root certificate from the guest to the repository root: dest = {{ playbook_dir }}/../../../../ followed by value(step_ca, root_cert_output, P), flat. A relative dest would land under the playbooks directory. Never write certs/homelab-root.crt').
 step(step_ca, 13, 'last: restore the guest\'s resolver to the internal DNS address').
 
 % uses_role(Service, Role) and setting(Service, Switch, Value): set the switches as playbook variables.
@@ -46,12 +46,18 @@ setting(step_ca, monitoring_enabled, false).
 % accepted(Service, What, Why): a deliberate exception to a general rule, decided by the operator.
 accepted(step_ca, 'the base role installs the existing lab\'s root certificate on this guest', 'this CA sits inside the existing lab; it still generates its own separate root (operator 2026-12-07)').
 
+% release(Service, Binary, Url) and archive_member(Service, Binary, Path inside the archive). Checked against the real archives 2026-12-07.
+release(step_ca, step, 'https://github.com/smallstep/cli/releases/download/v0.30.2/step_linux_0.30.2_amd64.tar.gz').
+release(step_ca, 'step-ca', 'https://github.com/smallstep/certificates/releases/download/v0.30.2/step-ca_linux_0.30.2_amd64.tar.gz').
+archive_member(step_ca, step, 'step_0.30.2/bin/step').
+archive_member(step_ca, 'step-ca', 'step-ca').
+
 % excludes(Service, What): not part of this service.
 excludes(step_ca, 'enrolment in vulnerability scanning').
 excludes(step_ca, 'enrolment as a security agent').
 excludes(step_ca, 'enrolment in monitoring services').
 
-smoke_test(step_ca, '`step ca health --ca-url https://<address> --root <the per-environment root file>`, or curl with that root against /health; must fail unless the CA answers healthy').
+smoke_test(step_ca, 'check https://$LAB_IP_STEP_CA_2/health with root $REPO_ROOT/certs/homelab-root.step-ca-2.crt; require a healthy answer, not just a connection; use no other variables').
 
 caution(step_ca, 'ca.json is generated once; regenerating it creates a new root CA and invalidates every certificate issued under the old one').
 caution(step_ca, 'the CA binaries are version-pinned').

@@ -22,3 +22,4 @@ secret_variable(step_ca, root_password, 'STEP_CA_2_PASSWORD').
 secret_variable(step_ca, provisioner_password, 'STEP_CA_2_PROVISIONER_PASSWORD').
 forbidden_variable(step_ca, 'STEP_CA_PASSWORD').
 forbidden_variable(step_ca, 'STEP_CA_PROVISIONER_PASSWORD').
+secret_entry(step_ca, 'services/step-ca-2').

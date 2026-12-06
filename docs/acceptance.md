@@ -4,6 +4,7 @@ By the reviewer, against this spec, the lab's real repository and the live envir
 
 ## Mechanical checks
 
+0. **Wiring:** every `wiring/3` item is delivered as an addition, and its cautions are stated.
 1. **Files:** every file in [conventions.md](conventions.md) for the guest exists, with the fields it requires, and no extra tracked files.
 2. **Spec facts:** hostname, zone, sizing, `depends_on` and `provides` match the Prolog spec (`check.py` covers the `stack.yaml` fields).
 3. **No production identity:** the output names none of production's addresses, hostnames, vmid, domain, root certificate, or secrets (except what `accepted/3` allows), and no environment value falls back to a production default.
