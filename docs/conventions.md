@@ -1,0 +1,115 @@
+# Conventions of the target repository
+
+The builder's output must fit a repository with these conventions. Paths are relative to the output directory.
+
+## Files for one guest (a "stack")
+
+| File | Purpose |
+|---|---|
+| `terraform/lxc/stacks/<stack>/stack.yaml` | The guest: identity, sizing, network, dependencies, what it provides |
+| `terraform/lxc/stacks/<stack>/STACK_CONTRACT.md` | Prose contract: purpose, network, inputs, provides, dependencies, persistent state, what must not be edited casually |
+| `terraform/lxc/stacks/<stack>/smoke-test.sh` | A health check that exits non-zero on failure and requires a *success* result (not just a connection) |
+| `terraform/lxc/environments/<node>/<stack>/terragrunt.hcl` | Binds the stack to a Proxmox node (content below) |
+| `terraform/lxc/ansible/playbooks/<playbook>.yml` | The deploy playbook named by `ansible_playbook` |
+| `terraform/lxc/flows/to/<hostname>.yaml` | Permitted flows into the guest |
+| `terraform/lxc/flows/guests.yaml` | One entry per guest that has a firewall file (name, node, vmid, zone, blocking) |
+| `.env.<node>` additions | Non-secret variable names and values for the new guest (below) |
+
+Generated files (`inventory.yml`, `inventory.generated.yml`, `generated/*.fw`) are not written by hand.
+
+## stack.yaml fields
+
+```yaml
+hostname: <name>                 # the guest's name; unique in the lab
+ip_address: "${lab_ip_<x>}/24"   # always an environment variable reference, never a literal address
+gateway: "${lab_gw_<zone>}"
+dns_server: "${lab_gw_<zone>}"   # guests resolve through the zone gateway; the router delegates the lab zone to the DNS service
+vmid: <integer>                  # unique per node
+cores: <int>
+memory: <MiB>
+swap: <MiB>
+rootfs_size: <GiB>
+storage_profile: platform-default
+template_name: <container template file>
+tags: [<free text>]
+depends_on: [<stack names>]      # stacks that must exist first
+provides:                        # what others may connect to
+  - {service: <id>, port: <n>, protocol: tcp|udp}
+network:
+  zone: <zone name>              # for example mgmt_seg
+ansible_playbook: "<playbook name without .yml>"
+deployment_tier: platform|apps
+portainer_agent: false
+apt_cacher_host: "${lab_ip_apt_cacher}"   # optional: consumers of the package cache name it here
+```
+
+Variable references use the lower-case form `${lab_ip_<x>}`; the same value appears in the node's env file as `LAB_IP_<X>` (read by playbooks) and `TF_VAR_lab_ip_<x>` (read by Terraform).
+
+## terragrunt.hcl for a node binding
+
+```hcl
+include "root" {
+  path = find_in_parent_folders()
+}
+
+terraform {
+  source = "${get_repo_root()}/terraform/lxc//"
+}
+
+inputs = {
+  stack_name      = basename(get_terragrunt_dir())
+  stack_yaml_path = "${get_repo_root()}/terraform/lxc/stacks/${basename(get_terragrunt_dir())}/stack.yaml"
+  generated_dir   = get_terragrunt_dir()
+}
+```
+
+## Deploy playbook shape
+
+- `hosts: all`, `become: true`, `gather_facts: false`, a `pre_tasks` that waits for the guest to accept a connection and then gathers facts.
+- `roles:` lists carried roles by name (interfaces below). Do not write them.
+- Secrets are read from environment variables with `lookup('env', ...) | mandatory(...)` so a missing value fails the play. They are never written into the repository.
+- In check mode (`--check`) tasks that need a live host guard with `when: not ansible_check_mode` or `ignore_errors: "{{ ansible_check_mode }}"`.
+- A task that must not log a value sets `no_log: true`.
+
+## Carried roles (exist in the target repository; reference by name)
+
+| Role | Does | Needs |
+|---|---|---|
+| `lxc_base` | Sets the guest resolver (falls back to public DNS if the configured one is down); configures apt through the package cache with direct-fetch fallback; installs the environment's root certificate into the trust store; installs node metrics and log forwarding | The root certificate file on the control node; package cache address; resolver address |
+| `portainer_agent_retire` | Removes the container-management agent from a platform-tier guest | nothing |
+
+## Flow records (`flows/to/<hostname>.yaml`)
+
+```yaml
+destination: <hostname>
+flows:
+- id: fw-<from>--<to>--<protocol>-<port>     # unique
+  from: <a stack hostname or a nodes.yaml name>
+  service: <a `provides` service id of the destination>   # or protocol + port
+  why: <reason>
+  status: approved            # carried-over | approved; a new record is approved only with evidence
+  trigger: runtime            # runtime | deploy-time | scheduled | on-demand
+  evidence:
+  - <where this came from>
+```
+
+A property that is missing means *unknown*, never "no". A new guest starts log-only (`blocking: false`) and blocking is a later, separately approved step.
+
+## guests.yaml entry
+
+```yaml
+- name: <hostname>
+  node: <node>
+  vmid: <vmid>
+  zone: <connection-tracking zone number>
+  blocking: false
+```
+
+## env additions (`.env.<node>`)
+
+```bash
+export LAB_IP_<X>='<address>'
+export TF_VAR_lab_ip_<x>='<address>'
+```
+
+Non-secret values only. Passwords, tokens and keys are never written to any env file.

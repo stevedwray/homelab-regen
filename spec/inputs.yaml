@@ -1,0 +1,25 @@
+# Values for the new guest. Proposed by the operator side; the reviewer checks them against the live lab before anything is built.
+# Everything here is non-secret. Secrets come from the environment at run time.
+task: second-step-ca
+
+stack: step-ca-2-stack          # directory name under stacks/
+hostname: step-ca-2
+playbook: deploy-step-ca-2      # a new playbook file (do not reuse another environment's)
+node: pve-tiny                  # standalone Proxmox node, shares the same VLANs as the first node
+zone: mgmt_seg                  # management VLAN
+address_variable: lab_ip_step_ca_2
+address: 192.168.20.18          # proposed free address on the zone; the reviewer verifies it is unused
+vmid: 20018                     # proposed; unique on its node
+conntrack_zone: 12              # next free connection-tracking zone number
+template_name: debian-13.1-2-docker-template.tar.gz
+dns_address_variable: lab_ip_technitium
+gateway_variable: lab_gw_mgmt
+package_cache_variable: lab_ip_apt_cacher
+ca_dns_name: step-ca-2          # the name the CA puts in its own certificate (must not equal another CA's name)
+root_cert_output: certs/homelab-root.step-ca-2.crt   # per-environment output, never the shared trust-anchor file
+environment_name: step-ca-2     # used to name that file
+
+consumers: []                   # no client is switched to this CA in this task
+
+flows_in:                       # the only inbound connections to allow
+  - {from: workstation, service: step-ca-acme, why: "operator smoke test (step ca health)"}

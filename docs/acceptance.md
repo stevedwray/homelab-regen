@@ -1,0 +1,23 @@
+# How the output is judged
+
+By the reviewer, against this spec, the lab's real repository and the live environment. None of it is applied.
+
+## Mechanical checks
+
+1. **Files:** every file in [conventions.md](conventions.md) for the guest exists, with the fields it requires, and no extra tracked files.
+2. **Spec facts:** hostname, zone, sizing, `depends_on` and `provides` match `spec/stacks/<stack>.yaml` and `spec/inputs.yaml`.
+3. **No production identity:** the output names none of production's addresses, hostnames, vmid, domain, root certificate, or secrets, and no environment value falls back to a production default.
+4. **No collision:** the new address, hostname and vmid are not in use by a production guest (checked against the lab's own facts).
+5. **Parses:** YAML parses; `ansible-playbook --syntax-check` passes on the playbook; the stack loads under the lab's own checker without new violations.
+6. **Behaviour:** each behaviour item in the stack spec is present in the playbook (see the task).
+7. **Secrets:** none in any file; every secret is read from the environment and fails closed when missing.
+8. **Flows:** each flow record has a unique id, an existing `service`, a reason, and starts log-only.
+
+## Judgement
+
+- Is every guess in `GAPS.md` real? Are there gaps the builder did not notice?
+- Does anything depend on knowledge only available in the lab's repository?
+- Would applying it, in the order the docs say, succeed? (Read, not run.)
+- What would the reviewer have to change to make it correct, and was that change something the spec could have said?
+
+The reviewer reports findings per item and, for each failure, whether the fix belongs in the spec, the docs or the output.
