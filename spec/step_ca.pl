@@ -43,6 +43,9 @@ uses_role(step_ca, lxc_base).
 uses_role(step_ca, portainer_agent_retire).
 setting(step_ca, monitoring_enabled, false).
 
+% accepted(Service, What, Why): a deliberate exception to a general rule, decided by the operator.
+accepted(step_ca, 'the base role installs the existing lab\'s root certificate on this guest', 'this CA sits inside the existing lab; it still generates its own separate root (operator 2026-12-07)').
+
 % excludes(Service, What): not part of this service.
 excludes(step_ca, 'enrolment in vulnerability scanning').
 excludes(step_ca, 'enrolment as a security agent').
