@@ -22,6 +22,7 @@ python3 check.py output/task-01           # generated stack.yaml against the spe
 | Path | What |
 |---|---|
 | `spec/design.pl` | Requirements, and the decisions that meet them (Terragrunt per guest, orchestration, Terraform/Ansible split) |
+| `spec/roles.pl` | What the shared roles do, read and contact on your behalf, and their switches |
 | `spec/services.pl` | The nine core services, what each needs, the two bootstrap exceptions, environment items |
 | `spec/step_ca.pl` | The certificate authority: properties and the ordered deploy steps |
 | `spec/environment.pl` | Values for the guest being built |

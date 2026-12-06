@@ -41,3 +41,10 @@ expected(S, provides, N-P-Proto) :- provides(S, N, P, Proto).
 mismatch(S, K, V, Got) :-
     expected(S, K, V), observed(S, _, _), \+ observed(S, K, V),
     ( setof(G, observed(S, K, G), Got) -> true ; Got = missing ).
+
+% runs_role(Service, Role): the roles that actually run, after the service's switches
+runs_role(S, R) :- uses_role(S, R).
+runs_role(S, I) :- uses_role(S, R), includes(R, I, Switches), \+ (member(W, Switches), setting(S, W, false)).
+
+% forbidden_read(Service, Role, EnvName): a role that runs would read a variable this service must never read
+forbidden_read(S, R, V) :- runs_role(S, R), role_reads(R, V, _), forbidden_variable(S, V).

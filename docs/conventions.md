@@ -73,10 +73,7 @@ inputs = {
 
 ## Carried roles (exist in the target repository; reference by name)
 
-| Role | Does | Needs |
-|---|---|---|
-| `lxc_base` | Sets the guest resolver (falls back to public DNS if the configured one is down); configures apt through the package cache with direct-fetch fallback; installs the environment's root certificate into the trust store; installs node metrics and log forwarding | The root certificate file on the control node; package cache address; resolver address |
-| `portainer_agent_retire` | Removes the container-management agent from a platform-tier guest | nothing |
+What each does, what it reads, what it contacts and how to switch parts off is in [spec/roles.pl](../spec/roles.pl). Which roles a service uses, and its switch settings, are `uses_role/2` and `setting/3`; put the settings in the playbook's `vars`.
 
 ## Flow records (`flows/to/<hostname>.yaml`)
 

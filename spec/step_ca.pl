@@ -37,6 +37,12 @@ step(step_ca, 11, 'wait for `step ca health` against the guest\'s address with t
 step(step_ca, 12, 'copy the root certificate off the guest and fetch it to the control node as a per-environment file named from the environment (never the file the existing environment uses as its trust anchor)').
 step(step_ca, 13, 'last: restore the guest\'s resolver to the internal DNS address').
 
+% uses_role(Service, Role) and setting(Service, Switch, Value): set the switches as playbook variables.
+% monitoring_enabled false follows from the exclusions below; without it the base role reads another CA's password.
+uses_role(step_ca, lxc_base).
+uses_role(step_ca, portainer_agent_retire).
+setting(step_ca, monitoring_enabled, false).
+
 % excludes(Service, What): not part of this service.
 excludes(step_ca, 'enrolment in vulnerability scanning').
 excludes(step_ca, 'enrolment as a security agent').

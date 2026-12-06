@@ -39,6 +39,11 @@ class SpecTest(unittest.TestCase):
     def test_every_requirement_is_met_by_a_decision(self):
         self.assertEqual(ask("requirement(R, _), \\+ meets(_, R)"), "false")
 
+    def test_base_role_never_reads_a_forbidden_variable_or_enrols_monitoring(self):
+        self.assertEqual(ask("forbidden_read(step_ca, R, V)"), "false")
+        self.assertEqual(ask("runs_role(step_ca, node_exporter)"), "false")
+        self.assertEqual(ask("runs_role(step_ca, rsyslog_forward)"), "false")
+
     def test_output_check(self):
         with tempfile.TemporaryDirectory() as tmp:
             f = Path(tmp) / "stack.yaml"
