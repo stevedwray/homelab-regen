@@ -18,3 +18,7 @@ reason(infrastructure, 'plain Terraform could not work with one container at a t
 
 % The current phase of this work (operator 2026-12-07).
 phase(mock_up, 'code is generated for review, to improve the spec; no smoke tests are run and nothing is deployed').
+
+% accepted(Service, What, Why): a deliberate exception to a general rule, decided by the operator.
+accepted(S, 'the base role installs the existing lab\'s root certificate on this guest', 'a guest built inside the existing lab may be given its root as ordinary trust (operator 2026-12-07)') :-
+    service(S, _, _).

@@ -58,6 +58,12 @@ class SpecTest(unittest.TestCase):
         self.assertEqual(ask("requires_secret(step_ca, S, _), \\+ secret_variable(step_ca, S, _)"), "false")
         self.assertEqual(ask("secret_variable(step_ca, _, V), forbidden_variable(step_ca, V)"), "false")
 
+    def test_each_service_file_keeps_its_own_facts(self):
+        for service, last in (("step_ca", "14"), ("apt_cacher", "10")):
+            self.assertTrue(ask(f"aggregate_all(count, step({service}, _, _), N)").endswith(f",{last})"))
+            self.assertEqual(ask(f"forbidden_read({service}, R, V)"), "false")
+            self.assertEqual(ask(f"requires_secret({service}, S, _), \\+ secret_variable({service}, S, _)"), "false")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -45,9 +45,6 @@ uses_role(step_ca, portainer_agent_retire).
 uses_role(step_ca, unattended_upgrades).
 setting(step_ca, monitoring_enabled, false).
 
-% accepted(Service, What, Why): a deliberate exception to a general rule, decided by the operator.
-accepted(step_ca, 'the base role installs the existing lab\'s root certificate on this guest', 'this CA sits inside the existing lab; it still generates its own separate root (operator 2026-12-07)').
-
 % release(Service, Binary, Url) and archive_member(Service, Binary, Path inside the archive). Checked against the real archives 2026-12-07.
 release(step_ca, step, 'https://github.com/smallstep/cli/releases/download/v0.30.2/step_linux_0.30.2_amd64.tar.gz').
 release(step_ca, 'step-ca', 'https://github.com/smallstep/certificates/releases/download/v0.30.2/step-ca_linux_0.30.2_amd64.tar.gz').

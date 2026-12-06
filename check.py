@@ -1,4 +1,4 @@
-"""Compare generated output with the spec. Usage: python3 check.py <output-dir>. Reads only; checks stack.yaml (the first slice)."""
+"""Compare generated output with the spec. Usage: python3 check.py <output-dir> [service, default step_ca]. Reads only; checks stack.yaml."""
 import subprocess
 import sys
 from pathlib import Path
@@ -23,6 +23,9 @@ def observed(doc: dict, service: str) -> list[str]:
     for p in doc.get("provides") or []:
         rows.append(("provides", f"{atom(p.get('service'))}-{atom(p.get('port'))}-{atom(p.get('protocol'))}"))
     rows += [("depends_on", atom(d)) for d in doc.get("depends_on") or []]
+    mount = doc.get("extra_mount") or {}
+    if mount:
+        rows.append(("data_volume", f"{atom(mount.get('path'))}-{atom(mount.get('size'))}-{atom(mount.get('backup_policy'))}"))
     return [f"assertz(observed({service}, {k}, {v}))" for k, v in rows]
 
 
@@ -34,14 +37,19 @@ def mismatches(stack_yaml: Path, service: str = "step_ca") -> str:
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         print(__doc__)
         return 2
-    path = Path(sys.argv[1]) / "terraform/lxc/stacks/step-ca-2-stack/stack.yaml"
+    service = sys.argv[2] if len(sys.argv) == 3 else "step_ca"
+    stack = subprocess.run([str(HERE / "ask.sh"), f"value({service}, stack, S)"], capture_output=True, text=True, check=True, timeout=60).stdout
+    if "'" not in stack:
+        print(f"no stack recorded for service {service}")
+        return 2
+    path = Path(sys.argv[1]) / "terraform/lxc/stacks" / stack.split("'")[1] / "stack.yaml"
     if not path.is_file():
         print(f"missing: {path}")
         return 1
-    out = mismatches(path)
+    out = mismatches(path, service)
     print(out or "stack.yaml matches the spec")
     return 1 if out else 0
 

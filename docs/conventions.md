@@ -110,3 +110,20 @@ export TF_VAR_lab_ip_<x>='<address>'
 ```
 
 Non-secret values only. Passwords, tokens and keys are never written to any env file.
+
+## Optional stack.yaml blocks
+
+A service that does not run containers (`property(S, docker_enabled, false)`) sets `docker_enabled: false` and declares no Docker volume.
+
+A `data_volume/5` fact becomes, with `profile` = `value(S, data_volume_profile, P)`:
+
+```yaml
+extra_mount:
+  logical_name: <name>
+  path: <path>
+  size: "<size>"
+  profile: <profile>
+  backup_policy: include|exclude
+  mutation_policy: grow-only
+  resize_control_plane: operational
+```

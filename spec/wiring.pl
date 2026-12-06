@@ -9,7 +9,7 @@ wiring(secret_entry, 'secrets/manifest.json', 'add entries["services/<name>"] = 
 
 % wiring_caution(Id, Text)
 wiring_caution(secret_entry, 'the secret loader fails closed: once the entry is listed in a profile, EVERY run with that profile fails until the values exist in the secret store. The operator creates the values (and refreshes the read policy) before this change is merged. State this in the output').
-wiring_caution(secret_entry, 'the node profile also loads the existing CA passwords, so they are present in the environment: read only this guest\'s own variables').
+wiring_caution(secret_entry, 'the node profile also loads other services\' secrets, including the existing ones for this kind of service: read only this guest\'s own variables').
 
 % smoke_test_contract: how the orchestrator runs it
 smoke_test_runs('executable; run by provision.sh with REPO_ROOT set and the wrapper environment (PVE_ENV, LAB_IP_*); no other variables are provided').
