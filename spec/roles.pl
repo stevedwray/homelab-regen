@@ -1,9 +1,11 @@
 % Shared roles that exist in the target repository. Reference them by name; do not rewrite them. These facts say what they do on your behalf.
 % Read from the role code on 2026-12-07.
+:- discontiguous role/2, role_does/2.
 role(lxc_base, 'first step on every guest').
 role(node_exporter, 'OS metrics, served with TLS and basic auth; included by lxc_base').
 role(rsyslog_forward, 'forwards system logs to the log service; included by lxc_base').
 role(portainer_agent_retire, 'removes the container-management agent').
+role_does(portainer_agent_retire, 'stops, disables and (where possible) masks the agent unit and removes its container; the playbook needs no task of its own for this').
 role(unattended_upgrades, 'automatic security updates; applied last, never from lxc_base').
 
 % role_input(Role, Name, SuppliedBy, Use)

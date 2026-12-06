@@ -5,6 +5,7 @@
              step/3, uses_role/2, setting/3, release/3, archive_member/3, excludes/2, smoke_test/2, caution/2,
              data_volume/5, passthrough_host/2.
 :- dynamic depends_on/2, data_volume/5.
+:- discontiguous role/2, role_does/2.
 :- consult(design).
 :- consult(services).
 :- consult(wiring).
