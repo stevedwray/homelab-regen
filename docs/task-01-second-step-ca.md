@@ -6,7 +6,7 @@ Inputs: [spec/step_ca.pl](../spec/step_ca.pl) (what it is and must do), [spec/en
 
 ## Produce
 
-In a separate output directory, laid out as in conventions:
+In `output/task-01/`, laid out as in conventions:
 - `stack.yaml`, `STACK_CONTRACT.md`, `smoke-test.sh`, the node's `terragrunt.hcl`
 - the deploy playbook, with every behaviour item in the stack spec
 - the flow record file and the `guests.yaml` entry

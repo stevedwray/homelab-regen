@@ -14,7 +14,7 @@ The spec is Prolog (needs `swipl`). Ask it rather than guessing:
 ./ask.sh 'blocked_without(step_ca, C)'    # who cannot be (re)built while it is down
 ./ask.sh 'step(step_ca, N, What)'         # what the deploy must do, in order
 ./ask.sh 'value(step_ca, K, V)'           # the values for the guest being built
-python3 check.py <output-dir>             # generated stack.yaml against the spec
+python3 check.py output/task-01           # generated stack.yaml against the spec
 ```
 
 ## Contents
