@@ -10,6 +10,9 @@ service(authentik,  sso,           'single sign-on').
 service(graylog,    logging,       'log collection').
 service(ci_runner,  build,         'scheduled jobs').
 
+% stack_name(Service, Name): the directory name used in stack.yaml depends_on.
+stack_name(apt_cacher, 'apt-cacher-stack').
+
 % needs(Consumer, Provider, Why): building Consumer fails unless Provider is already up.
 needs(S, openbao, secrets)       :- service(S, _, _), S \== openbao.
 needs(S, step_ca, certificate)   :- service(S, _, _), S \== step_ca.

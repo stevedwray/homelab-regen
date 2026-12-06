@@ -16,3 +16,9 @@ value(step_ca, ca_dns_name, 'step-ca-2').
 value(step_ca, root_cert_output, 'certs/homelab-root.step-ca-2.crt').
 % flow_in(Service, From, ProvidedService, Why): the only inbound connections to allow.
 flow_in(step_ca, workstation, 'step-ca-acme', 'operator smoke test').
+
+% secret_variable(Service, Secret, EnvName): this guest's own variables. forbidden_variable: another CA's; the code must never read them.
+secret_variable(step_ca, root_password, 'STEP_CA_2_PASSWORD').
+secret_variable(step_ca, provisioner_password, 'STEP_CA_2_PROVISIONER_PASSWORD').
+forbidden_variable(step_ca, 'STEP_CA_PASSWORD').
+forbidden_variable(step_ca, 'STEP_CA_PROVISIONER_PASSWORD').

@@ -36,6 +36,7 @@ expected(S, hostname, V) :- value(S, hostname, V).
 expected(S, ansible_playbook, V) :- value(S, playbook, V).
 expected(S, template_name, V) :- value(S, template_name, V).
 expected(S, zone, V) :- zone(S, V).
+expected(S, depends_on, N) :- depends_on(S, P), stack_name(P, N).
 expected(S, provides, N-P-Proto) :- provides(S, N, P, Proto).
 mismatch(S, K, V, Got) :-
     expected(S, K, V), observed(S, _, _), \+ observed(S, K, V),

@@ -18,6 +18,7 @@ portainer_agent: false
 template_name: debian-13.1-2-docker-template.tar.gz
 ansible_playbook: deploy-step-ca-2
 network: {zone: mgmt_seg}
+depends_on: [apt-cacher-stack]
 provides: [{service: step-ca-acme, port: 443, protocol: tcp}]
 """
 
@@ -45,6 +46,12 @@ class SpecTest(unittest.TestCase):
             self.assertEqual(check.mismatches(f), "")
             f.write_text(GOOD.replace("memory: 1024", "memory: 2048"))
             self.assertIn("memory", check.mismatches(f))
+            f.write_text(GOOD.replace("depends_on: [apt-cacher-stack]", "depends_on: []"))
+            self.assertIn("depends_on", check.mismatches(f))
+
+    def test_new_ca_never_uses_another_cas_password_variables(self):
+        self.assertEqual(ask("requires_secret(step_ca, S, _), \\+ secret_variable(step_ca, S, _)"), "false")
+        self.assertEqual(ask("secret_variable(step_ca, _, V), forbidden_variable(step_ca, V)"), "false")
 
 
 if __name__ == "__main__":

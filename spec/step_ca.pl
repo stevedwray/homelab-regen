@@ -10,15 +10,17 @@ property(step_ca, storage_profile, 'platform-default').
 property(step_ca, deployment_tier, platform).
 property(step_ca, portainer_agent, false).
 zone(step_ca, mgmt_seg).
+depends_on(step_ca, apt_cacher).
 provides(step_ca, 'step-ca-acme', 443, tcp).
 tag(step_ca, 'step-ca').
 tag(step_ca, pki).
 tag(step_ca, infrastructure).
 generates(step_ca, root_certificate).
 
-% requires_secret(Service, EnvName, Use): read from the environment at run time; the play fails when missing.
-requires_secret(step_ca, 'STEP_CA_PASSWORD', 'passphrase of the root and intermediate keys').
-requires_secret(step_ca, 'STEP_CA_PROVISIONER_PASSWORD', 'passphrase of the ACME provisioner').
+% requires_secret(Service, Secret, Use): read from the environment at run time; the play fails when missing.
+% The variable that carries each one is per environment: secret_variable/3 in environment.pl.
+requires_secret(step_ca, root_password, 'passphrase of the root and intermediate keys').
+requires_secret(step_ca, provisioner_password, 'passphrase of the ACME provisioner').
 
 % step(Service, Order, What): the deploy must do each, in this order.
 step(step_ca, 1, 'wait for the guest to accept a connection, then gather facts').

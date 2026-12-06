@@ -22,6 +22,7 @@ def observed(doc: dict, service: str) -> list[str]:
         rows.append(("zone", atom(doc["network"]["zone"])))
     for p in doc.get("provides") or []:
         rows.append(("provides", f"{atom(p.get('service'))}-{atom(p.get('port'))}-{atom(p.get('protocol'))}"))
+    rows += [("depends_on", atom(d)) for d in doc.get("depends_on") or []]
     return [f"assertz(observed({service}, {k}, {v}))" for k, v in rows]
 
 
