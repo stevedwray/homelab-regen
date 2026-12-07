@@ -18,7 +18,7 @@ tag(step_ca, infrastructure).
 generates(step_ca, root_certificate).
 
 % requires_secret(Service, Secret, Use): read from the environment at run time; the play fails when missing.
-% The variable that carries each one is per environment: secret_variable/3 in environment.pl.
+% The variable that carries each one is per environment: secret_variable/3 in environment/<service>.pl.
 requires_secret(step_ca, root_password, 'passphrase of the root and intermediate keys').
 requires_secret(step_ca, provisioner_password, 'passphrase of the ACME provisioner').
 

@@ -14,7 +14,7 @@ Two parties, kept apart on purpose.
 ## Rules for the builder
 
 - **Nothing is applied or run against any real system.** Syntax checks and `plan`-style dry runs on files only.
-- **Never write production's identity into the output**: its root certificate, domain, addresses, passwords, tokens. The values for the new guest are in `spec/environment.pl`. Anything else you need and cannot find is a gap.
+- **Never write production's identity into the output**: its root certificate, domain, addresses, passwords, tokens. The values for the new guest are in `spec/environment/<service>.pl`. Anything else you need and cannot find is a gap.
 - No secret value goes into any file. Secrets are read from the environment at run time.
 - Where the spec says a thing is carried from the target repository (a role, a template), reference it by name and its interface. Do not rewrite it.
 

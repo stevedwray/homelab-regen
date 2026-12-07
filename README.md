@@ -28,10 +28,9 @@ python3 check_roles.py <target-repo>      # reviewer only: role descriptions aga
 | `spec/roles.pl` | What the shared roles do, read and contact on your behalf, and their switches |
 | `spec/wiring.pl` | What a new guest must be added to in existing files |
 | `spec/services.pl` | The nine core services, what each needs, the two bootstrap exceptions, environment items |
-| `spec/step_ca.pl` | The certificate authority: properties and the ordered deploy steps |
-| `spec/technitium.pl` | The DNS server: container, certificate, zone and the ordered deploy steps |
-| `spec/apt_cacher.pl` | The package cache: properties, data volume and the ordered deploy steps |
-| `spec/environment.pl` | Values for the guest being built |
+| `spec/stacks/<service>.pl` | One guest's design: properties and the ordered deploy steps (`step_ca`, `apt_cacher`, `technitium`) |
+| `spec/environment/<service>.pl` | This lab's values for that guest: address, id, flows, secret variable names |
+| `spec/secrets.pl` | Keeping secrets off GitHub |
 | `spec/rules.pl` | The questions the spec can answer |
 | `docs/` | Process, overview, conventions, parallel-lab rules, acceptance, task 1 |
 | `ask.sh`, `check.py`, `test_spec.py` | Query, check, tests (`python3 -m unittest test_spec`) |

@@ -8,11 +8,11 @@ requirement(guest_group, 'do the same for a group of guests (a tier or a named s
 decision(infrastructure, 'Terragrunt over a shared Terraform module: one unit, with its own state, per guest and node').
 decision(orchestration,  'scripts/provision.sh runs one or more stacks (--stack, repeatable) or a tier (--tier), on top of Terragrunt').
 decision(configuration,  'Terraform creates the guest and its inventory; Ansible configures what is inside it').
+decision(secret_hygiene, 'local checks at commit and at push, as described in spec/secrets.pl').
 
 % meets(Decision, Requirement)
 meets(infrastructure, one_guest).
 meets(orchestration, guest_group).
-decision(secret_hygiene, 'local checks at commit and at push, as described in spec/secrets.pl').
 meets(secret_hygiene, no_secret_on_github).
 
 % reason(Decision, Why)

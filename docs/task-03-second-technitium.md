@@ -2,7 +2,7 @@
 
 Produce the files for **one standalone DNS server guest** that runs in a container, built next to an existing one, using the certificate authority from task 1. A mock-up for review (`phase/2`).
 
-Inputs: [spec/technitium.pl](../spec/technitium.pl) (what it is and must do), [spec/environment.pl](../spec/environment.pl) (the values for `technitium`, and the flow it needs into `step_ca`), [spec/roles.pl](../spec/roles.pl), [conventions.md](conventions.md) (file formats), [parallel-lab.md](parallel-lab.md) (what must not be inherited).
+Inputs: [spec/stacks/technitium.pl](../spec/stacks/technitium.pl) (what it is and must do), [spec/environment/technitium.pl](../spec/environment/technitium.pl) (the values for `technitium`, and the flow it needs into `step_ca`), [spec/roles.pl](../spec/roles.pl), [conventions.md](conventions.md) (file formats), [parallel-lab.md](parallel-lab.md) (what must not be inherited).
 
 ## Produce
 

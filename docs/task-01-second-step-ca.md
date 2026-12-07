@@ -2,7 +2,7 @@
 
 Produce the files for **one extra certificate authority guest**, built next to an existing one, on a second Proxmox node that shares the same VLANs.
 
-Inputs: [spec/step_ca.pl](../spec/step_ca.pl) (what it is and must do), [spec/environment.pl](../spec/environment.pl) (the values), [conventions.md](conventions.md) (file formats), [parallel-lab.md](parallel-lab.md) (what must not be inherited).
+Inputs: [spec/stacks/step_ca.pl](../spec/stacks/step_ca.pl) (what it is and must do), [spec/environment/step_ca.pl](../spec/environment/step_ca.pl) (the values), [conventions.md](conventions.md) (file formats), [parallel-lab.md](parallel-lab.md) (what must not be inherited).
 
 ## Produce
 
