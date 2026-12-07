@@ -1,5 +1,5 @@
 % The DNS server: what it IS and what it must DO. This file is the authority for technitium.
-% A STANDALONE, near-empty Technitium DNS server in a container. It serves its own zone and resolves public names.
+% A STANDALONE, near-empty Technitium DNS server in a container. It serves its own zones only: no recursion and no outbound DNS (operator 2026-12-08).
 
 runs_as(technitium, docker_compose).
 size(technitium, cores, 1).
@@ -38,9 +38,9 @@ step(technitium, 7, 'create /opt/technitium-stack (0750) and write its .env (060
 step(technitium, 8, 'write docker-compose.yml: one service using image/2, restart unless-stopped, bridge networking (not host), publishing publish/4; DNS_SERVER_DOMAIN = the server\'s name in its zone, DNS_SERVER_ADMIN_USERNAME admin, DNS_SERVER_PREFER_IPV6 "false"; a named volume at /etc/dns; /etc/lxc-tls mounted read-only at /certs').
 step(technitium, 9, 'validate the compose file, start it, recreate it when the compose file changed').
 step(technitium, 10, 'wait for the API: GET http://127.0.0.1:5380/api/user/session/get until it answers 200, 400 or 401; then log in by POST form (user, pass) and keep the token; all API calls run on the guest against that address, no_log where the token or password appears').
-step(technitium, 11, 'turn on HTTPS by POST /settings/set (Authorization: Bearer token, form body): webServiceEnableTls true, webServiceUseSelfSignedTlsCertificate false, webServiceTlsCertificatePath /certs/tls.pfx, webServiceTlsCertificatePassword empty, webServiceHttpToTlsRedirect false').
+step(technitium, 11, 'turn on HTTPS by POST /settings/set (Authorization: Bearer token, form body): webServiceEnableTls true, webServiceUseSelfSignedTlsCertificate false, webServiceTlsCertificatePath /certs/tls.pfx, webServiceTlsCertificatePassword empty, webServiceHttpToTlsRedirect false; and in the same call recursion Deny').
 step(technitium, 12, 'create the zone value(technitium, zone_name, Z) with the technitium_zone role, then publish record/3 with the technitium_dns_record role, ptr false').
-step(technitium, 13, 'verify from the guest: the new zone answers for the server\'s own name, and a public name resolves').
+step(technitium, 13, 'verify from the guest: the new zone answers for the server\'s own name, and a public name is NOT resolved').
 step(technitium, 14, 'last: apply the unattended_upgrades role, after every package task').
 
 % publish(Service, HostBinding, ContainerPort, Protocol). 5380 is plain HTTP for the playbook only: loopback.
@@ -82,7 +82,7 @@ excludes(technitium, 'enrolment in vulnerability scanning').
 excludes(technitium, 'enrolment as a security agent').
 excludes(technitium, 'enrolment in monitoring services').
 
-smoke_test(technitium, 'against $LAB_IP_TECHNITIUM_2: dig the server\'s own name in the new zone and require the right address; dig a public name and require an answer; GET https://$LAB_IP_TECHNITIUM_2:53443/ with --cacert $REPO_ROOT/certs/homelab-root.pve-lab.crt and require success; use no other variables').
+smoke_test(technitium, 'against $LAB_IP_TECHNITIUM_2: dig the server\'s own name in the new zone and require the right address; dig a public name and require that no address comes back; GET https://$LAB_IP_TECHNITIUM_2:53443/ with --cacert $REPO_ROOT/certs/homelab-root.pve-lab.crt and require success; use no other variables').
 
 caution(technitium, 'DNS_SERVER_* variables apply only on the first start; later changes go through the API').
 caution(technitium, 'the new certificate authority must already be deployed: its root file and its provisioner are used').

@@ -31,7 +31,6 @@ connects(workstation, graylog, tcp, 9000, run, 'health check').
 
 % DNS
 connects(router, technitium, Pr, 53, run, 'the router forwards the lab\'s own domains') :- member(Pr, [udp, tcp]).
-connects(technitium, internet(public_dns), Pr, 53, run, 'resolving public names') :- member(Pr, [udp, tcp]).
 
 % between guests
 connects(proxy, openbao, tcp, 8200, run, 'web interface route').
@@ -45,13 +44,18 @@ connects(ci_runner, harbor, tcp, 443, deploy, 'create the push account and reten
 
 % to the internet: web traffic only through the outbound proxy
 % fetches(Guest, Set, When, Why): which external sets a guest may reach, through egress.
-connects(S, egress, tcp, 3128, run, 'allowed internet hosts') :- guest(S), S \== egress, distinct(S, fetches(S, _, _, _)).
+connects(S, egress, tcp, 3128, W, 'allowed internet hosts') :-
+    guest(S), S \== egress, distinct(S, fetches(S, _, _, _)), (fetches(S, _, run, _) -> W = run ; W = deploy).
 connects(egress, internet(Set), tcp, P, run, 'on behalf of the guests allowed this set') :-
     distinct(Set, (fetches(S, Set, _, _), S \== egress)), member(P, [80, 443]).
 connects(egress, internet(debian), tcp, P, run, 'its own packages') :- member(P, [80, 443]), \+ (fetches(S, debian, _, _), S \== egress).
 
 % proxy_allow(Guest, Source address, Host): the outbound proxy's whole allow list.
 proxy_allow(S, Address, Host) :- distinct(S-Host, (fetches(S, Set, _, _), external(Set, Hosts), is_list(Hosts), member(Host, Hosts))), value(S, address, Address).
+
+% The same list once images come from the lab's registry (operator 2026-12-08): build-time hosts are removed.
+proxy_allow_second_pass(S, Address, Host) :-
+    distinct(S-Host, (fetches(S, Set, run, _), external(Set, Hosts), is_list(Hosts), member(Host, Hosts))), value(S, address, Address).
 
 % every dependency the proxy creates
 depends_on(S, egress) :- value(S, stack, _), S \== egress, distinct(S, fetches(S, _, _, _)).
@@ -63,7 +67,7 @@ connects(proxy, internet(public_dns), Pr, 53, run, 'check the certificate challe
 fetches(S, github, deploy, 'pinned release downloads') :- member(S, [step_ca, openbao, technitium, harbor, authentik, graylog]).
 fetches(S, dockerhub, deploy, 'container images (first pass, exception e2)') :- member(S, [technitium, proxy, authentik, graylog, harbor]).
 fetches(authentik, ghcr, deploy, 'container images (first pass, exception e2)').
-fetches(harbor, Set, run, 'pull-through cache and vulnerability database') :- member(Set, [dockerhub, ghcr, gcr, quay, lscr, greenbone]).
+fetches(harbor, Set, run, 'pull-through cache and vulnerability database') :- member(Set, [dockerhub, ghcr]).   % operator 2026-12-08
 fetches(proxy, letsencrypt, run, 'certificates').
 fetches(proxy, cloudflare_api, run, 'certificate challenge records').
 
@@ -89,10 +93,6 @@ external(debian,         ['deb.debian.org', 'security.debian.org']).
 external(github,         ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']).
 external(dockerhub,      ['hub.docker.com', 'registry-1.docker.io', 'auth.docker.io', 'production.cloudflare.docker.com']).
 external(ghcr,           ['ghcr.io', 'pkg-containers.githubusercontent.com']).
-external(gcr,            ['gcr.io']).
-external(quay,           ['quay.io']).
-external(lscr,           ['lscr.io']).
-external(greenbone,      ['registry.community.greenbone.net']).
 external(letsencrypt,    ['acme-v02.api.letsencrypt.org', 'acme-staging-v02.api.letsencrypt.org']).
 external(cloudflare_api, ['api.cloudflare.com']).
 external(public_dns,     any_host).
@@ -130,6 +130,7 @@ network_rule('generated from these facts, never edited by hand').
 network_rule('a guest uses the outbound proxy for apt (when it has no package cache), downloads, container pulls and certificate services; nothing else reaches the internet except the DNS queries listed').
 network_rule('a playbook sets the proxy for its download tasks and writes it where the service needs it; lab addresses are never sent through the proxy').
 network_rule('where to set it, guest by guest, is proxy_use/3; the values are proxy_url/1 and no_proxy/1').
+network_rule('first pass: the outbound proxy allows proxy_allow/3. Second pass: proxy_allow_second_pass/3; rebuilding a guest then means going back to the first list for that deploy').
 network_rule('a when value of deploy marks a rule that could be closed outside a deploy; until that is automated it stays open').
 network_rule('the router gets the matching rules from router_rule/4, and drops the rest between these zones; a router change is applied by the operator').
 

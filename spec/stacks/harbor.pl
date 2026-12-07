@@ -50,6 +50,7 @@ setting(harbor, lxc_tls_step_ca_provisioner_password, 'from this service\'s secr
 setting(harbor, lxc_tls_root_cert, '/usr/local/share/ca-certificates/homelab-root.crt').
 setting(harbor, harbor_installer_admin_password, 'from this service\'s secret_variable').
 setting(harbor, harbor_installer_db_password, 'from this service\'s secret_variable').
+setting(harbor, harbor_postconfigure_proxy_registries, [registry(ghcr, 'https://ghcr.io')]).   % a list of {name, url}; the Docker Hub project is separate
 setting(harbor, harbor_postconfigure_admin_password, 'from this service\'s secret_variable').
 setting(harbor, harbor_postconfigure_breakglass_password, 'from this service\'s secret_variable').
 setting(harbor, harbor_postconfigure_breakglass_username, breakglass).
