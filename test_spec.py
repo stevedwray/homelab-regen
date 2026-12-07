@@ -74,6 +74,14 @@ class SpecTest(unittest.TestCase):
             self.assertEqual(ask(f"forbidden_read({service}, R, V)"), "false")
             self.assertEqual(ask(f"requires_secret({service}, S, _), \\+ secret_variable({service}, S, _)"), "false")
 
+    def test_every_core_service_is_specified(self):
+        self.assertEqual(ask("service(S, _, _), \\+ (value(S, stack, _), step(S, 1, _), smoke_test(S, _))"), "false")
+        self.assertEqual(ask("value(S, stack, _), forbidden_read(S, R, V)"), "false")
+        self.assertEqual(ask("requires_secret(S, X, _), \\+ secret_variable(S, X, _)"), "false")
+        self.assertEqual(ask("secret_variable(_, _, V), \\+ store_entry(_, V, _)"), "false")
+        for key in ("vmid", "address", "conntrack_zone"):
+            self.assertEqual(ask(f"value(S, {key}, V), value(T, {key}, V), S @< T"), "false")
+
     def test_role_check_reports_a_change_in_the_code(self):
         with tempfile.TemporaryDirectory() as repo:
             def git(*args):

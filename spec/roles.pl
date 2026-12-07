@@ -5,6 +5,9 @@
 role(lxc_base, 'first step on every guest').
 role(node_exporter, 'OS metrics, served with TLS and basic auth; included by lxc_base').
 role(rsyslog_forward, 'forwards system logs to the log service; included by lxc_base').
+role_input(rsyslog_forward, rsyslog_forward_target_host, playbook, 'where to send; the default is the existing log server').
+role_input(rsyslog_forward, rsyslog_forward_target_port, playbook, 'port').
+role_input(rsyslog_forward, rsyslog_inbound_enabled, playbook, 'also receive on 514 TCP and UDP').
 role(portainer_agent_retire, 'removes the container-management agent').
 role_does(portainer_agent_retire, 'stops, disables and (where possible) masks the agent unit and removes its container; the playbook needs no task of its own for this').
 role(unattended_upgrades, 'automatic security updates; applied last, never from lxc_base').
@@ -39,7 +42,7 @@ role_reads(node_exporter, 'NODE_EXPORTER_SCRAPE_PASSWORD', secret).
 role_reads(node_exporter, 'NODE_EXPORTER_SCRAPE_PASSWORD_HASH', secret).
 role_reads(node_exporter, 'LAB_IP_STEP_CA', setting).
 role_reads(node_exporter, 'STEP_CA_PROVISIONER_NAME', setting).
-role_reads(rsyslog_forward, 'LAB_IP_GRAYLOG', setting).
+role_default_reads(rsyslog_forward, 'LAB_IP_GRAYLOG', rsyslog_forward_target_host).
 
 role(docker_base, 'prepares the container runtime already in the guest template; removes old images daily').
 role(lxc_tls, 'issues one certificate from a CA for a service that terminates TLS itself, and renews it daily').
