@@ -1,4 +1,4 @@
-:- discontiguous role_input/4.
+:- discontiguous role_input/4, role_does/2, includes/3.
 % Shared roles that exist in the target repository. Reference them by name; do not rewrite them. These facts say what they do on your behalf.
 % Read from the role code on 2026-12-07.
 :- discontiguous role/2, role_does/2.
@@ -26,6 +26,7 @@ role_does(unattended_upgrades, 'unmasks and enables the daily apt timers; it mus
 % includes(Role, Included, Switches): Included runs only while every switch is true. Switches default to true.
 includes(lxc_base, node_exporter, [monitoring_enabled, node_exporter_enabled]).
 includes(lxc_base, rsyslog_forward, [monitoring_enabled]).
+includes(technitium_dns_record, technitium_zone, []).   % only runs for the reverse zones of records with ptr true
 
 % role_contacts(Role, Service, Why)
 role_contacts(lxc_base, apt_cacher, 'packages (optional)').
@@ -37,6 +38,7 @@ role_reads(node_exporter, 'STEP_CA_PROVISIONER_PASSWORD', secret).
 role_reads(node_exporter, 'NODE_EXPORTER_SCRAPE_PASSWORD', secret).
 role_reads(node_exporter, 'NODE_EXPORTER_SCRAPE_PASSWORD_HASH', secret).
 role_reads(node_exporter, 'LAB_IP_STEP_CA', setting).
+role_reads(node_exporter, 'STEP_CA_PROVISIONER_NAME', setting).
 role_reads(rsyslog_forward, 'LAB_IP_GRAYLOG', setting).
 
 role(docker_base, 'prepares the container runtime already in the guest template; removes old images daily').
@@ -62,3 +64,4 @@ role_input(technitium_dns_record, technitium_dns_record_records, playbook, 'list
 role_default_reads(lxc_tls, 'LAB_IP_STEP_CA', lxc_tls_step_ca_ip).
 role_default_reads(lxc_tls, 'STEP_CA_PROVISIONER_PASSWORD', lxc_tls_step_ca_provisioner_password).
 role_default_reads(lxc_tls, 'STEP_CA_PROVISIONER_NAME', lxc_tls_step_ca_provisioner).
+role_does(lxc_tls, 'downloads the step CLI from GitHub when the guest does not have it').

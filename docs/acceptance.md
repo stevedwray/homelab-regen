@@ -4,6 +4,10 @@ By the reviewer, against this spec, the lab's real repository and the live envir
 
 The current phase is a mock-up (`phase/2`): the output is judged as code for review and as a test of the spec, not for readiness to deploy.
 
+## Before a task is handed out
+
+`python3 check_roles.py <target-repo>` reports role descriptions that disagree with the code, or whose role changed since it was last read. Re-read, fix `spec/roles.pl`, then record the new id in `spec/roles_reviewed.pl`.
+
 ## Mechanical checks
 
 0. **Wiring:** every `wiring/3` item is delivered as an addition, and its cautions are stated.

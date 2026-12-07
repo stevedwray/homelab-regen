@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 import check
+import check_roles
 
 HERE = Path(__file__).resolve().parent
 GOOD = """hostname: step-ca-2
@@ -63,6 +64,22 @@ class SpecTest(unittest.TestCase):
             self.assertTrue(ask(f"aggregate_all(count, step({service}, _, _), N)").endswith(f",{last})"))
             self.assertEqual(ask(f"forbidden_read({service}, R, V)"), "false")
             self.assertEqual(ask(f"requires_secret({service}, S, _), \\+ secret_variable({service}, S, _)"), "false")
+
+    def test_role_check_reports_a_change_in_the_code(self):
+        with tempfile.TemporaryDirectory() as repo:
+            def git(*args):
+                subprocess.run(["git", "-C", repo, "-c", "user.name=test", "-c", "user.email=test@example.invalid", *args],
+                               check=True, capture_output=True, timeout=60)
+            tasks = Path(repo) / check_roles.ROLES / "portainer_agent_retire/tasks/main.yml"
+            tasks.parent.mkdir(parents=True)
+            tasks.write_text("# lookup('env', 'ONLY_IN_A_COMMENT')\n- debug: {msg: \"{{ lookup('env', 'NEW_VARIABLE') }}\"}\n")
+            git("init", "-q")
+            git("add", "-A")
+            git("commit", "-qm", "x")
+            found = [p for p in check_roles.problems(repo, "HEAD") if p.startswith("portainer_agent_retire:")]
+            self.assertTrue(any("NEW_VARIABLE" in p for p in found), found)
+            self.assertTrue(any("changed since" in p for p in found), found)
+            self.assertFalse(any("ONLY_IN_A_COMMENT" in p for p in found), found)
 
 
 if __name__ == "__main__":

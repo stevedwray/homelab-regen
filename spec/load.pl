@@ -10,6 +10,7 @@
 :- consult(services).
 :- consult(wiring).
 :- consult(roles).
+:- consult(roles_reviewed).
 :- consult(step_ca).
 :- consult(apt_cacher).
 :- consult(technitium).

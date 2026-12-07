@@ -17,6 +17,7 @@ The spec is Prolog (needs `swipl`). Ask it rather than guessing:
 python3 check.py output/task-01           # generated stack.yaml against the spec
 python3 check.py output/task-02 apt_cacher
 python3 check.py output/task-03 technitium
+python3 check_roles.py <target-repo>      # reviewer only: role descriptions against the real role code
 ```
 
 ## Contents
