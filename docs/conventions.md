@@ -84,13 +84,15 @@ flows:
   from: <a stack hostname or a nodes.yaml name>
   service: <a `provides` service id of the destination>   # or protocol + port
   why: <reason>
-  status: approved            # carried-over | approved; approved needs the operator's approval in evidence. If flow_status/4 says otherwise, write that
+  status: proposed            # what flow_status/4 says; approved needs the operator's approval in evidence
   trigger: runtime            # runtime | deploy-time | scheduled | on-demand
   evidence:
   - <where this came from>
 ```
 
-A property that is missing means *unknown*, never "no". A new guest starts log-only (`blocking: false`) and blocking is a later, separately approved step.
+A property that is missing means *unknown*, never "no". A new guest starts **blocking** (`blocking: true`), in both directions.
+
+The records come from `flow_in/4`, which is derived from [spec/network.pl](../spec/network.pl). Outbound rules (`allowed_out/6`) and router rules (`router_rule/4`) have no file format yet: deliver each as a table in `network-rules.md`.
 
 ## guests.yaml entry
 
@@ -99,7 +101,7 @@ A property that is missing means *unknown*, never "no". A new guest starts log-o
   node: <node>
   vmid: <vmid>
   zone: <connection-tracking zone number>
-  blocking: false
+  blocking: true
 ```
 
 ## env additions (`.env.<node>`)

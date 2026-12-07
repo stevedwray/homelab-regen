@@ -10,13 +10,11 @@
 :- multifile store_entry/3, route/4, operator_step/2.
 % each guest's values, in environment/<service>.pl:
 %   value(Service, Key, Value)
-%   flow_in(Service, From, ProvidedService, Why): the only inbound connections to allow
-%   flow_status(Service, From, ProvidedService, Status): what the record's status field must say. 'proposed' means the
-%     operator has not approved it; the target repository rejects it, which is intended while this is a mock-up
+%   (connections are not here: network.pl lists them, and derives flow_in/4 and flow_status/4)
 %   secret_variable(Service, Secret, EnvName): this guest's own variables
 %   forbidden_variable(Service, EnvName): another guest's; the code must never read it
 %   secret_entry(Service, Entry)
-:- multifile value/3, flow_in/4, flow_status/4, secret_variable/3, forbidden_variable/2, secret_entry/2.
+:- multifile value/3, secret_variable/3, forbidden_variable/2, secret_entry/2.
 :- dynamic depends_on/2, data_volume/5, depends_on_stack/2, docker_volume/3.
 :- discontiguous role/2, role_does/2.
 :- consult(design).
@@ -25,6 +23,7 @@
 :- consult(node).
 :- consult(services).
 :- consult(wiring).
+:- consult(network).
 :- consult(roles).
 :- consult(roles_reviewed).
 % one design file and one values file per guest; a new file is picked up without editing this one

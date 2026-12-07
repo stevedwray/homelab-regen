@@ -1,5 +1,5 @@
 % This lab's values for authentik. Non-secret. address and vmid are proposals: free in the repository, not yet checked live.
-:- discontiguous value/3, flow_in/4, flow_status/4, secret_variable/3, forbidden_variable/2, secret_entry/2, store_entry/3.
+:- discontiguous value/3, secret_variable/3, forbidden_variable/2, secret_entry/2, store_entry/3.
 
 value(authentik, stack, 'authentik-2-stack').
 value(authentik, hostname, 'authentik-2').
@@ -12,15 +12,6 @@ value(authentik, conntrack_zone, 18).
 value(authentik, gateway_variable, 'lab_gw_mgmt').
 value(authentik, template_name, 'debian-13.1-2-docker-template.tar.gz').
 value(authentik, operator_username, operator).
-
-flow_in(authentik, workstation, 'authentik-https-standard', 'operator browser and smoke test').
-flow_status(authentik, workstation, 'authentik-https-standard', proposed).
-flow_in(authentik, 'proxy-2', 'authentik-https-standard', 'the sign-on route').
-flow_status(authentik, 'proxy-2', 'authentik-https-standard', proposed).
-flow_in(authentik, 'graylog-2', 'authentik-ldaps', 'log server logins').
-flow_status(authentik, 'graylog-2', 'authentik-ldaps', proposed).
-flow_in(step_ca, 'authentik-2', 'step-ca-acme', 'certificate issue and renewal').
-flow_status(step_ca, 'authentik-2', 'step-ca-acme', proposed).
 
 secret_variable(authentik, secret_key, 'AUTHENTIK_2_SECRET_KEY').
 secret_variable(authentik, db_password, 'AUTHENTIK_2_POSTGRES_PASSWORD').

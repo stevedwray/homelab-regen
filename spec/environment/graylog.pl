@@ -1,5 +1,5 @@
 % This lab's values for graylog. Non-secret. address and vmid are proposals: free in the repository, not yet checked live.
-:- discontiguous value/3, flow_in/4, flow_status/4, secret_variable/3, forbidden_variable/2, secret_entry/2, store_entry/3.
+:- discontiguous value/3, secret_variable/3, forbidden_variable/2, secret_entry/2, store_entry/3.
 
 value(graylog, stack, 'graylog-2-stack').
 value(graylog, hostname, 'graylog-2').
@@ -12,13 +12,6 @@ value(graylog, conntrack_zone, 19).
 value(graylog, gateway_variable, 'lab_gw_mgmt').
 value(graylog, template_name, 'debian-13.1-2-docker-template.tar.gz').
 value(graylog, public_domain_variable, 'LAB_PUBLIC_DOMAIN_2').
-
-flow_in(graylog, workstation, 'graylog-http', 'operator smoke test and web interface').
-flow_status(graylog, workstation, 'graylog-http', proposed).
-flow_in(graylog, 'proxy-2', 'graylog-http', 'the logs route').
-flow_status(graylog, 'proxy-2', 'graylog-http', proposed).
-flow_in(step_ca, 'graylog-2', 'step-ca-acme', 'certificate issue and renewal').
-flow_status(step_ca, 'graylog-2', 'step-ca-acme', proposed).
 
 secret_variable(graylog, password_secret, 'GRAYLOG_2_PASSWORD_SECRET').
 secret_variable(graylog, root_password, 'GRAYLOG_2_ROOT_PASSWORD').

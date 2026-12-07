@@ -33,7 +33,7 @@ class SpecTest(unittest.TestCase):
     def test_cycle_without_exceptions_and_order_with_them(self):
         self.assertEqual(ask("build_order([], L)"), "false")
         self.assertEqual(ask("build_order(L)"),
-                         "build_order([[step_ca],[openbao],[apt_cacher,technitium],[authentik,ci_runner,graylog,harbor,proxy]])")
+                         "build_order([[step_ca],[openbao],[apt_cacher],[technitium],[authentik,harbor,proxy],[ci_runner,graylog]])")
 
     def test_before_openbao_is_only_step_ca(self):
         self.assertEqual(ask("before(openbao, P)"), "before(openbao,[step_ca])")
@@ -73,6 +73,19 @@ class SpecTest(unittest.TestCase):
             self.assertTrue(ask(f"aggregate_all(count, step({service}, _, _), N)").endswith(f",{last})"))
             self.assertEqual(ask(f"forbidden_read({service}, R, V)"), "false")
             self.assertEqual(ask(f"requires_secret({service}, S, _), \\+ secret_variable({service}, S, _)"), "false")
+
+    def test_every_connection_is_consistent(self):
+        # a deploy cannot use a guest that is not built yet
+        self.assertEqual(ask("connects(A, B, _, _, deploy, _), guest(A), guest(B), \\+ reaches([e1, e2], A, B)"), "false")
+        # every dependency on a guest's service has the connection that carries it (secrets go through the workstation)
+        self.assertEqual(ask("depends_on(A, B), \\+ connects(A, B, _, _, _, _), \\+ member(B, [apt_cacher, step_ca, technitium]), A \\== ci_runner"), "false")
+        # what is connected to is listening there
+        self.assertEqual(ask("connects(_, B, Pr, P, _, _), guest(B), P =\\= 22, \\+ provides(B, _, P, Pr)"), "false")
+        self.assertEqual(ask("uses_role(A, lxc_tls), \\+ connects(A, step_ca, tcp, 443, _, _)"), "false")
+        # every named external set exists, and every guest can be deployed and can resolve names
+        self.assertEqual(ask("connects(_, internet(S), _, _, _, _), \\+ external(S, _)"), "false")
+        self.assertEqual(ask("guest(G), \\+ (allowed_in(G, workstation, tcp, 22, _, _), allowed_out(G, router, udp, 53, _, _))"), "false")
+        self.assertEqual(ask("guest(G), \\+ (allowed_out(G, apt_cacher, _, _, _, _) ; allowed_out(G, internet(debian), _, _, _, _))"), "false")
 
     def test_every_core_service_is_specified(self):
         self.assertEqual(ask("service(S, _, _), \\+ (value(S, stack, _), step(S, 1, _), smoke_test(S, _))"), "false")

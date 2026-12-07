@@ -4,6 +4,7 @@
 requirement(one_guest,   'create, change or destroy one guest without touching any other').
 requirement(guest_group, 'do the same for a group of guests (a tier or a named set), in dependency order').
 requirement(stands_alone, 'the new server works with the existing lab switched off').
+requirement(zero_trust, 'no guest receives or makes a connection that the spec does not list').
 
 % decision(Id, What is used)
 decision(infrastructure, 'Terragrunt over a shared Terraform module: one unit, with its own state, per guest and node').
@@ -12,11 +13,14 @@ decision(configuration,  'Terraform creates the guest and its inventory; Ansible
 decision(secret_hygiene, 'local checks at commit and at push, as described in spec/secrets.pl').
 decision(standalone, 'the new server builds its own certificate authority, secrets store, DNS and package cache; it shares the existing VLANs and router (operator 2026-12-07)').
 
+decision(default_deny, 'connections are listed in spec/network.pl; guest and router firewalls block the rest, both directions, from first boot (operator 2026-12-08)').
+
 % meets(Decision, Requirement)
 meets(infrastructure, one_guest).
 meets(orchestration, guest_group).
 meets(secret_hygiene, no_secret_on_github).
 meets(standalone, stands_alone).
+meets(default_deny, zero_trust).
 
 % reason(Decision, Why)
 reason(infrastructure, 'plain Terraform could not work with one container at a time as well as with groups of containers').

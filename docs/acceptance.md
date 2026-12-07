@@ -18,7 +18,7 @@ The current phase is a mock-up (`phase/2`): the output is judged as code for rev
 5. **Parses:** YAML parses; `ansible-playbook --syntax-check` passes on the playbook; the stack loads under the lab's own checker without new violations.
 6. **Behaviour:** each behaviour item in the stack spec is present in the playbook (see the task).
 7. **Secrets:** none in any file; every secret is read from the environment and fails closed when missing.
-8. **Flows:** each flow record has a unique id, an existing `service`, a reason, and starts log-only.
+8. **Network:** every `allowed_in`, `allowed_out` and `router_rule` for the guest is delivered and nothing more; each record has a unique id and a reason; the guest starts blocking.
 
 ## Judgement
 

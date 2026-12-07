@@ -53,9 +53,11 @@ carried_fix('terraform/lxc/ansible/playbooks/configure-openbao.yml', 'it creates
 
 % node_rule(Rule)
 node_rule('nothing runs against an existing node').
-node_rule('guests start log-only; blocking is a later, approved step').
+node_rule('zero trust: guests are created with blocking on, both directions (network.pl)').
 node_rule('pve-lab is production-trust: read-only by default, every change approved').
 
 open('whether the template build and host playbooks need values from existing group_vars files: list what they read as gaps').
 carried_fix('terraform/lxc/ansible/roles/harbor_postconfigure', 'it prints a new robot secret into the play output: it must not (the new registry has no use for that robot yet)').
 carried_fix('terraform/lxc/ansible/roles/harbor_repull', 'the image list is fixed inside the role: it must come from the playbook').
+carried_fix('scripts/firewall_sim_rules.py', 'it always writes policy_out ACCEPT: it cannot restrict outbound').
+carried_fix('terraform/lxc/flows', 'connection records describe inbound only: outbound rules need a form of their own, and pve-lab guests start blocking').

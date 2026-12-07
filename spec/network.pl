@@ -1,0 +1,103 @@
+% Who talks to whom. The ONE source for connection records and firewall rules; nothing connects unless it is listed here.
+% Zero trust (operator 2026-12-08): blocked in BOTH directions unless listed, from the guest's first boot, on the guest
+% firewall AND the router.
+
+% connects(From, To, Protocol, Port, When, Why)
+%   From/To: a service, workstation, router (the zone gateway), or internet(Set) as a destination (external/2).
+%   When: deploy (only while building or changing the guest) | run (also in normal operation).
+% Replies to an allowed connection are allowed.
+
+:- discontiguous connects/6.
+
+% every guest
+connects(workstation, S, tcp, 22, deploy, 'configuration management') :- guest(S).
+connects(S, router, udp, 53, run, 'name resolution') :- guest(S).
+connects(S, router, tcp, 53, run, 'name resolution') :- guest(S).
+connects(S, apt_cacher, tcp, 3142, run, 'packages and security updates') :- guest(S), \+ property(S, apt_cacher_host, ''), S \== apt_cacher.
+connects(S, internet(debian), tcp, P, run, 'packages and security updates: no package cache for this guest') :- debian_direct(S), member(P, [80, 443]).
+debian_direct(S) :- guest(S), (property(S, apt_cacher_host, '') ; S == apt_cacher).
+
+% certificates from the lab's own authority
+connects(S, step_ca, tcp, 443, run, 'certificate issue and renewal') :- member(S, [openbao, technitium, harbor, authentik, graylog]).
+
+% the operator and deploy calls
+connects(workstation, step_ca, tcp, 443, run, 'health check').
+connects(workstation, openbao, tcp, 8200, run, 'deploys read secrets; the operator writes them').
+connects(workstation, technitium, Pr, P, run, 'checks and the web page') :- member(Pr-P, [udp-53, tcp-53, tcp-53443]).
+connects(workstation, apt_cacher, tcp, 3142, run, 'health check').
+connects(workstation, proxy, tcp, P, run, 'the operator\'s browser') :- member(P, [80, 443]).
+connects(workstation, harbor, tcp, 443, run, 'configuration calls and checks').
+connects(workstation, authentik, tcp, 443, run, 'configuration calls and checks').
+connects(workstation, graylog, tcp, 9000, run, 'health check').
+
+% DNS
+connects(router, technitium, Pr, 53, run, 'the router forwards the lab\'s own domains') :- member(Pr, [udp, tcp]).
+connects(technitium, internet(public_dns), Pr, 53, run, 'resolving public names') :- member(Pr, [udp, tcp]).
+
+% between guests
+connects(proxy, openbao, tcp, 8200, run, 'web interface route').
+connects(proxy, harbor, tcp, 443, run, 'registry route').
+connects(proxy, authentik, tcp, 443, run, 'sign-on route').
+connects(proxy, graylog, tcp, 9000, run, 'logs route').
+connects(proxy, technitium, tcp, 53443, deploy, 'publish the public names').
+connects(graylog, authentik, tcp, 6636, run, 'directory logins').
+connects(ci_runner, proxy, tcp, 443, run, 'pull and push by the registry name').
+connects(ci_runner, harbor, tcp, 443, deploy, 'create the push account and retention').
+
+% to the internet
+connects(S, internet(Set), tcp, 443, When, Why) :- fetches(S, Set, When, Why).
+connects(proxy, internet(public_dns), Pr, 53, run, 'check the certificate challenge record') :- member(Pr, [udp, tcp]).
+
+fetches(S, github, deploy, 'pinned release downloads') :- member(S, [step_ca, openbao, technitium, harbor, authentik, graylog]).
+fetches(S, dockerhub, deploy, 'container images (first pass, exception e2)') :- member(S, [technitium, proxy, authentik, graylog, harbor]).
+fetches(authentik, ghcr, deploy, 'container images (first pass, exception e2)').
+fetches(harbor, Set, run, 'pull-through cache and vulnerability database') :- member(Set, [dockerhub, ghcr, gcr, quay, lscr, greenbone]).
+fetches(proxy, letsencrypt, run, 'certificates').
+fetches(proxy, cloudflare_api, run, 'certificate challenge records').
+
+% external(Set, Host names). any_host: the protocol and port are the limit.
+external(debian,         ['deb.debian.org', 'security.debian.org']).
+external(github,         ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']).
+external(dockerhub,      ['hub.docker.com', 'registry-1.docker.io', 'auth.docker.io', 'production.cloudflare.docker.com']).
+external(ghcr,           ['ghcr.io', 'pkg-containers.githubusercontent.com']).
+external(gcr,            ['gcr.io']).
+external(quay,           ['quay.io']).
+external(lscr,           ['lscr.io']).
+external(greenbone,      ['registry.community.greenbone.net']).
+external(letsencrypt,    ['acme-v02.api.letsencrypt.org', 'acme-staging-v02.api.letsencrypt.org']).
+external(cloudflare_api, ['api.cloudflare.com']).
+external(public_dns,     any_host).
+
+% ---- derived: do not write these by hand ----
+guest(S) :- value(S, stack, _).
+endpoint_zone(workstation, lan) :- !.
+endpoint_zone(internet(_), internet) :- !.
+endpoint_zone(S, Z) :- zone(S, Z).
+
+% allowed_in(Guest, From, Protocol, Port, When, Why) and allowed_out: the guest firewall, default deny both ways.
+allowed_in(G, From, Pr, P, W, Why) :- guest(G), connects(From, G, Pr, P, W, Why).
+allowed_out(G, To, Pr, P, W, Why) :- guest(G), connects(G, To, Pr, P, W, Why).
+
+% router_rule(From, To, Protocol, Port): connections that cross zones and so need a router rule. The router_ end is the
+% router itself (its input rules). Everything else between zones is dropped.
+router_rule(From, To, Pr, P) :- distinct(From-To-Pr-P, (connects(From, To, Pr, P, _, _), crosses(From, To))).
+crosses(router, _) :- !, fail.
+crosses(_, router) :- !.
+crosses(From, To) :- endpoint_zone(From, A), endpoint_zone(To, B), A \== B.
+
+% flow_in/4 and flow_status/4: the target repository's connection records (inbound side).
+flow_in(D, From, Name, Why) :- guest(D), connects(S, D, Pr, P, _, Why), source_name(S, From), port_name(D, Pr, P, Name).
+flow_status(D, From, Name, proposed) :- flow_in(D, From, Name, _).
+source_name(workstation, workstation) :- !.
+source_name(router, router) :- !.
+source_name(S, H) :- value(S, hostname, H).
+port_name(D, Pr, P, N) :- (provides(D, N, P, Pr) -> true ; format(atom(N), '~w/~w', [Pr, P])).
+
+% rule(network, What)
+network_rule('every guest\'s firewall drops inbound and outbound by default; only allowed_in and allowed_out are open').
+network_rule('the rules are in force before the guest is first configured: created, rules applied, then provisioned').
+network_rule('generated from these facts, never edited by hand').
+network_rule('a when value of deploy marks a rule that could be closed outside a deploy; until that is automated it stays open').
+network_rule('the router gets the matching rules from router_rule/4, and drops the rest between these zones; a router change is applied by the operator').
+
+open('how outbound rules by host name are enforced: the guest firewall and the router filter addresses, and these hosts change theirs. Candidates: a filtering forward proxy in the lab, or address lists the router keeps from the names').
