@@ -23,6 +23,7 @@ connects(workstation, step_ca, tcp, 443, run, 'health check').
 connects(workstation, openbao, tcp, 8200, run, 'deploys read secrets; the operator writes them').
 connects(workstation, technitium, Pr, P, run, 'checks and the web page') :- member(Pr-P, [udp-53, tcp-53, tcp-53443]).
 connects(workstation, apt_cacher, tcp, 3142, run, 'health check').
+connects(workstation, egress, tcp, 3128, run, 'health check; no hosts are allowed from the workstation, so every request is refused').
 connects(workstation, proxy, tcp, P, run, 'the operator\'s browser') :- member(P, [80, 443]).
 connects(workstation, harbor, tcp, 443, run, 'configuration calls and checks').
 connects(workstation, authentik, tcp, 443, run, 'configuration calls and checks').
