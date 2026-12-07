@@ -38,7 +38,7 @@ step(technitium, 6, 'apply the certificate role against the NEW CA with every ro
 step(technitium, 7, 'create /opt/technitium-stack (0750) and write its .env (0600, no_log) holding DNS_SERVER_ADMIN_PASSWORD').
 step(technitium, 8, 'write docker-compose.yml: one service using image/2, restart unless-stopped, bridge networking (not host), publishing publish/4; DNS_SERVER_DOMAIN = the server\'s name in its zone, DNS_SERVER_ADMIN_USERNAME admin, DNS_SERVER_PREFER_IPV6 "false"; a named volume at /etc/dns; /etc/lxc-tls mounted read-only at /certs').
 step(technitium, 9, 'validate the compose file, start it, recreate it when the compose file changed').
-step(technitium, 10, 'wait for the API on http://127.0.0.1:5380/api, then log in by POST form (user, pass) and keep the token; all API calls run on the guest against that address, no_log where the token or password appears').
+step(technitium, 10, 'wait for the API: GET http://127.0.0.1:5380/api/user/session/get until it answers 200, 400 or 401; then log in by POST form (user, pass) and keep the token; all API calls run on the guest against that address, no_log where the token or password appears').
 step(technitium, 11, 'turn on HTTPS by POST /settings/set (Authorization: Bearer token, form body): webServiceEnableTls true, webServiceUseSelfSignedTlsCertificate false, webServiceTlsCertificatePath /certs/tls.pfx, webServiceTlsCertificatePassword empty, webServiceHttpToTlsRedirect false').
 step(technitium, 12, 'create the zone value(technitium, zone_name, Z) with the technitium_zone role, then publish record/3 with the technitium_dns_record role, ptr false').
 step(technitium, 13, 'verify from the guest: the new zone answers for the server\'s own name, and a public name resolves').
@@ -50,7 +50,7 @@ publish(technitium, '53', 53, udp).
 publish(technitium, '53443', 53443, tcp).
 publish(technitium, '127.0.0.1:5380', 5380, tcp).
 
-% record(Service, Label, Of): an A record in the new zone pointing at the address of Of.
+% record(Service, Label, Of): an A record in the new zone pointing at the address of Of. Label is relative to the zone, never a full name.
 record(technitium, 'technitium-2', technitium).
 record(technitium, 'step-ca-2', step_ca).
 
@@ -61,6 +61,10 @@ uses_role(technitium, lxc_tls).
 uses_role(technitium, technitium_zone).
 uses_role(technitium, technitium_dns_record).
 uses_role(technitium, unattended_upgrades).
+% template_provides(Service, What): already in the guest template; do not install it.
+template_provides(technitium, 'the container runtime with its compose plugin').
+template_provides(technitium, 'dig (package dnsutils)').
+
 setting(technitium, monitoring_enabled, false).
 setting(technitium, docker_base_manage_daemon_json, true).
 % The role's default sends container logs to a local forwarder that does not exist with monitoring off: containers would fail to start.

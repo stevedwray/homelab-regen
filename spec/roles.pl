@@ -56,7 +56,7 @@ role_does(lxc_tls, 'fails if there is no certificate and the CA cannot be reache
 role_input(technitium_zone, technitium_zone_name, playbook, 'the zone').
 role_input(technitium_zone, technitium_api_base, playbook, 'API address ending /api; the caller has already logged in').
 role_input(technitium_zone, technitium_token, playbook, 'API token').
-role_input(technitium_dns_record, technitium_dns_record_records, playbook, 'list of {name, zone, ip, ptr}; also needs technitium_api_base and technitium_token').
+role_input(technitium_dns_record, technitium_dns_record_records, playbook, 'list of {name, zone, ip, ptr}, where name is the label only (the role appends .zone); also needs technitium_api_base and technitium_token').
 
 % role_default_reads(Role, EnvName, Variable): read only when the playbook does not set Variable.
 role_default_reads(lxc_tls, 'LAB_IP_STEP_CA', lxc_tls_step_ca_ip).
