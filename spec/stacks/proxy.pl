@@ -58,7 +58,7 @@ setting(proxy, docker_base_log_driver, local).
 operator_step(proxy, 'create the Cloudflare token for this zone only and add it to the bootstrap note and the store').
 operator_step(proxy, 'on the router, forward queries for the public domain to the new DNS server (a router change: operator approval). Until then no guest or browser can resolve the names').
 
-excludes(proxy, 'the sign-on middleware in front of routes (added on the second pass, with sign-on)').
+excludes(proxy, 'a sign-on check in front of routes (signon_rule/1)').
 excludes(proxy, 'static asset and recovery pages').
 excludes(proxy, 'container metrics, the Docker API proxy, and a metrics entry point').
 excludes(proxy, 'enrolment in vulnerability scanning').

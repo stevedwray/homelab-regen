@@ -26,6 +26,8 @@ requires_secret(openbao, ca_provisioner_password, 'passphrase of the new certifi
 host_mount(openbao, '/var/lib/openbao-seal', '/srv/openbao-seal', read_only).
 host_mount(openbao, 'the node\'s own NAS folder, openbao-snapshots', '/srv/openbao-snapshots', read_write).
 
+requires_secret(openbao, oidc_client_secret, 'its sign-on application, second pass').
+
 step(openbao, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-lab.crt (value(step_ca, root_cert_output, P)) is missing from the repository: the base role would otherwise install another lab\'s root').
 step(openbao, 2, 'apply the base role; retire the container-management agent with its role').
 step(openbao, 3, 'refresh the package lists and install ca-certificates, curl, openssl and python3; write the apt proxy file first (proxy_use/3, apt)').

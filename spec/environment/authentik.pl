@@ -33,3 +33,7 @@ store_entry('services/authentik-2', 'AUTHENTIK_2_BOOTSTRAP_PASSWORD', generated)
 store_entry('services/authentik-2', 'AUTHENTIK_2_API_TOKEN', generated).
 store_entry('services/authentik-2', 'AUTHENTIK_2_OPERATOR_PASSWORD', generated).
 store_entry('services/authentik-2', 'AUTHENTIK_2_LDAP_PASSWORD', generated).
+secret_variable(authentik, openbao_client_secret, 'OPENBAO_2_OIDC_CLIENT_SECRET').
+secret_variable(authentik, registry_client_secret, 'HARBOR_2_OIDC_CLIENT_SECRET').
+secret_entry(authentik, 'services/openbao-2').
+secret_entry(authentik, 'services/harbor-2').

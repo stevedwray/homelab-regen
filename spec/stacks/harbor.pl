@@ -25,6 +25,8 @@ requires_secret(harbor, db_password, 'its database').
 requires_secret(harbor, breakglass_password, 'a second local administrator').
 requires_secret(harbor, ca_provisioner_password, 'to issue the registry\'s own certificate from the new CA').
 
+requires_secret(harbor, oidc_client_secret, 'its sign-on application, second pass').
+
 step(harbor, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-lab.crt is missing from the repository').
 step(harbor, 2, 'assert every secret and the public domain are non-empty before anything is written').
 step(harbor, 3, 'apply the base role, then the Docker base role with setting/3; retire the container-management agent with its role; set the outbound proxy of the container runtime (proxy_use/3, container_runtime)').
@@ -51,6 +53,7 @@ setting(harbor, lxc_tls_root_cert, '/usr/local/share/ca-certificates/homelab-roo
 setting(harbor, harbor_installer_admin_password, 'from this service\'s secret_variable').
 setting(harbor, harbor_installer_db_password, 'from this service\'s secret_variable').
 setting(harbor, harbor_postconfigure_proxy_registries, [registry(ghcr, 'https://ghcr.io')]).   % a list of {name, url}; the Docker Hub project is separate
+setting(harbor, harbor_postconfigure_oidc_requested, true).   % on BOTH passes: any local user besides the built-in admin blocks the later switch to sign-on
 setting(harbor, harbor_postconfigure_admin_password, 'from this service\'s secret_variable').
 setting(harbor, harbor_postconfigure_breakglass_password, 'from this service\'s secret_variable').
 setting(harbor, harbor_postconfigure_breakglass_username, breakglass).

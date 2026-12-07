@@ -35,6 +35,9 @@ requires_secret(authentik, operator_password, 'the operator\'s own account').
 requires_secret(authentik, ldap_password, 'the account the log server searches the directory with').
 requires_secret(authentik, ca_provisioner_password, 'to issue the certificate from the new CA').
 
+requires_secret(authentik, openbao_client_secret, 'the secrets store\'s sign-on application, second pass').
+requires_secret(authentik, registry_client_secret, 'the registry\'s sign-on application, second pass').
+
 step(authentik, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-lab.crt is missing from the repository').
 step(authentik, 2, 'assert every secret is non-empty before anything is written').
 step(authentik, 3, 'apply the base role, then the Docker base role with setting/3; retire the container-management agent with its role; set the outbound proxy of the container runtime (proxy_use/3, container_runtime)').
@@ -73,4 +76,3 @@ caution(authentik, 'bootstrap password and token apply only to an empty database
 caution(authentik, 'an upgrade migrates the database and cannot be undone without the dump').
 caution(authentik, 'a broken sign-on blocks the logins of everything attached to it: keep the local administrators').
 
-open('second-pass sign-on wiring is not specified yet: the secrets store login, the registry login and the proxy\'s sign-on middleware').

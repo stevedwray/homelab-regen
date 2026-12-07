@@ -32,3 +32,6 @@ store_entry('services/step-ca-2', 'STEP_CA_2_PASSWORD', kit).
 store_entry('services/step-ca-2', 'STEP_CA_2_PROVISIONER_PASSWORD', kit).
 store_entry('services/apt-cacher-2', 'APT_CACHER_2_ADMIN_PASSWORD', generated).
 store_entry('services/technitium-2', 'TECHNITIUM_2_ADMIN_PASSWORD', generated).
+secret_variable(openbao, oidc_client_secret, 'OPENBAO_2_OIDC_CLIENT_SECRET').
+secret_entry(openbao, 'services/openbao-2').
+store_entry('services/openbao-2', 'OPENBAO_2_OIDC_CLIENT_SECRET', generated).

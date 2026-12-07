@@ -27,3 +27,5 @@ secret_entry(harbor, 'services/harbor-2').
 store_entry('services/harbor-2', 'HARBOR_2_ADMIN_PASSWORD', generated).
 store_entry('services/harbor-2', 'HARBOR_2_DB_PASSWORD', generated).
 store_entry('services/harbor-2', 'HARBOR_2_BREAKGLASS_PASSWORD', generated).
+secret_variable(harbor, oidc_client_secret, 'HARBOR_2_OIDC_CLIENT_SECRET').
+store_entry('services/harbor-2', 'HARBOR_2_OIDC_CLIENT_SECRET', generated).

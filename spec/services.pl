@@ -24,6 +24,7 @@ pulls_images(S) :- member(S, [technitium, proxy, authentik, graylog]).
 % attached_later(Consumer, Provider, Why): comes up without it; attached on a second pass. soft: optional with a fallback.
 attached_later(S, harbor, image_pull) :- pulls_images(S).
 attached_later(harbor, authentik, oidc).
+attached_later(openbao, authentik, oidc).
 attached_later(graylog, authentik, ldap).
 attached_later(S, graylog, log_forwarding) :- service(S, _, _), S \== graylog.
 soft_need(S, apt_cacher, packages) :- service(S, _, _), S \== apt_cacher.

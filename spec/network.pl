@@ -22,6 +22,9 @@ connects(S, step_ca, tcp, 443, run, 'certificate issue and renewal') :- member(S
 connects(S, graylog, tcp, 514, run, 'logs') :- guest(S), S \== graylog.
 connects(node, graylog, tcp, 514, run, 'node and firewall logs').
 
+% sign-on (second pass: signon.pl): the issuer's public name resolves to the reverse proxy
+connects(S, proxy, tcp, 443, run, 'single sign-on') :- signon_app(_, S, _).
+
 % the operator and deploy calls
 connects(workstation, step_ca, tcp, 443, run, 'health check').
 connects(workstation, openbao, tcp, 8200, run, 'deploys read secrets; the operator writes them').
