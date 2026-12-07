@@ -1,5 +1,6 @@
 % The critical infrastructure: what exists and what each needs. Hand-written; this is the intended design, not a reading of any code.
 % service(Name, Kind, Job)
+service(egress,     outbound,      'filtering proxy for traffic to the internet').
 service(step_ca,    certificate,   'internal certificate authority').
 service(openbao,    secrets,       'secrets store').
 service(technitium, dns,           'authoritative DNS for the lab zone').
@@ -31,6 +32,7 @@ soft_need(S, apt_cacher, packages) :- service(S, _, _), S \== apt_cacher.
 exception(e1, 'seed secrets: step-ca and OpenBao start from the environment\'s own bootstrap kit, not from OpenBao').
 exception(e2, 'temporary image source: the first pass pulls from the public registries; the lab\'s registry is built later and guests re-pull').
 breaks(e1, step_ca, openbao, secrets).
+breaks(e1, egress, openbao, secrets).     % it has none; it is simply first
 
 % environment_item(Name, input|generated, Rule): what a new environment supplies or creates, and never inherits.
 environment_item(root_certificate, generated, 'step-ca makes its own root; it is distributed afterwards; never copy another environment\'s').

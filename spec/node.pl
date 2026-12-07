@@ -61,3 +61,5 @@ carried_fix('terraform/lxc/ansible/roles/harbor_postconfigure', 'it prints a new
 carried_fix('terraform/lxc/ansible/roles/harbor_repull', 'the image list is fixed inside the role: it must come from the playbook').
 carried_fix('scripts/firewall_sim_rules.py', 'it always writes policy_out ACCEPT: it cannot restrict outbound').
 carried_fix('terraform/lxc/flows', 'connection records describe inbound only: outbound rules need a form of their own, and pve-lab guests start blocking').
+carried_fix('terraform/lxc/ansible/roles/harbor_installer', 'it has no setting for an outbound proxy: the registry\'s pull-through cache could not reach the internet').
+carried_fix('terraform/lxc/ansible/roles/lxc_tls', 'it downloads the step CLI from GitHub without an outbound proxy setting').

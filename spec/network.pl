@@ -7,15 +7,13 @@
 %   When: deploy (only while building or changing the guest) | run (also in normal operation).
 % Replies to an allowed connection are allowed.
 
-:- discontiguous connects/6.
+:- discontiguous connects/6, fetches/4.
 
 % every guest
 connects(workstation, S, tcp, 22, deploy, 'configuration management') :- guest(S).
 connects(S, router, udp, 53, run, 'name resolution') :- guest(S).
 connects(S, router, tcp, 53, run, 'name resolution') :- guest(S).
 connects(S, apt_cacher, tcp, 3142, run, 'packages and security updates') :- guest(S), \+ property(S, apt_cacher_host, ''), S \== apt_cacher.
-connects(S, internet(debian), tcp, P, run, 'packages and security updates: no package cache for this guest') :- debian_direct(S), member(P, [80, 443]).
-debian_direct(S) :- guest(S), (property(S, apt_cacher_host, '') ; S == apt_cacher).
 
 % certificates from the lab's own authority
 connects(S, step_ca, tcp, 443, run, 'certificate issue and renewal') :- member(S, [openbao, technitium, harbor, authentik, graylog]).
@@ -44,8 +42,21 @@ connects(graylog, authentik, tcp, 6636, run, 'directory logins').
 connects(ci_runner, proxy, tcp, 443, run, 'pull and push by the registry name').
 connects(ci_runner, harbor, tcp, 443, deploy, 'create the push account and retention').
 
-% to the internet
-connects(S, internet(Set), tcp, 443, When, Why) :- fetches(S, Set, When, Why).
+% to the internet: web traffic only through the outbound proxy
+% fetches(Guest, Set, When, Why): which external sets a guest may reach, through egress.
+connects(S, egress, tcp, 3128, run, 'allowed internet hosts') :- guest(S), S \== egress, distinct(S, fetches(S, _, _, _)).
+connects(egress, internet(Set), tcp, P, run, 'on behalf of the guests allowed this set') :-
+    distinct(Set, (fetches(S, Set, _, _), S \== egress)), member(P, [80, 443]).
+connects(egress, internet(debian), tcp, P, run, 'its own packages') :- member(P, [80, 443]), \+ (fetches(S, debian, _, _), S \== egress).
+
+% proxy_allow(Guest, Source address, Host): the outbound proxy's whole allow list.
+proxy_allow(S, Address, Host) :- distinct(S-Host, (fetches(S, Set, _, _), external(Set, Hosts), is_list(Hosts), member(Host, Hosts))), value(S, address, Address).
+
+% every dependency the proxy creates
+depends_on(S, egress) :- value(S, stack, _), S \== egress, distinct(S, fetches(S, _, _, _)).
+
+debian_direct(S) :- value(S, stack, _), S \== egress, (property(S, apt_cacher_host, '') ; S == apt_cacher).
+fetches(S, debian, run, 'packages and security updates: no package cache for this guest') :- debian_direct(S).
 connects(proxy, internet(public_dns), Pr, 53, run, 'check the certificate challenge record') :- member(Pr, [udp, tcp]).
 
 fetches(S, github, deploy, 'pinned release downloads') :- member(S, [step_ca, openbao, technitium, harbor, authentik, graylog]).
@@ -97,7 +108,9 @@ port_name(D, Pr, P, N) :- (provides(D, N, P, Pr) -> true ; format(atom(N), '~w/~
 network_rule('every guest\'s firewall drops inbound and outbound by default; only allowed_in and allowed_out are open').
 network_rule('the rules are in force before the guest is first configured: created, rules applied, then provisioned').
 network_rule('generated from these facts, never edited by hand').
+network_rule('a guest uses the outbound proxy for apt (when it has no package cache), downloads, container pulls and certificate services; nothing else reaches the internet except the DNS queries listed').
+network_rule('a playbook sets the proxy for its download tasks and writes it where the service needs it; lab addresses are never sent through the proxy').
 network_rule('a when value of deploy marks a rule that could be closed outside a deploy; until that is automated it stays open').
 network_rule('the router gets the matching rules from router_rule/4, and drops the rest between these zones; a router change is applied by the operator').
 
-open('how outbound rules by host name are enforced: the guest firewall and the router filter addresses, and these hosts change theirs. Candidates: a filtering forward proxy in the lab, or address lists the router keeps from the names').
+% Decided (operator 2026-12-08): by a filtering forward proxy, stacks/egress.pl.

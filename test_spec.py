@@ -20,7 +20,7 @@ apt_cacher_host: ''
 template_name: debian-13.1-2-docker-template.tar.gz
 ansible_playbook: deploy-step-ca-2
 network: {zone: mgmt_seg}
-depends_on: []
+depends_on: [egress-2-stack]
 provides: [{service: step-ca-acme, port: 443, protocol: tcp}]
 """
 
@@ -33,10 +33,10 @@ class SpecTest(unittest.TestCase):
     def test_cycle_without_exceptions_and_order_with_them(self):
         self.assertEqual(ask("build_order([], L)"), "false")
         self.assertEqual(ask("build_order(L)"),
-                         "build_order([[step_ca],[openbao],[apt_cacher],[technitium],[authentik,harbor,proxy],[ci_runner,graylog]])")
+                         "build_order([[egress],[step_ca],[openbao],[apt_cacher],[technitium],[authentik,harbor,proxy],[ci_runner,graylog]])")
 
     def test_before_openbao_is_only_step_ca(self):
-        self.assertEqual(ask("before(openbao, P)"), "before(openbao,[step_ca])")
+        self.assertEqual(ask("before(openbao, P)"), "before(openbao,[egress,step_ca])")
 
     def test_every_requirement_is_met_by_a_decision(self):
         self.assertEqual(ask("requirement(R, _), \\+ meets(_, R)"), "false")
@@ -85,7 +85,9 @@ class SpecTest(unittest.TestCase):
         # every named external set exists, and every guest can be deployed and can resolve names
         self.assertEqual(ask("connects(_, internet(S), _, _, _, _), \\+ external(S, _)"), "false")
         self.assertEqual(ask("guest(G), \\+ (allowed_in(G, workstation, tcp, 22, _, _), allowed_out(G, router, udp, 53, _, _))"), "false")
-        self.assertEqual(ask("guest(G), \\+ (allowed_out(G, apt_cacher, _, _, _, _) ; allowed_out(G, internet(debian), _, _, _, _))"), "false")
+        self.assertEqual(ask("guest(G), \\+ (allowed_out(G, apt_cacher, _, _, _, _) ; fetches(G, debian, _, _) ; G == egress)"), "false")
+        # only the outbound proxy reaches the internet over the web
+        self.assertEqual(ask("allowed_out(G, internet(_), tcp, P, _, _), member(P, [80, 443]), G \\== egress"), "false")
 
     def test_every_core_service_is_specified(self):
         self.assertEqual(ask("service(S, _, _), \\+ (value(S, stack, _), step(S, 1, _), smoke_test(S, _))"), "false")
