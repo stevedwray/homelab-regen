@@ -10,7 +10,7 @@ wiring(secret_entry, 'secrets/manifest.json', 'add entries["services/<name>"] = 
 
 % wiring_caution(Id, Text)
 wiring_caution(secret_entry, 'the secret loader fails closed: once the entry is listed in a profile, EVERY run with that profile fails until the values exist in the secret store. The operator creates the values (and refreshes the read policy) before this change is merged. State this in the output').
-wiring_caution(secret_entry, 'the new node\'s profile lists only entries the new store holds; a guest reads only its own variables').
+wiring_caution(secret_entry, 'the new node\'s profile lists only entries the new store holds; a guest\'s code reads only its own variables. The one deploy identity can read every services and shared entry, as policy/3 grants').
 
 wiring_caution(flow_record, 'the target repository loads all flow records together: one record with a status it does not accept (such as proposed) stops the firewall check for EVERY deploy on the firewalled nodes. A proposed flow must be approved or removed before the files are merged').
 

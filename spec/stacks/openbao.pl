@@ -29,14 +29,14 @@ host_mount(openbao, 'the node\'s own NAS folder, openbao-snapshots', '/srv/openb
 step(openbao, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-lab.crt (value(step_ca, root_cert_output, P)) is missing from the repository: the base role would otherwise install another lab\'s root').
 step(openbao, 2, 'apply the base role; retire the container-management agent with its role').
 step(openbao, 3, 'refresh the package lists and install ca-certificates, curl, openssl and python3').
-step(openbao, 4, 'assert the provisioner password is non-empty before anything is written; install the step CLI to /usr/local/bin/step from the same release and archive member as the certificate authority (release(step_ca, step, U), archive_member(step_ca, step, M)), only when missing').
+step(openbao, 4, 'assert the provisioner password is non-empty before anything is written; install the step CLI to /usr/local/bin/step from the same release, checksum and archive member as the certificate authority (release(step_ca, step, U), checksum(step_ca, step, sha256, C), archive_member(step_ca, step, M)), only when missing').
 step(openbao, 5, 'download the release (release/3), verify checksum/4, install it keeping our configuration on upgrade').
 step(openbao, 6, 'create /opt/openbao/data (openbao:openbao 0700), /etc/openbao/tls and /var/log/openbao (openbao:openbao 0750), and /etc/openbao-snapshot (root 0700)').
 step(openbao, 7, 'only when /etc/openbao/tls/tls.crt or tls.key is missing, or the certificate expires within 15 days: `step ca certificate <name> /etc/openbao/tls/tls.crt /etc/openbao/tls/tls.key --san <name> --san <guest address> --ca-url https://<address of the new CA>:443 --root /usr/local/share/ca-certificates/homelab-root.crt --provisioner homelab-admin --provisioner-password-file <file> --not-after 720h --force`, where <name> is the web interface DNS name (value(openbao, ui_name_variable, V)). The password file is temporary (0600, no_log) and removed even on failure. Afterwards both files belong to openbao: certificate 0644, key 0600').
 step(openbao, 8, 'a script and a daily systemd timer (persistent, up to 1h random delay): when the certificate expires within 15 days, `step ca renew --force --ca-url ... --root ... <crt> <key>` (no password stays on the guest), restore owner and modes, `systemctl reload openbao`').
 step(openbao, 9, 'write /etc/openbao/openbao.hcl (openbao:openbao 0640) exactly as file_content/3 gives it, and /etc/logrotate.d/openbao; restart on change only when the seal key is present').
 step(openbao, 10, 'enable the service, but start it ONLY when the seal key file is present; otherwise say which operator action is missing and succeed').
-step(openbao, 11, 'when started: read /v1/sys/health with the new root certificate and report initialized and sealed').
+step(openbao, 11, 'when started: wait up to 60 s for port 8200 to answer, then read /v1/sys/health with the new root certificate (a new store is not initialized yet: that is not a failure) and report initialized and sealed').
 step(openbao, 12, 'install the carried {{ playbook_dir }}/../files/openbao/openbao_snapshot.py (see carried_fix/2) to /usr/local/sbin (root 0750); a template unit openbao-snapshot@.service (oneshot, Environment=OPENBAO_ADDR=https://<guest address>:8200, runs it with %i) and openbao-snapshot-nightly.timer (03:30, persistent, starts openbao-snapshot@nightly.service). The after-write snapshot is the same unit with %i = postwrite, started by the carried write tool. The script reads /etc/openbao-snapshot/{role-id,secret-id}, placed by the operator').
 step(openbao, 13, 'last: apply the unattended_upgrades role').
 
@@ -110,6 +110,7 @@ policy(openbao, breakglass, 'path "sys/generate-root-token/attempt" { capabiliti
 path "sys/generate-root-token/update" { capabilities = ["create", "update", "sudo"] }').
 policy(openbao, 'openbao-admin', 'path "*" { capabilities = ["create", "read", "update", "patch", "delete", "list", "sudo"] }').
 
+% Every identity keeps OpenBao's default policy (do not set token_no_default_policy): signing in to the web page needs it.
 % auth_role(Service, AuthPath, Name, Settings). <workstation network> and <guest address> come from environment/openbao.pl.
 auth_role(openbao, approle, 'deploy-pve-lab', 'token_policies deploy-common, deploy-host-pve-lab; token_ttl 5m; token_max_ttl 15m; secret_id_ttl 0; secret_id and token bound to <workstation network>').
 auth_role(openbao, approle, snapshot, 'token_policies snapshot; token_ttl 5m; token_max_ttl 10m; secret_id_ttl 0; secret_id and token bound to <guest address>/32').

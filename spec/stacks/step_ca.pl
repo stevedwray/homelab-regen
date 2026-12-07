@@ -28,7 +28,7 @@ step(step_ca, 2, 'apply the base role; retire the container-management agent wit
 step(step_ca, 3, 'refresh the package lists and install ca-certificates, curl and tar (the base role does not refresh them)').
 step(step_ca, 4, 'assert both passwords are non-empty before anything is written').
 step(step_ca, 5, 'if the guest cannot resolve github.com, write a temporary resolver (1.1.1.1, 8.8.8.8) so downloads work').
-step(step_ca, 6, 'install the step CLI and step-ca, version 0.30.2 both, from release/4 and archive_member/3, only when not already installed; retry the downloads').
+step(step_ca, 6, 'install the step CLI and step-ca, version 0.30.2 both, from release/4 and archive_member/3, only when not already installed; verify checksum/4; retry the downloads').
 step(step_ca, 7, 'create the CA directory (mode 0750), write the two password files (mode 0600, no_log)').
 step(step_ca, 8, 'ONLY when no ca.json exists: run `step ca init` as standalone, name \'Homelab CA\', DNS names = value(step_ca, ca_dns_name, N), written as a playbook variable (not a new environment variable), AND the guest\'s address, each as its own --dns flag (not comma-joined), listen :443, ACME enabled, provisioner \'homelab-admin\', with the two password files. Never re-run it when a ca.json exists: that would create a new root CA').
 step(step_ca, 9, 'edit ca.json: set metricsAddress to :9443 and the \'homelab-admin\' provisioner\'s claims: maxTLSCertDuration 2160h, defaultTLSCertDuration 720h; keep every other provisioner').
@@ -48,6 +48,8 @@ setting(step_ca, monitoring_enabled, false).
 % release(Service, Binary, Url) and archive_member(Service, Binary, Path inside the archive). Checked against the real archives 2026-12-07.
 release(step_ca, step, 'https://github.com/smallstep/cli/releases/download/v0.30.2/step_linux_0.30.2_amd64.tar.gz').
 release(step_ca, 'step-ca', 'https://github.com/smallstep/certificates/releases/download/v0.30.2/step-ca_linux_0.30.2_amd64.tar.gz').
+checksum(step_ca, step, sha256, 'abf5ffe9a39c01c7b4e777d50a96f30f33f5bd8eeafa2dfeef22b8a4abeee14a').          % digests as GitHub publishes them for these release files
+checksum(step_ca, 'step-ca', sha256, '126615795bafe3f2d3f890e2d628fa6e2857315fb48d0671d34b23047cc37d73').
 archive_member(step_ca, step, 'step_0.30.2/bin/step').
 archive_member(step_ca, 'step-ca', 'step-ca').
 

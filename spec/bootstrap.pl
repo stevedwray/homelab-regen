@@ -24,7 +24,7 @@ bootstrap(4, operator, 'attach the key directory to the guest read-only and run 
 bootstrap(5, operator, 'initialise the store once; add the recovery key to the note').
 bootstrap(6, script,   'with the root token: mount KV v2 at kv/, write the policies and read-only deploy roles, enable the local admin login, create breakglass').
 bootstrap(7, script,   'for every name in the manifest: take the value already in the kit, else generate one, else ask for it (outside tokens). Never print it, never replace a value already stored').
-bootstrap(8, operator, 'issue the deploy and breakglass credentials by hand, so they never appear in tool output; then revoke the root token').
+bootstrap(8, operator, 'issue the deploy and breakglass credentials by hand, so they never appear in tool output; then revoke the root token; last, start openbao-snapshot@postwrite on the guest and check a snapshot file appears. The seed script writes before any snapshot identity exists, so this takes the first one; later writes use the carried write tool, which starts it').
 bootstrap(9, operator, 'after single sign-on works and has written a secret: remove the local admin login').
 
 % store_rule(Rule)

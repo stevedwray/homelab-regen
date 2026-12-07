@@ -36,12 +36,20 @@ proves('a forced add of .env', refused).
 proves('a forced add of a file under output/', refused).
 proves('a push containing a secret that was committed with the checks skipped', refused).
 proves('a quoted password that starts with a symbol such as ! or @', refused).
+proves('a password in a shell script written as export NAME_PASSWORD=value', refused).
+proves('a password set on the same line before a command, NAME_PASSWORD=value ./run', refused).
+proves('a password in JSON, with the name in quotes', refused).
+proves('a password in a YAML list item, - password: value', refused).
+proves('a quoted password containing a space or braces', refused).
+proves('a quoted password that starts with / or $ and is not a path or a variable reference', refused).
+proves('a quoted password followed by a comma, as in a Python argument or dictionary', refused).
 proves('a sentence of prose that uses the words password, secret or token', accepted).
 proves('a line giving only the upper-case environment variable name that carries a secret', accepted).
 proves('code that reads a secret from the environment, or assigns a path or a function result to a name such as password_file', accepted).
 proves('the repository as it stands', accepted).
 
 % test_rule(Rule): how the proves/2 cases are shown
+test_rule('the proves/2 cases are examples: the rule matches an assignment wherever it sits on a line, and the tests also try forms the list does not name').
 test_rule('the tests are run, with the real scanners, before the output is handed over; a test that did not run is reported as not run').
 test_rule('each refused case is shown in a repository that accepts the same commit without the offending line, so the refusal is caused by that line').
 
