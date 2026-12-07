@@ -10,9 +10,11 @@ The current phase is a mock-up (`phase/2`): the output is judged as code for rev
 
 ## Mechanical checks
 
+`check.py` covers the parts of these that can be read from files and prints what it did not check. A pass is not a review: a name being present says nothing about whether it is used correctly.
+
 0. **Wiring:** every `wiring/3` item is delivered as an addition, and its cautions are stated.
 1. **Files:** every file in [conventions.md](conventions.md) for the guest exists, with the fields it requires, and no extra tracked files.
-2. **Spec facts:** hostname, zone, sizing, `depends_on` and `provides` match the Prolog spec (`check.py` covers the `stack.yaml` fields).
+2. **Spec facts:** hostname, zone, sizing, `depends_on` and `provides` match the Prolog spec (`check.py` covers these).
 3. **No production identity:** the output names none of production's addresses, hostnames, vmid, domain, root certificate, or secrets (except what `accepted/3` allows), and no environment value falls back to a production default.
 4. **No collision:** the new address, hostname and vmid are not in use by a production guest (checked against the lab's own facts).
 5. **Parses:** YAML parses; `ansible-playbook --syntax-check` passes on the playbook; the stack loads under the lab's own checker without new violations.

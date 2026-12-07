@@ -66,7 +66,7 @@ class SpecTest(unittest.TestCase):
         self.assertEqual(ask("borrowed(S, K, V)"), "false")
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "play.yml").write_text("a: LAB_IP_APT_CACHER\nb: lab_ip_apt_cacher_2\n")
-            self.assertEqual(check.borrowed(Path(tmp)), "borrowed from the existing lab: play.yml: LAB_IP_APT_CACHER\n")
+            self.assertEqual(check.borrowed(Path(tmp)), ["borrowed from the existing lab: play.yml: LAB_IP_APT_CACHER"])
 
     def test_every_guest_is_on_the_new_node_and_its_zones(self):
         self.assertEqual(ask("value(S, node, N), \\+ node(N)"), "false")

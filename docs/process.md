@@ -5,6 +5,10 @@ Two parties, kept apart on purpose.
 - **The builder** works in a fresh editor window that has **only this repository**. It must not open, read or ask for the lab's own repository, its `.env` files, or any live system. It produces code in `output/task-NN/` inside this repository (git-ignored, so the repository stays spec and documentation only), and does not read an earlier attempt there.
 - **The reviewer** (Claude, in the lab repository) never writes the builder's code. It takes the builder's output and judges it against this spec, the lab's real repository and the live environment.
 
+## Running a builder from a packet
+
+`python3 packet.py <task> --workspace <new folder>` makes a folder holding only `PACKET.md` and the empty output folder. Open the builder there with the prompt it prints. Then run the `check.py` line it prints and give the builder the `FAIL` lines once to fix; record both results. The builder is never given the checker.
+
 ## What the builder hands back
 
 1. The output tree, laid out as in [conventions.md](conventions.md).

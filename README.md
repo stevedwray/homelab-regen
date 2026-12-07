@@ -14,9 +14,8 @@ The spec is Prolog (needs `swipl`). Ask it rather than guessing:
 ./ask.sh 'blocked_without(step_ca, C)'    # who cannot be (re)built while it is down
 ./ask.sh 'step(step_ca, N, What)'         # what the deploy must do, in order
 ./ask.sh 'value(step_ca, K, V)'           # the values for the guest being built
-python3 check.py output/task-01           # generated stack.yaml against the spec
-python3 check.py output/task-02 apt_cacher
-python3 check.py output/task-03 technitium
+python3 packet.py 12 --workspace ~/builder/task-12     # one folder, one builder run: task, rules and facts in PACKET.md
+python3 check.py ~/builder/task-12/output/task-12 12 --target <target repository>
 python3 check_roles.py <target-repo>      # reviewer only: role descriptions against the real role code
 ```
 
@@ -35,4 +34,5 @@ python3 check_roles.py <target-repo>      # reviewer only: role descriptions aga
 | `spec/secrets.pl` | Keeping secrets off GitHub |
 | `spec/rules.pl` | The questions the spec can answer |
 | `docs/` | Process, overview, conventions, parallel-lab rules, acceptance, task 1 |
-| `ask.sh`, `check.py`, `test_spec.py` | Query, check, tests (`python3 -m unittest test_spec`) |
+| `ask.sh`, `packet.py`, `check.py` | Query; write a builder packet; check its output |
+| `test_spec.py`, `test_tools.py` | Tests (`python3 -m unittest test_spec test_tools`) |
