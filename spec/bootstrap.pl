@@ -32,6 +32,12 @@ store_rule('one entry per service, field names equal to the environment variable
 store_rule('deploy identities read only, and are limited to the workstation\'s network; agents get nothing else').
 store_rule('the local admin login is for the operator only, limited to the workstation\'s network').
 store_rule('a deploy fails when a value is missing or empty').
+store_rule('the manifest is JSON: entries maps a KV path to {"fields": [names]}; profiles maps pve-lab to {"auth": "approle", "role": "deploy-pve-lab", "entries": [paths]}. The entries are store_entry/3').
+store_rule('the seal key is 32 random bytes in a binary file; the kit holds it as base64 text, and the operator decodes it straight into the file on the node').
+store_rule('the key file is named <seal key id>.key, mode 0400, owned by the host id that maps to the guest\'s openbao user (100000 plus the id read in the guest)').
+store_rule('the scripts use the HTTPS API with certs/homelab-root.pve-lab.crt and the root token from BAO_TOKEN; they never turn certificate checks off').
+store_rule('configure: KV v2 with max_versions 20; check the file/ audit device exists (declared in the configuration); enable approle and userpass only; write policy/3 and auth_role/4. Safe to re-run').
+store_rule('seed: read each entry, add only missing fields, write with check-and-set on the version read').
 store_rule('snapshots are taken nightly and after writes, by an identity that can do nothing else').
 
 % open(Question): not decided; list as a gap, do not choose. Snapshots go to the node's own NAS folder (node.pl).

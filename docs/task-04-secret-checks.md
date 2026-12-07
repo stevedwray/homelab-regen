@@ -10,6 +10,10 @@ In `output/task-04/`:
 - a test for every `proves/2` case, using made-up values in a throwaway clone
 - `GAPS.md` (see [process.md](process.md))
 
+## Scanners
+
+The tests need `gitleaks` and `trufflehog` on `PATH`. If either is missing, say so and ask the operator to install it before handing over. A copy cached by another tool does not count.
+
 ## Out of scope
 
 - Installing hooks in this clone, or changing any file outside `output/task-04/`.
@@ -17,4 +21,4 @@ In `output/task-04/`:
 
 ## Done when
 
-Every `check/3`, `check_rule/1` and `proves/2` fact is met, and `GAPS.md` lists every guess.
+Every `check/3`, `check_rule/1`, `proves/2` and `test_rule/1` fact is met, and `GAPS.md` lists every guess.

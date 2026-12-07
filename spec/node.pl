@@ -39,6 +39,7 @@ env_rule('override every LAB_IP_*, TF_VAR_lab_ip_* and LAB_FQDN_* name the share
 env_rule('set OPENBAO_CACERT to certs/homelab-root.pve-lab.crt and the store address to the new store').
 env_rule('set OPENBAO_CRED_DIR to its own directory, so the two stores\' credentials cannot be mixed up').
 env_rule('set LAB_DOMAIN explicitly to the new server\'s own zone').
+env_rule('set LAB_WORKSTATION_CIDR to the network the operator\'s workstation is on, and LAB_FQDN_OPENBAO_2 to the store\'s web name').
 
 % carried_fix(Path, Problem): existing code that is tied to the existing lab and must take it as an input before pve-lab uses it.
 % The existing nodes' behaviour must not change.

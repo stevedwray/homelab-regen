@@ -13,6 +13,8 @@ In `output/task-05/`:
 - a runbook for the steps marked `operator`, in order
 - `GAPS.md` (see [process.md](process.md)), including every `open/1` item
 
+The spec gives the literal configuration (`file_content/3`), policies (`policy/3`), identities (`auth_role/4`) and manifest contents (`store_entry/3`). Query them; do not leave a script as a stub where the spec has the fact.
+
 ## Out of scope
 
 - Applying anything, or running anything against a real system.

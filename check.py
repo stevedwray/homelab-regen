@@ -65,7 +65,7 @@ def main() -> int:
         print(f"missing: {path}")
         return 1
     out = mismatches(path, service) + borrowed(Path(sys.argv[1]))
-    print(out or "output matches the spec")
+    print(out or "stack.yaml matches the spec and no existing-lab names found; playbook, scripts and tests are NOT checked")
     return 1 if out else 0
 
 

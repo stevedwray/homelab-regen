@@ -17,7 +17,7 @@ role_input(lxc_base, 'PVE_ENV', environment, 'chooses which root certificate fil
 % role_does(Role, What)
 role_does(lxc_base, 'sets the resolver').
 role_does(lxc_base, 'configures apt through the package cache').
-role_does(lxc_base, 'installs a root certificate: certs/homelab-root.<PVE_ENV>.crt if it exists, otherwise the shared certs/homelab-root.crt; skips only if neither exists. There is no switch to turn this off').
+role_does(lxc_base, 'installs a root certificate: certs/homelab-root.<PVE_ENV>.crt if it exists, otherwise the shared certs/homelab-root.crt, always as /usr/local/share/ca-certificates/homelab-root.crt on the guest; skips only if neither exists. There is no switch to turn this off').
 role_does(lxc_base, 'ensures a machine id; removes OpenIPMI and promtail').
 
 role_does(unattended_upgrades, 'installs unattended-upgrades for Debian security updates only, with no automatic reboot').
