@@ -1,4 +1,4 @@
-:- discontiguous role_input/4, role_does/2, includes/3.
+:- discontiguous role_input/4, role_does/2, includes/3, role_default_reads/3, role_reads/3.
 % Shared roles that exist in the target repository. Reference them by name; do not rewrite them. These facts say what they do on your behalf.
 % Read from the role code on 2026-12-07.
 :- discontiguous role/2, role_does/2.
@@ -65,3 +65,47 @@ role_default_reads(lxc_tls, 'LAB_IP_STEP_CA', lxc_tls_step_ca_ip).
 role_default_reads(lxc_tls, 'STEP_CA_PROVISIONER_PASSWORD', lxc_tls_step_ca_provisioner_password).
 role_default_reads(lxc_tls, 'STEP_CA_PROVISIONER_NAME', lxc_tls_step_ca_provisioner).
 role_does(lxc_tls, 'downloads the step CLI from GitHub when the guest does not have it').
+
+% Registry roles, read from the role code on 2026-12-08.
+role(harbor_installer, 'downloads, configures and starts the registry from its upstream installer, with HTTPS from a certificate already on the guest').
+role(harbor_postconfigure, 'configures a running registry through its API: breakglass user, proxy-cache projects, mirror project, robot account, scan schedule, optional single sign-on').
+role(harbor_repull, 'a daily timer that pulls a list of images through the registry and pushes them into the mirror project').
+
+role_does(harbor_installer, 'installs version harbor_installer_version (2.15.2) with data on /var/lib/harbor and a systemd unit').
+role_input(harbor_installer, harbor_installer_hostname, playbook, 'the name clients use; no default').
+role_input(harbor_installer, harbor_installer_external_url, playbook, 'the public https URL').
+role_input(harbor_installer, harbor_installer_tls_enabled, playbook, 'serve HTTPS from /etc/lxc-tls').
+role_input(harbor_installer, harbor_installer_admin_password, playbook, 'the default reads the existing variable').
+role_input(harbor_installer, harbor_installer_db_password, playbook, 'the default reads the existing variable').
+role_default_reads(harbor_installer, 'HARBOR_ADMIN_PASSWORD', harbor_installer_admin_password).
+role_default_reads(harbor_installer, 'HARBOR_DB_PASSWORD', harbor_installer_db_password).
+
+role_does(harbor_postconfigure, 'prints a new robot account\'s secret into the play output (carried_fix/2)').
+role_input(harbor_postconfigure, harbor_postconfigure_ca_path, playbook, 'the default is the existing root').
+role_input(harbor_postconfigure, harbor_postconfigure_admin_password, playbook, 'the default reads the existing variable').
+role_input(harbor_postconfigure, harbor_postconfigure_breakglass_username, playbook, 'a local administrator').
+role_input(harbor_postconfigure, harbor_postconfigure_breakglass_password, playbook, 'the default reads a shared existing variable').
+role_input(harbor_postconfigure, harbor_postconfigure_oidc_enabled, playbook, 'false until sign-on exists').
+role_input(harbor_postconfigure, harbor_postconfigure_cve_allowlists, playbook, 'the default is the existing lab\'s allowed vulnerabilities').
+role_input(harbor_postconfigure, harbor_postconfigure_verify_scan_smoke_registry_url, playbook, 'where the scan check pulls from').
+role_input(harbor_postconfigure, harbor_postconfigure_steve_username, playbook, 'only used with single sign-on').
+role_input(harbor_postconfigure, harbor_postconfigure_steve_email, playbook, 'only used with single sign-on').
+role_default_reads(harbor_postconfigure, 'HARBOR_ADMIN_PASSWORD', harbor_postconfigure_admin_password).
+role_default_reads(harbor_postconfigure, 'BREAKGLASS_PASSWORD', harbor_postconfigure_breakglass_password).
+role_default_reads(harbor_postconfigure, 'HARBOR_BREAKGLASS_USERNAME', harbor_postconfigure_breakglass_username).
+role_reads(harbor_postconfigure, 'HARBOR_EXTERNAL_URL', setting).   % only as the default of the scan check\'s pull address; setting that input avoids it
+role_default_reads(harbor_postconfigure, 'HARBOR_STEVE_USERNAME', harbor_postconfigure_steve_username).
+role_default_reads(harbor_postconfigure, 'HARBOR_STEVE_EMAIL', harbor_postconfigure_steve_email).
+
+role_does(harbor_repull, 'the image list is a file inside the role, naming the existing lab\'s images (carried_fix/2)').
+role_input(harbor_repull, harbor_repull_enabled, playbook, 'must be true or the role removes itself').
+role_input(harbor_repull, harbor_repull_registry_host, playbook, 'the default is the existing registry name').
+role_input(harbor_repull, harbor_repull_admin_host, playbook, 'the default is the existing registry address').
+role_input(harbor_repull, harbor_repull_admin_port, playbook, 'HTTPS port').
+role_input(harbor_repull, harbor_repull_admin_ca_path, playbook, 'the default is the existing root').
+role_input(harbor_repull, harbor_repull_admin_password, playbook, 'the default reads the existing variable').
+role_default_reads(harbor_repull, 'LAB_FQDN_HARBOR', harbor_repull_registry_host).
+role_default_reads(harbor_repull, 'LAB_DOMAIN', harbor_repull_registry_host).
+role_default_reads(harbor_repull, 'LAB_IP_HARBOR', harbor_repull_admin_host).
+role_default_reads(harbor_repull, 'HARBOR_HTTPS_PORT', harbor_repull_admin_port).
+role_default_reads(harbor_repull, 'HARBOR_ADMIN_PASSWORD', harbor_repull_admin_password).

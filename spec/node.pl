@@ -1,3 +1,4 @@
+:- discontiguous carried_fix/2.
 % Setting up the new server itself, before any guest. Read from the target repository on 2026-12-07.
 
 node('pve-lab').
@@ -55,3 +56,5 @@ node_rule('guests start log-only; blocking is a later, approved step').
 node_rule('pve-lab is production-trust: read-only by default, every change approved').
 
 open('whether the template build and host playbooks need values from existing group_vars files: list what they read as gaps').
+carried_fix('terraform/lxc/ansible/roles/harbor_postconfigure', 'it prints a new robot secret into the play output: it must not (the new registry has no use for that robot yet)').
+carried_fix('terraform/lxc/ansible/roles/harbor_repull', 'the image list is fixed inside the role: it must come from the playbook').

@@ -10,3 +10,6 @@ role_reviewed(docker_base, '1e41d5835b42c8e063ecf940df58b352d47a1eb0').
 role_reviewed(lxc_tls, '5561e931af48abf15a70a34bd8f1d46c276dc90f').
 role_reviewed(technitium_zone, '3ed66b2438d91092e4fe3ef2f7e26fcc94640c70').
 role_reviewed(technitium_dns_record, 'bb1935ef9fcbd794e0e076d5971a18bc548eda22').
+role_reviewed(harbor_installer, 'd15cb508209d439e5a222c30761c6c0dc455d12a').
+role_reviewed(harbor_postconfigure, '103c923fbc9e4f776ee1b0748dbda2b304e934a5').
+role_reviewed(harbor_repull, '72377fd504ff8363edd7efd0ccbc3c7aab362594').
