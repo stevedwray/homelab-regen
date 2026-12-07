@@ -125,6 +125,7 @@ port_name(D, Pr, P, N) :- (provides(D, N, P, Pr) -> true ; format(atom(N), '~w/~
 % rule(network, What)
 network_rule('every guest\'s firewall drops inbound and outbound by default; only allowed_in and allowed_out are open').
 network_rule('the rules are in force before the guest is first configured: created, rules applied, then provisioned').
+network_rule('every guest\'s firewall also turns on address and MAC filtering, so a guest cannot send as another: the outbound proxy trusts the source address').
 network_rule('generated from these facts, never edited by hand').
 network_rule('a guest uses the outbound proxy for apt (when it has no package cache), downloads, container pulls and certificate services; nothing else reaches the internet except the DNS queries listed').
 network_rule('a playbook sets the proxy for its download tasks and writes it where the service needs it; lab addresses are never sent through the proxy').
