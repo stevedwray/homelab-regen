@@ -52,6 +52,7 @@ carried_fix('scripts/openbao_write.py', 'the existing root certificate path is f
 carried_fix('terraform/lxc/ansible/playbooks/configure-openbao.yml', 'it creates a deploy role for every production node and configures GitHub and single sign-on, which the new store does not have at first').
 
 % node_rule(Rule)
+node_rule('log forwarding from the node is a second pass: logging.pl').
 node_rule('nothing runs against an existing node').
 node_rule('zero trust: guests are created with blocking on, both directions (network.pl)').
 node_rule('pve-lab is production-trust: read-only by default, every change approved').

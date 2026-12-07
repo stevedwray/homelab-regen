@@ -3,7 +3,7 @@
 % firewall AND the router.
 
 % connects(From, To, Protocol, Port, When, Why)
-%   From/To: a service, workstation, router (the zone gateway), or internet(Set) as a destination (external/2).
+%   From/To: a service, node (the Proxmox node), workstation, router (the zone gateway), or internet(Set) as a destination (external/2).
 %   When: deploy (only while building or changing the guest) | run (also in normal operation).
 % Replies to an allowed connection are allowed.
 
@@ -17,6 +17,10 @@ connects(S, apt_cacher, tcp, 3142, run, 'packages and security updates') :- gues
 
 % certificates from the lab's own authority
 connects(S, step_ca, tcp, 443, run, 'certificate issue and renewal') :- member(S, [openbao, technitium, harbor, authentik, graylog]).
+
+% logs (second pass: logging.pl)
+connects(S, graylog, tcp, 514, run, 'logs') :- guest(S), S \== graylog.
+connects(node, graylog, tcp, 514, run, 'node and firewall logs').
 
 % the operator and deploy calls
 connects(workstation, step_ca, tcp, 443, run, 'health check').
@@ -100,6 +104,7 @@ external(public_dns,     any_host).
 % ---- derived: do not write these by hand ----
 guest(S) :- value(S, stack, _).
 endpoint_zone(workstation, lan) :- !.
+endpoint_zone(node, lan) :- !.
 endpoint_zone(internet(_), internet) :- !.
 endpoint_zone(S, Z) :- zone(S, Z).
 
@@ -118,6 +123,7 @@ crosses(From, To) :- endpoint_zone(From, A), endpoint_zone(To, B), A \== B.
 flow_in(D, From, Name, Why) :- guest(D), connects(S, D, Pr, P, _, Why), source_name(S, From), port_name(D, Pr, P, Name).
 flow_status(D, From, Name, proposed) :- flow_in(D, From, Name, _).
 source_name(workstation, workstation) :- !.
+source_name(node, 'host-pve-lab') :- !.
 source_name(router, router) :- !.
 source_name(S, H) :- value(S, hostname, H).
 port_name(D, Pr, P, N) :- (provides(D, N, P, Pr) -> true ; format(atom(N), '~w/~w', [Pr, P])).

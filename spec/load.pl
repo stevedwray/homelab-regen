@@ -24,6 +24,7 @@
 :- consult(services).
 :- consult(wiring).
 :- consult(network).
+:- consult(logging).
 :- consult(roles).
 :- consult(roles_reviewed).
 % one design file and one values file per guest; a new file is picked up without editing this one

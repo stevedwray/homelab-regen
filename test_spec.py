@@ -83,6 +83,10 @@ class SpecTest(unittest.TestCase):
         self.assertEqual(ask("proxy_use(S, Place, _), Place \\== package_cache_upstream, "
                              "\\+ (step(S, _, T), sub_atom(T, _, _, _, 'proxy_use/3'))"), "false")
 
+    def test_every_log_source_may_reach_the_log_server(self):
+        self.assertEqual(ask("log_source(S, _, _), S \\== graylog, S \\== 'pve-lab', \\+ connects(S, graylog, tcp, 514, _, _)"), "false")
+        self.assertEqual(ask("value(S, stack, _), \\+ log_source(S, system, _)"), "false")
+
     def test_every_connection_is_consistent(self):
         # a deploy cannot use a guest that is not built yet
         self.assertEqual(ask("connects(A, B, _, _, deploy, _), guest(A), guest(B), \\+ reaches([e1, e2], A, B)"), "false")

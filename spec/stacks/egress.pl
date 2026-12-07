@@ -20,7 +20,7 @@ step(egress, 1, 'wait for the guest to accept a connection, then gather facts').
 step(egress, 2, 'apply the base role; retire the container-management agent with its role; no root certificate is installed until the root file of the new authority exists (setting/3); run this deploy again after that').
 step(egress, 3, 'refresh the package lists and install squid').
 step(egress, 4, 'write the configuration from proxy_allow/3: one source address list per guest with that guest\'s allowed host names; allow plain HTTP on port 80 and CONNECT on port 443 only; deny everything else, and deny requests for addresses inside the lab or the LAN; no caching, no TLS interception').
-step(egress, 5, 'log every request with the source, host name and decision; rotate the log').
+step(egress, 5, 'log every request with the source, host name and decision; rotate the log; on the second pass also send it to syslog (log_source/3)').
 step(egress, 6, 'check the configuration (squid -k parse), enable and start').
 step(egress, 7, 'last: apply the unattended_upgrades role').
 
