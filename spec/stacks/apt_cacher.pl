@@ -23,7 +23,7 @@ data_volume(apt_cacher, 'apt-cache', '/var/cache/apt-cacher-ng', '20G', exclude)
 
 requires_secret(apt_cacher, admin_password, 'login for the cache\'s report and maintenance page').
 
-step(apt_cacher, 1, 'wait for the guest to accept a connection, then gather facts').
+step(apt_cacher, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-new.crt (value(step_ca, root_cert_output, P)) is missing from the repository: the base role would otherwise install another lab\'s root').
 step(apt_cacher, 2, 'apply the base role; retire the container-management agent with its role (a platform guest has none)').
 step(apt_cacher, 3, 'assert the admin password is non-empty before anything is written').
 step(apt_cacher, 4, 'refresh the package lists and install the apt-cacher-ng package (the base role does not refresh them)').

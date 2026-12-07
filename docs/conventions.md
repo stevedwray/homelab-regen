@@ -23,7 +23,7 @@ Generated files (`inventory.yml`, `inventory.generated.yml`, `generated/*.fw`) a
 hostname: <name>                 # the guest's name; unique in the lab
 ip_address: "${lab_ip_<x>}/24"   # always an environment variable reference, never a literal address
 gateway: "${lab_gw_<zone>}"
-dns_server: "${lab_gw_<zone>}"   # guests resolve through the zone gateway; the router delegates the lab zone to the DNS service
+dns_server: "${lab_gw_<zone>}"   # guests resolve through the zone gateway, which does not need the existing lab
 vmid: <integer>                  # unique per node
 cores: <int>
 memory: <MiB>
@@ -40,7 +40,7 @@ network:
 ansible_playbook: "<playbook name without .yml>"
 deployment_tier: platform|apps
 portainer_agent: false
-apt_cacher_host: "${lab_ip_apt_cacher}"   # optional: consumers of the package cache name it here
+apt_cacher_host: "${<package_cache_variable>}"   # only when value(S, package_cache_variable, V) is set, or property(S, apt_cacher_host, '')
 ```
 
 Variable references use the lower-case form `${lab_ip_<x>}`; the same value appears in the node's env file as `LAB_IP_<X>` (read by playbooks) and `TF_VAR_lab_ip_<x>` (read by Terraform).

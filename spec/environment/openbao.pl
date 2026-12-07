@@ -1,10 +1,11 @@
 % This lab's values for openbao (task 5). Non-secret. address and vmid are proposals: free in the repository, not yet checked live.
-% node is not here: the new server has no name yet.
+% node 'pve-new' is provisional: the new server has no name yet (open/1 in bootstrap.pl).
 :- discontiguous value/3, flow_in/4, flow_status/4, secret_variable/3, forbidden_variable/2, secret_entry/2.
 
 value(openbao, stack, 'openbao-2-stack').
 value(openbao, hostname, 'openbao-2').
 value(openbao, playbook, 'deploy-openbao-2').
+value(openbao, node, 'pve-new').
 value(openbao, address, '192.168.20.21').
 value(openbao, address_variable, 'lab_ip_openbao_2').
 value(openbao, vmid, 20021).

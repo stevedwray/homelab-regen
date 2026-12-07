@@ -1,6 +1,6 @@
 # Task 2: a second apt-cacher
 
-Produce the files for **one extra package cache guest**, built next to an existing one, on a second Proxmox node that shares the same VLANs. A mock-up for review (`phase/2`).
+Produce the files for **the package cache** of the new standalone server. A mock-up for review (`phase/2`).
 
 Inputs: [spec/stacks/apt_cacher.pl](../spec/stacks/apt_cacher.pl) (what it is and must do), [spec/environment/apt_cacher.pl](../spec/environment/apt_cacher.pl) (the values for `apt_cacher`), [conventions.md](conventions.md) (file formats), [parallel-lab.md](parallel-lab.md) (what must not be inherited).
 

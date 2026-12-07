@@ -1,4 +1,7 @@
-"""Compare generated output with the spec. Usage: python3 check.py <output-dir> [service, default step_ca]. Reads only; checks stack.yaml."""
+"""Compare generated output with the spec. Usage: python3 check.py <output-dir> [service, default step_ca]. Reads only.
+
+Checks stack.yaml, and that no file (documents aside) names a service of the existing lab."""
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -39,6 +42,15 @@ def mismatches(stack_yaml: Path, service: str = "step_ca") -> str:
     return subprocess.run(["swipl", "-q", "-g", goal, "-t", "halt"], capture_output=True, text=True, check=True, timeout=60).stdout
 
 
+def borrowed(output: Path) -> str:
+    names = subprocess.run([str(HERE / "ask.sh"), "existing_lab(N)"], capture_output=True, text=True, check=True, timeout=60).stdout
+    pattern = re.compile(r"\b(" + "|".join(re.findall(r"existing_lab\((\w+)\)", names)) + r")\b", re.IGNORECASE)
+    found = [f"borrowed from the existing lab: {f.relative_to(output)}: {m}"
+             for f in sorted(output.rglob("*")) if f.is_file() and f.suffix != ".md"
+             for m in sorted(set(pattern.findall(f.read_text(errors="replace"))))]
+    return "".join(line + "\n" for line in found)
+
+
 def main() -> int:
     if len(sys.argv) not in (2, 3):
         print(__doc__)
@@ -52,8 +64,8 @@ def main() -> int:
     if not path.is_file():
         print(f"missing: {path}")
         return 1
-    out = mismatches(path, service)
-    print(out or "stack.yaml matches the spec")
+    out = mismatches(path, service) + borrowed(Path(sys.argv[1]))
+    print(out or "output matches the spec")
     return 1 if out else 0
 
 

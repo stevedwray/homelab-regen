@@ -11,7 +11,7 @@ service(graylog,    logging,       'log collection').
 service(ci_runner,  build,         'scheduled jobs').
 
 % stack_name(Service, Name): the directory name used in stack.yaml depends_on.
-stack_name(apt_cacher, 'apt-cacher-stack').
+stack_name(S, N) :- value(S, stack, N).
 
 % needs(Consumer, Provider, Why): building Consumer fails unless Provider is already up.
 needs(S, openbao, secrets)       :- service(S, _, _), S \== openbao.

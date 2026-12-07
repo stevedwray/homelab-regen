@@ -27,5 +27,4 @@ phase(mock_up, 'code is generated for review, to improve the spec; no smoke test
 % accepted(Service, What, Why): a deliberate exception to a general rule, decided by the operator.
 accepted(openbao, 'the seal key is a file on the node\'s own disk', 'no USB sticks; whoever has the disk has both key and data (operator 2026-12-07)').
 accepted(openbao, 'the only spare copy of the seal key and kit is in Bitwarden', 'no offline copy (operator 2026-12-07)').
-accepted(S, 'the base role installs the existing lab\'s root certificate on this guest', 'a guest built inside the existing lab may be given its root as ordinary trust (operator 2026-12-07)') :-
-    service(S, _, _).
+accepted(step_ca, 'on its first build the base role installs the existing lab\'s root certificate on this guest', 'its own root does not exist yet; the file is only trust and the existing lab need not be running (operator 2026-12-07)').

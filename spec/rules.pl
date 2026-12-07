@@ -42,8 +42,18 @@ expected(S, docker_volume, Size-Backup) :- docker_volume(S, Size, Backup).
 expected(S, provides, N-P-Proto) :- provides(S, N, P, Proto).
 expected(S, data_volume, Path-Size-Backup) :- data_volume(S, _, Path, Size, Backup).
 mismatch(S, K, V, Got) :-
-    expected(S, K, V), observed(S, _, _), \+ observed(S, K, V),
+    expected(S, K, V), once(observed(S, _, _)), \+ observed(S, K, V),
     ( setof(G, observed(S, K, G), Got) -> true ; Got = missing ).
+
+% borrowed(Service, Key, Name): a value that points at the existing lab. A standalone guest has none.
+existing_lab(lab_ip_step_ca).
+existing_lab(lab_ip_openbao).
+existing_lab(lab_ip_technitium).
+existing_lab(lab_ip_technitium_tiny).
+existing_lab(lab_ip_apt_cacher).
+existing_lab(lab_ip_portainer).
+existing_lab(lab_ip_graylog).
+borrowed(S, K, V) :- value(S, K, V), existing_lab(V).
 
 % runs_role(Service, Role): the roles that actually run, after the service's switches
 runs_role(S, R) :- uses_role(S, R).

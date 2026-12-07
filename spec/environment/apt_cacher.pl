@@ -6,7 +6,7 @@
 value(apt_cacher, stack, 'apt-cacher-2-stack').
 value(apt_cacher, hostname, 'apt-cacher-2').
 value(apt_cacher, playbook, 'deploy-apt-cacher-2').
-value(apt_cacher, node, 'pve-tiny').
+value(apt_cacher, node, 'pve-new').
 value(apt_cacher, address, '192.168.40.18').
 value(apt_cacher, address_variable, 'lab_ip_apt_cacher_2').
 value(apt_cacher, vmid, 40018).

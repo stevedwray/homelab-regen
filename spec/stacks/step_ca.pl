@@ -9,8 +9,8 @@ size(step_ca, rootfs_size, 8).
 property(step_ca, storage_profile, 'platform-default').
 property(step_ca, deployment_tier, platform).
 property(step_ca, portainer_agent, false).
+property(step_ca, apt_cacher_host, '').   % built before the package cache exists
 zone(step_ca, mgmt_seg).
-depends_on(step_ca, apt_cacher).
 provides(step_ca, 'step-ca-acme', 443, tcp).
 tag(step_ca, 'step-ca').
 tag(step_ca, pki).
@@ -35,7 +35,7 @@ step(step_ca, 9, 'edit ca.json: set metricsAddress to :9443 and the \'homelab-ad
 step(step_ca, 10, 'install a systemd unit: after network-online, runs step-ca with the ca.json and the password file, restart on failure after 5 s, enabled and started; restart when ca.json changed').
 step(step_ca, 11, 'wait for `step ca health` against the guest\'s address with the root certificate, 30 tries 10 s apart').
 step(step_ca, 12, 'fetch the root certificate from the guest to the repository root: dest = {{ playbook_dir }}/../../../../ followed by value(step_ca, root_cert_output, P), flat. A relative dest would land under the playbooks directory. Never write certs/homelab-root.crt').
-step(step_ca, 13, 'restore the guest\'s resolver to the internal DNS address').
+step(step_ca, 13, 'restore the guest\'s resolver to the one in the inventory (the zone gateway)').
 step(step_ca, 14, 'last: apply the unattended_upgrades role, after every package task').
 
 % uses_role(Service, Role) and setting(Service, Switch, Value): set the switches as playbook variables.
@@ -56,7 +56,7 @@ excludes(step_ca, 'enrolment in vulnerability scanning').
 excludes(step_ca, 'enrolment as a security agent').
 excludes(step_ca, 'enrolment in monitoring services').
 
-smoke_test(step_ca, 'check https://$LAB_IP_STEP_CA_2/health with root $REPO_ROOT/certs/homelab-root.step-ca-2.crt; require a healthy answer, not just a connection; use no other variables').
+smoke_test(step_ca, 'check https://$LAB_IP_STEP_CA_2/health with root $REPO_ROOT/certs/homelab-root.pve-new.crt; require a healthy answer, not just a connection; use no other variables').
 
 caution(step_ca, 'ca.json is generated once; regenerating it creates a new root CA and invalidates every certificate issued under the old one').
 caution(step_ca, 'the CA binaries are version-pinned').

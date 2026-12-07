@@ -8,6 +8,7 @@ size(openbao, rootfs_size, 8).
 property(openbao, storage_profile, 'platform-default').
 property(openbao, deployment_tier, platform).
 property(openbao, portainer_agent, false).
+property(openbao, apt_cacher_host, '').   % built before the package cache exists
 zone(openbao, mgmt_seg).
 depends_on(openbao, step_ca).          % not the package cache: that is built after this
 provides(openbao, 'openbao-api', 8200, tcp).
@@ -24,7 +25,7 @@ requires_secret(openbao, ca_provisioner_password, 'passphrase of the new certifi
 % host_mount(Service, HostPath, GuestPath, Access): set by the operator as root on the node (the API token cannot).
 host_mount(openbao, '/var/lib/openbao-seal', '/srv/openbao-seal', read_only).
 
-step(openbao, 1, 'wait for the guest to accept a connection, then gather facts').
+step(openbao, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-new.crt (value(step_ca, root_cert_output, P)) is missing from the repository: the base role would otherwise install another lab\'s root').
 step(openbao, 2, 'apply the base role; retire the container-management agent with its role').
 step(openbao, 3, 'refresh the package lists and install ca-certificates, curl, openssl and python3').
 step(openbao, 4, 'assert the provisioner password is non-empty before anything is written').

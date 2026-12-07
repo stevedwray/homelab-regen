@@ -16,10 +16,11 @@ rootfs_size: 8
 storage_profile: platform-default
 deployment_tier: platform
 portainer_agent: false
+apt_cacher_host: ''
 template_name: debian-13.1-2-docker-template.tar.gz
 ansible_playbook: deploy-step-ca-2
 network: {zone: mgmt_seg}
-depends_on: [apt-cacher-stack]
+depends_on: []
 provides: [{service: step-ca-acme, port: 443, protocol: tcp}]
 """
 
@@ -52,12 +53,16 @@ class SpecTest(unittest.TestCase):
             self.assertEqual(check.mismatches(f), "")
             f.write_text(GOOD.replace("memory: 1024", "memory: 2048"))
             self.assertIn("memory", check.mismatches(f))
-            f.write_text(GOOD.replace("depends_on: [apt-cacher-stack]", "depends_on: []"))
-            self.assertIn("depends_on", check.mismatches(f))
 
     def test_new_ca_never_uses_another_cas_password_variables(self):
         self.assertEqual(ask("requires_secret(step_ca, S, _), \\+ secret_variable(step_ca, S, _)"), "false")
         self.assertEqual(ask("secret_variable(step_ca, _, V), forbidden_variable(step_ca, V)"), "false")
+
+    def test_no_guest_borrows_from_the_existing_lab(self):
+        self.assertEqual(ask("borrowed(S, K, V)"), "false")
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "play.yml").write_text("a: LAB_IP_APT_CACHER\nb: lab_ip_apt_cacher_2\n")
+            self.assertEqual(check.borrowed(Path(tmp)), "borrowed from the existing lab: play.yml: LAB_IP_APT_CACHER\n")
 
     def test_each_service_file_keeps_its_own_facts(self):
         for service, last in (("step_ca", "14"), ("apt_cacher", "10"), ("technitium", "14")):
