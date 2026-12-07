@@ -12,6 +12,8 @@ decision(configuration,  'Terraform creates the guest and its inventory; Ansible
 % meets(Decision, Requirement)
 meets(infrastructure, one_guest).
 meets(orchestration, guest_group).
+decision(secret_hygiene, 'local checks at commit and at push, as described in spec/secrets.pl').
+meets(secret_hygiene, no_secret_on_github).
 
 % reason(Decision, Why)
 reason(infrastructure, 'plain Terraform could not work with one container at a time as well as with groups of containers').
