@@ -9,6 +9,8 @@ node_fact(network, 'one NIC on a router trunk port: LAN untagged, the lab VLANs 
 % node_zone(Zone, VlanTag): only what the core guests need; add others when something needs them.
 node_zone(mgmt_seg, 20).
 node_zone(infra_seg, 40).
+node_zone(edge_seg, 30).     % the proxy
+node_zone(build_seg, 10).    % the scheduled-jobs guest
 
 % node_step(Order, Who, What)
 node_step(1,  operator, 'install Proxmox VE 9 with the standard installer, a free static LAN address and the name pve-lab').

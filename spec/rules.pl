@@ -53,6 +53,10 @@ existing_lab(lab_ip_technitium_tiny).
 existing_lab(lab_ip_apt_cacher).
 existing_lab(lab_ip_portainer).
 existing_lab(lab_ip_graylog).
+existing_lab(lab_ip_proxy).
+existing_lab(lab_ip_harbor).
+existing_lab(lab_ip_authentik).
+existing_lab(lab_ip_ci_runner).
 borrowed(S, K, V) :- value(S, K, V), existing_lab(V).
 
 % runs_role(Service, Role): the roles that actually run, after the service's switches
