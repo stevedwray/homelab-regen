@@ -32,6 +32,7 @@ store_rule('one entry per service, field names equal to the environment variable
 store_rule('deploy identities read only, and are limited to the workstation\'s network; agents get nothing else').
 store_rule('the local admin login is for the operator only, limited to the workstation\'s network').
 store_rule('a deploy fails when a value is missing or empty').
+store_rule('every value the scripts generate (kit passwords, the local admin password, generated entries) is marker/1 followed by random URL-safe text; the seal key is noted as marker/1 followed by its base64, and the marker is removed before decoding. Values issued by others (API tokens, recovery key, secret IDs) cannot be marked').
 store_rule('the manifest is JSON: entries maps a KV path to {"fields": [names]}; profiles maps pve-lab to {"auth": "approle", "role": "deploy-pve-lab", "entries": [paths]}. The entries are store_entry/3').
 store_rule('the seal key is 32 random bytes in a binary file; the kit holds it as base64 text, and the operator decodes it straight into the file on the node').
 store_rule('the key file is named <seal key id>.key, mode 0400, owned by the host id that maps to the guest\'s openbao user (100000 plus the id read in the guest)').

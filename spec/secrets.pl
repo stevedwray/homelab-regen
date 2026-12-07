@@ -16,7 +16,7 @@ instead('the name of the environment variable that carries it (secret_variable/3
 % check(Id, When, What it must do)
 check(ignore, always, 'ignore rules cover every never_committed file kind').
 check(by_name, commit, 'refuse a never_committed file by its name, even when it was added by force').
-check(content, commit, 'scan the staged changes for secrets, including a literal value, quoted or unquoted and starting with any character, assigned to a name containing password, secret or token. An environment variable name, a ${...} or lookup reference, code that computes the value and ordinary prose are not literal values').
+check(content, commit, 'scan the staged changes with the scanners\' standard rules, plus one rule for a marked value (marker/1 followed by at least 16 letters, digits, - or _)').
 check(history, push, 'scan every commit that would be pushed, so a secret committed with the checks skipped is still stopped').
 
 % check_rule(Rule): holds for every check
@@ -28,30 +28,27 @@ check_rule('a refusal names the file, line and rule, so it can be fixed without 
 check_rule('is set up by one documented command in each new clone').
 check_rule('allows an exception only as a narrow, named entry with its reason, never a whole directory').
 
+% marker(Prefix): every secret value the new lab generates itself starts with it (operator 2026-12-07).
+marker('plab_').
+
+% limit(Text): what the checks do NOT catch, accepted by the operator 2026-12-07. Do not add rules to close it.
+limit('a secret without the marker that the scanners\' standard rules do not know, such as a simple password typed by hand, can get through. There is no rule for "a value assigned to a name like password": it cannot tell code from a secret').
+
 % proves(Case, Expected): shown with made-up values in a throwaway clone, never with a real secret.
-proves('a simple password assigned in a YAML file', refused).
-proves('an unquoted password in a text file', refused).
+proves('a marked value in YAML, JSON, a shell command, Python, a document and a web address', refused).
 proves('a private key', refused).
 proves('a forced add of .env', refused).
 proves('a forced add of a file under output/', refused).
-proves('a push containing a secret that was committed with the checks skipped', refused).
-proves('a quoted password that starts with a symbol such as ! or @', refused).
-proves('a password in a shell script written as export NAME_PASSWORD=value', refused).
-proves('a password set on the same line before a command, NAME_PASSWORD=value ./run', refused).
-proves('a password in JSON, with the name in quotes', refused).
-proves('a password in a YAML list item, - password: value', refused).
-proves('a quoted password containing a space or braces', refused).
-proves('a quoted password that starts with / or $ and is not a path or a variable reference', refused).
-proves('a quoted password followed by a comma, as in a Python argument or dictionary', refused).
-proves('a sentence of prose that uses the words password, secret or token', accepted).
-proves('a line giving only the upper-case environment variable name that carries a secret', accepted).
-proves('code that reads a secret from the environment, or assigns a path or a function result to a name such as password_file', accepted).
-proves('the repository as it stands', accepted).
+proves('a push containing a marked value that was committed with the checks skipped', refused).
+proves('the marker written on its own, or followed by a short placeholder', accepted).
+proves('ordinary code that handles secrets: an environment lookup, an assignment from a variable, a token lifetime setting', accepted).
+proves('the repository as it stands, and its full history', accepted).
 
 % test_rule(Rule): how the proves/2 cases are shown
-test_rule('the proves/2 cases are examples: the rule matches an assignment wherever it sits on a line, and the tests also try forms the list does not name').
 test_rule('the tests are run, with the real scanners, before the output is handed over; a test that did not run is reported as not run').
 test_rule('each refused case is shown in a repository that accepts the same commit without the offending line, so the refusal is caused by that line').
+test_rule('a made-up marked value is assembled at run time, so the test files themselves are accepted').
+test_rule('no exception is needed for any file in the repository').
 
 % if_pushed(Rule): when a secret has already reached GitHub
 if_pushed('treat it as exposed and rotate it first; removing it from history does not undo the exposure').
