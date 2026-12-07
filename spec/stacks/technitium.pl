@@ -28,7 +28,7 @@ image(technitium, 'docker.io/technitium/dns-server:15.2.0').
 requires_secret(technitium, admin_password, 'the DNS server\'s admin password').
 requires_secret(technitium, ca_provisioner_password, 'passphrase of the NEW certificate authority\'s provisioner, to issue the certificate').
 
-step(technitium, 1, 'wait for the guest to accept a connection, then gather facts (the certificate role needs them); fail first, before any role, if certs/homelab-root.pve-new.crt (value(step_ca, root_cert_output, P)) is missing from the repository: the base role would otherwise install another lab\'s root').
+step(technitium, 1, 'wait for the guest to accept a connection, then gather facts (the certificate role needs them); fail first, before any role, if certs/homelab-root.pve-lab.crt (value(step_ca, root_cert_output, P)) is missing from the repository: the base role would otherwise install another lab\'s root').
 step(technitium, 2, 'assert both secrets are non-empty before anything is written').
 step(technitium, 3, 'apply the base role, then the Docker base role with the settings in setting/3; write no daemon.json of your own').
 step(technitium, 4, 'retire the container-management agent with its role').
@@ -82,7 +82,7 @@ excludes(technitium, 'enrolment in vulnerability scanning').
 excludes(technitium, 'enrolment as a security agent').
 excludes(technitium, 'enrolment in monitoring services').
 
-smoke_test(technitium, 'against $LAB_IP_TECHNITIUM_2: dig the server\'s own name in the new zone and require the right address; dig a public name and require an answer; GET https://$LAB_IP_TECHNITIUM_2:53443/ with --cacert $REPO_ROOT/certs/homelab-root.pve-new.crt and require success; use no other variables').
+smoke_test(technitium, 'against $LAB_IP_TECHNITIUM_2: dig the server\'s own name in the new zone and require the right address; dig a public name and require an answer; GET https://$LAB_IP_TECHNITIUM_2:53443/ with --cacert $REPO_ROOT/certs/homelab-root.pve-lab.crt and require success; use no other variables').
 
 caution(technitium, 'DNS_SERVER_* variables apply only on the first start; later changes go through the API').
 caution(technitium, 'the new certificate authority must already be deployed: its root file and its provisioner are used').

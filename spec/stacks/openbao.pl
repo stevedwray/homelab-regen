@@ -24,8 +24,9 @@ requires_secret(openbao, ca_provisioner_password, 'passphrase of the new certifi
 
 % host_mount(Service, HostPath, GuestPath, Access): set by the operator as root on the node (the API token cannot).
 host_mount(openbao, '/var/lib/openbao-seal', '/srv/openbao-seal', read_only).
+host_mount(openbao, 'the node\'s own NAS folder, openbao-snapshots', '/srv/openbao-snapshots', read_write).
 
-step(openbao, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-new.crt (value(step_ca, root_cert_output, P)) is missing from the repository: the base role would otherwise install another lab\'s root').
+step(openbao, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-lab.crt (value(step_ca, root_cert_output, P)) is missing from the repository: the base role would otherwise install another lab\'s root').
 step(openbao, 2, 'apply the base role; retire the container-management agent with its role').
 step(openbao, 3, 'refresh the package lists and install ca-certificates, curl, openssl and python3').
 step(openbao, 4, 'assert the provisioner password is non-empty before anything is written').
@@ -36,7 +37,8 @@ step(openbao, 8, 'daily timer: renew the certificate with itself (`step ca renew
 step(openbao, 9, 'write the configuration: raft storage, TLS listener on 8200, static seal reading the key file under /srv/openbao-seal, a file audit device declared in the configuration (an API-created one is refused); rotate the audit log').
 step(openbao, 10, 'enable the service, but start it ONLY when the seal key file is present; otherwise say which operator action is missing and succeed').
 step(openbao, 11, 'when started: read /v1/sys/health with the new root certificate and report initialized and sealed').
-step(openbao, 12, 'last: apply the unattended_upgrades role').
+step(openbao, 12, 'install the existing snapshot script (see carried_fix/2), a nightly timer and a post-write unit; its credentials are placed by the operator').
+step(openbao, 13, 'last: apply the unattended_upgrades role').
 
 uses_role(openbao, lxc_base).
 uses_role(openbao, portainer_agent_retire).

@@ -56,7 +56,7 @@ excludes(step_ca, 'enrolment in vulnerability scanning').
 excludes(step_ca, 'enrolment as a security agent').
 excludes(step_ca, 'enrolment in monitoring services').
 
-smoke_test(step_ca, 'check https://$LAB_IP_STEP_CA_2/health with root $REPO_ROOT/certs/homelab-root.pve-new.crt; require a healthy answer, not just a connection; use no other variables').
+smoke_test(step_ca, 'check https://$LAB_IP_STEP_CA_2/health with root $REPO_ROOT/certs/homelab-root.pve-lab.crt; require a healthy answer, not just a connection; use no other variables').
 
 caution(step_ca, 'ca.json is generated once; regenerating it creates a new root CA and invalidates every certificate issued under the old one').
 caution(step_ca, 'the CA binaries are version-pinned').

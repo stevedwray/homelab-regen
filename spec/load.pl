@@ -1,5 +1,6 @@
 :- dynamic observed/3.
 :- discontiguous needs/3, breaks/4.
+:- multifile open/1.
 :- multifile requirement/2.
 % one file per service: these predicates are shared between those files
 :- multifile runs_as/2, size/3, property/3, zone/2, depends_on/2, provides/4, tag/2, generates/2, requires_secret/3,
@@ -20,6 +21,7 @@
 :- consult(design).
 :- consult(secrets).
 :- consult(bootstrap).
+:- consult(node).
 :- consult(services).
 :- consult(wiring).
 :- consult(roles).

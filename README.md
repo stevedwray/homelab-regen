@@ -31,6 +31,7 @@ python3 check_roles.py <target-repo>      # reviewer only: role descriptions aga
 | `spec/stacks/<service>.pl` | One guest's design: properties and the ordered deploy steps (`step_ca`, `openbao`, `apt_cacher`, `technitium`) |
 | `spec/environment/<service>.pl` | This lab's values for that guest: address, id, flows, secret variable names |
 | `spec/bootstrap.pl` | The first secrets of a new server and how the store is filled |
+| `spec/node.pl` | Setting up the new server before any guest |
 | `spec/secrets.pl` | Keeping secrets off GitHub |
 | `spec/rules.pl` | The questions the spec can answer |
 | `docs/` | Process, overview, conventions, parallel-lab rules, acceptance, task 1 |

@@ -34,6 +34,4 @@ store_rule('the local admin login is for the operator only, limited to the works
 store_rule('a deploy fails when a value is missing or empty').
 store_rule('snapshots are taken nightly and after writes, by an identity that can do nothing else').
 
-% open(Question): not decided; list as a gap, do not choose.
-open('where the new server\'s snapshots are written, which must not be next to the seal key').
-open('the name of the new node').
+% open(Question): not decided; list as a gap, do not choose. Snapshots go to the node's own NAS folder (node.pl).

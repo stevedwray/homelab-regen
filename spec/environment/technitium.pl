@@ -6,7 +6,7 @@
 value(technitium, stack, 'technitium-2-stack').
 value(technitium, hostname, 'technitium-2').
 value(technitium, playbook, 'deploy-technitium-2').
-value(technitium, node, 'pve-new').
+value(technitium, node, 'pve-lab').
 value(technitium, address, '192.168.20.19').
 value(technitium, address_variable, 'lab_ip_technitium_2').
 value(technitium, vmid, 20019).
@@ -15,7 +15,7 @@ value(technitium, template_name, 'debian-13.1-2-docker-template.tar.gz').
 value(technitium, gateway_variable, 'lab_gw_mgmt').
 value(technitium, package_cache_variable, 'lab_ip_apt_cacher_2').
 value(technitium, zone_name, 'lab2.home.arpa').          % a placeholder in a reserved domain, not a real one
-value(technitium, ca_root_on_guest, '/usr/local/share/ca-certificates/homelab-root.pve-new.crt').
+value(technitium, ca_root_on_guest, '/usr/local/share/ca-certificates/homelab-root.pve-lab.crt').
 flow_in(technitium, workstation, 'dns-authority', 'operator smoke test').
 flow_in(technitium, workstation, 'dns-authority-udp', 'operator smoke test').
 flow_in(technitium, workstation, 'technitium-https', 'operator smoke test and admin page').

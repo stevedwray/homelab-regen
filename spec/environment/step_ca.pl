@@ -5,7 +5,7 @@
 value(step_ca, stack, 'step-ca-2-stack').
 value(step_ca, hostname, 'step-ca-2').
 value(step_ca, playbook, 'deploy-step-ca-2').
-value(step_ca, node, 'pve-new').
+value(step_ca, node, 'pve-lab').
 value(step_ca, address, '192.168.20.18').
 value(step_ca, address_variable, 'lab_ip_step_ca_2').
 value(step_ca, vmid, 20018).
@@ -13,7 +13,7 @@ value(step_ca, conntrack_zone, 12).
 value(step_ca, template_name, 'debian-13.1-2-docker-template.tar.gz').
 value(step_ca, gateway_variable, 'lab_gw_mgmt').
 value(step_ca, ca_dns_name, 'step-ca-2').
-value(step_ca, root_cert_output, 'certs/homelab-root.pve-new.crt').
+value(step_ca, root_cert_output, 'certs/homelab-root.pve-lab.crt').
 % flow_in(Service, From, ProvidedService, Why): the only inbound connections to allow.
 flow_in(step_ca, workstation, 'step-ca-acme', 'operator smoke test').
 % The operator has NOT approved this flow. flow_status/4 is what the record's status field must say.
