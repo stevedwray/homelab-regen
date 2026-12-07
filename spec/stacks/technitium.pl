@@ -30,10 +30,10 @@ requires_secret(technitium, ca_provisioner_password, 'passphrase of the NEW cert
 
 step(technitium, 1, 'wait for the guest to accept a connection, then gather facts (the certificate role needs them); fail first, before any role, if certs/homelab-root.pve-lab.crt (value(step_ca, root_cert_output, P)) is missing from the repository: the base role would otherwise install another lab\'s root').
 step(technitium, 2, 'assert both secrets are non-empty before anything is written').
-step(technitium, 3, 'apply the base role, then the Docker base role with the settings in setting/3; write no daemon.json of your own').
+step(technitium, 3, 'apply the base role, then the Docker base role with the settings in setting/3; write no daemon.json of your own; set the outbound proxy of the container runtime (proxy_use/3, container_runtime)').
 step(technitium, 4, 'retire the container-management agent with its role').
 step(technitium, 5, 'copy the new CA\'s root certificate from the repository (value(step_ca, root_cert_output, P)) to value(technitium, ca_root_on_guest, G), mode 0644, and run update-ca-certificates; fail if the repository file is missing').
-step(technitium, 6, 'apply the certificate role against the NEW CA with every role input in setting/3 and role_input/4 set explicitly, including a PKCS#12 bundle at /etc/lxc-tls/tls.pfx and extra names: the server\'s name in its zone, 127.0.0.1, localhost').
+step(technitium, 6, 'apply the certificate role against the NEW CA with every role input in setting/3 and role_input/4 set explicitly, including a PKCS#12 bundle at /etc/lxc-tls/tls.pfx and extra names: the server\'s name in its zone, 127.0.0.1, localhost; downloads go through the outbound proxy (proxy_use/3, downloads)').
 step(technitium, 7, 'create /opt/technitium-stack (0750) and write its .env (0600, no_log) holding DNS_SERVER_ADMIN_PASSWORD').
 step(technitium, 8, 'write docker-compose.yml: one service using image/2, restart unless-stopped, bridge networking (not host), publishing publish/4; DNS_SERVER_DOMAIN = the server\'s name in its zone, DNS_SERVER_ADMIN_USERNAME admin, DNS_SERVER_PREFER_IPV6 "false"; a named volume at /etc/dns; /etc/lxc-tls mounted read-only at /certs').
 step(technitium, 9, 'validate the compose file, start it, recreate it when the compose file changed').

@@ -30,6 +30,10 @@ def ask(goal: str) -> str:
 
 
 class SpecTest(unittest.TestCase):
+    def test_spec_loads_without_errors(self):
+        run = subprocess.run([str(HERE / "ask.sh"), "true"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.stderr, "")
+
     def test_cycle_without_exceptions_and_order_with_them(self):
         self.assertEqual(ask("build_order([], L)"), "false")
         self.assertEqual(ask("build_order(L)"),
@@ -73,6 +77,11 @@ class SpecTest(unittest.TestCase):
             self.assertTrue(ask(f"aggregate_all(count, step({service}, _, _), N)").endswith(f",{last})"))
             self.assertEqual(ask(f"forbidden_read({service}, R, V)"), "false")
             self.assertEqual(ask(f"requires_secret({service}, S, _), \\+ secret_variable({service}, S, _)"), "false")
+
+    def test_every_fetching_guest_says_where_its_proxy_is_set(self):
+        self.assertEqual(ask("fetches(S, _, _, _), S \\== egress, \\+ proxy_use(S, _, _)"), "false")
+        self.assertEqual(ask("proxy_use(S, Place, _), Place \\== package_cache_upstream, "
+                             "\\+ (step(S, _, T), sub_atom(T, _, _, _, 'proxy_use/3'))"), "false")
 
     def test_every_connection_is_consistent(self):
         # a deploy cannot use a guest that is not built yet

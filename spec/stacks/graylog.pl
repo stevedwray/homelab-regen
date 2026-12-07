@@ -33,9 +33,9 @@ requires_secret(graylog, ca_provisioner_password, 'to issue the certificate from
 
 step(graylog, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-lab.crt is missing from the repository').
 step(graylog, 2, 'assert every secret is non-empty before anything is written').
-step(graylog, 3, 'apply the base role, then the Docker base role with setting/3; retire the container-management agent with its role').
+step(graylog, 3, 'apply the base role, then the Docker base role with setting/3; retire the container-management agent with its role; set the outbound proxy of the container runtime (proxy_use/3, container_runtime)').
 step(graylog, 4, 'apply rsyslog_forward as a relay with setting/3: receive on 514 TCP and UDP, forward to 127.0.0.1:5140').
-step(graylog, 5, 'apply the certificate role: key group 1100, a PKCS#8 copy at /etc/lxc-tls/tls-pkcs8.key, extra names 127.0.0.1 and localhost; renewal restarts the graylog container').
+step(graylog, 5, 'apply the certificate role: key group 1100, a PKCS#8 copy at /etc/lxc-tls/tls-pkcs8.key, extra names 127.0.0.1 and localhost; renewal restarts the graylog container; downloads go through the outbound proxy (proxy_use/3, downloads)').
 step(graylog, 6, 'write graylog.env (0640, no_log): GRAYLOG_PASSWORD_SECRET and GRAYLOG_DATANODE_PASSWORD_SECRET (the same value), GRAYLOG_ROOT_PASSWORD_SHA2 (computed from the password), MONGODB_URI for both (mongodb://mongodb:27017/graylog), GRAYLOG_HTTP_BIND_ADDRESS 0.0.0.0:9000, GRAYLOG_HTTP_EXTERNAL_URI https://logs.<public domain>/, GRAYLOG_HTTP_PUBLISH_URI https://<guest address>:9000/ (without it calls fail certificate checks)').
 step(graylog, 7, 'JVM heaps for an 8 GB guest: OpenSearch 3g, data node 1g (fixed values, not computed from total memory, or the two together take all of it)').
 step(graylog, 8, 'build a Java truststore from the image\'s default one plus the new root, rebuilt when the root changes').

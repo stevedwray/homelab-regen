@@ -27,9 +27,9 @@ requires_secret(harbor, ca_provisioner_password, 'to issue the registry\'s own c
 
 step(harbor, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-lab.crt is missing from the repository').
 step(harbor, 2, 'assert every secret and the public domain are non-empty before anything is written').
-step(harbor, 3, 'apply the base role, then the Docker base role with setting/3; retire the container-management agent with its role').
-step(harbor, 4, 'apply the certificate role against the new CA (key owned by root; extra names 127.0.0.1, localhost, registry.<public domain>), with a renewal command that re-runs the installer\'s prepare and restarts only its nginx container').
-step(harbor, 5, 'apply harbor_installer with hostname registry.<public domain>, external URL https://registry.<public domain>, TLS on, and the secrets set explicitly').
+step(harbor, 3, 'apply the base role, then the Docker base role with setting/3; retire the container-management agent with its role; set the outbound proxy of the container runtime (proxy_use/3, container_runtime)').
+step(harbor, 4, 'apply the certificate role against the new CA (key owned by root; extra names 127.0.0.1, localhost, registry.<public domain>), with a renewal command that re-runs the installer\'s prepare and restarts only its nginx container; downloads go through the outbound proxy (proxy_use/3, downloads)').
+step(harbor, 5, 'apply harbor_installer with hostname registry.<public domain>, external URL https://registry.<public domain>, TLS on, and the secrets set explicitly; downloads go through the outbound proxy (proxy_use/3, downloads); set the proxy values of the registry itself (proxy_use/3, application)').
 step(harbor, 6, 'apply harbor_postconfigure with every input in role_input/4 set explicitly: CA file the new root in the repository, single sign-on off, no CVE allowlists, scan check pulling from https://<guest address>').
 step(harbor, 7, 'last: apply the unattended_upgrades role').
 

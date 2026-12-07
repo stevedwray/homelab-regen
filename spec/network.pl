@@ -67,6 +67,23 @@ fetches(harbor, Set, run, 'pull-through cache and vulnerability database') :- me
 fetches(proxy, letsencrypt, run, 'certificates').
 fetches(proxy, cloudflare_api, run, 'certificate challenge records').
 
+% ---- where each guest sets the outbound proxy ----
+% proxy_url(URL) and no_proxy(List) are the values; proxy_use(Guest, Place, How) says where they are written.
+% Use the addresses from the inventory or env file in generated code, never these literals.
+proxy_url(URL) :- value(egress, address, A), format(atom(URL), 'http://~w:3128', [A]).
+% Python ignores address ranges here, so every lab address is listed; '.<public domain>' covers the public names.
+no_proxy(['127.0.0.1', localhost, '.<public domain>'|Addresses]) :- findall(A, (guest(S), value(S, address, A)), Addresses).
+
+proxy_use(S, apt, 'before the first package task, write /etc/apt/apt.conf.d/02egress setting Acquire::http::Proxy and Acquire::https::Proxy to the proxy (not 01proxy: the base role removes that file)') :-
+    distinct(S, debian_direct(S)).
+proxy_use(apt_cacher, package_cache_upstream, 'set `Proxy:` in acng.conf to the proxy, so the cache fetches through it').
+proxy_use(S, downloads, 'set environment http_proxy, https_proxy and no_proxy on each task that downloads from the internet, and on the entry of each role that does (lxc_tls, harbor_installer); never on the whole play') :-
+    distinct(S, fetches(S, github, _, _)).
+proxy_use(S, container_runtime, 'set docker_base_daemon_extra to {"proxies": {"http-proxy": ..., "https-proxy": ..., "no-proxy": ...}} (needs docker_base_manage_daemon_json true)') :-
+    distinct(S, (member(Set, [dockerhub, ghcr]), fetches(S, Set, _, _), runs_as(S, docker_compose))).
+proxy_use(proxy, application, 'give the Traefik container HTTPS_PROXY and NO_PROXY in its compose environment, for Let\'s Encrypt and Cloudflare; NO_PROXY holds every backend address, or routes would be sent to the proxy').
+proxy_use(harbor, application, 'set harbor_installer_http_proxy, harbor_installer_https_proxy and harbor_installer_no_proxy (carried_fix/2), so the pull-through cache and the vulnerability database work').
+
 % external(Set, Host names). any_host: the protocol and port are the limit.
 external(debian,         ['deb.debian.org', 'security.debian.org']).
 external(github,         ['github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com']).
@@ -111,6 +128,7 @@ network_rule('the rules are in force before the guest is first configured: creat
 network_rule('generated from these facts, never edited by hand').
 network_rule('a guest uses the outbound proxy for apt (when it has no package cache), downloads, container pulls and certificate services; nothing else reaches the internet except the DNS queries listed').
 network_rule('a playbook sets the proxy for its download tasks and writes it where the service needs it; lab addresses are never sent through the proxy').
+network_rule('where to set it, guest by guest, is proxy_use/3; the values are proxy_url/1 and no_proxy/1').
 network_rule('a when value of deploy marks a rule that could be closed outside a deploy; until that is automated it stays open').
 network_rule('the router gets the matching rules from router_rule/4, and drops the rest between these zones; a router change is applied by the operator').
 

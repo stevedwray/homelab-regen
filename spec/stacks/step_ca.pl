@@ -25,7 +25,7 @@ requires_secret(step_ca, provisioner_password, 'passphrase of the ACME provision
 % step(Service, Order, What): the deploy must do each, in this order.
 step(step_ca, 1, 'wait for the guest to accept a connection, then gather facts').
 step(step_ca, 2, 'apply the base role; retire the container-management agent with its role (a platform guest has none)').
-step(step_ca, 3, 'refresh the package lists and install ca-certificates, curl and tar (the base role does not refresh them)').
+step(step_ca, 3, 'refresh the package lists and install ca-certificates, curl and tar (the base role does not refresh them); write the apt proxy file first (proxy_use/3, apt)').
 step(step_ca, 4, 'assert both passwords are non-empty before anything is written').
 step(step_ca, 5, 'send the downloads through the outbound proxy (network_rule/1); do not change the resolver: public resolvers are blocked').
 step(step_ca, 6, 'install the step CLI and step-ca, version 0.30.2 both, from release/4 and archive_member/3, only when not already installed; verify checksum/4; retry the downloads').

@@ -24,20 +24,16 @@ data_volume(apt_cacher, 'apt-cache', '/var/cache/apt-cacher-ng', '20G', exclude)
 requires_secret(apt_cacher, admin_password, 'login for the cache\'s report and maintenance page').
 
 step(apt_cacher, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-lab.crt (value(step_ca, root_cert_output, P)) is missing from the repository: the base role would otherwise install another lab\'s root').
-step(apt_cacher, 2, 'apply the base role; retire the container-management agent with its role (a platform guest has none)').
+step(apt_cacher, 2, 'apply the base role; retire the container-management agent with its role (a platform guest has none); write the apt proxy file first (proxy_use/3, apt)').
 step(apt_cacher, 3, 'assert the admin password is non-empty before anything is written').
 step(apt_cacher, 4, 'refresh the package lists and install the apt-cacher-ng package (the base role does not refresh them)').
 step(apt_cacher, 5, 'make the data volume\'s directory owned by the apt-cacher-ng user and group: the mounted volume starts out owned by root').
-step(apt_cacher, 6, 'in /etc/apt-cacher-ng/acng.conf set PassThroughPattern to allow HTTPS pass-through to passthrough_host/2 on port 443 and to nothing else').
+step(apt_cacher, 6, 'in /etc/apt-cacher-ng/acng.conf allow no HTTPS pass-through (no guest here uses an HTTPS repository) and set `Proxy:` to the outbound proxy (proxy_use/3)').
 step(apt_cacher, 7, 'in /etc/apt-cacher-ng/security.conf set `AdminAuth: admin:<password>` (owner root, group apt-cacher-ng, mode 0640, no_log)').
 step(apt_cacher, 8, 'enable and start apt-cacher-ng; restart it when either file or the directory ownership changed').
 step(apt_cacher, 9, 'wait until port 3142 answers').
 step(apt_cacher, 10, 'last: apply the unattended_upgrades role, after every package task').
 
-passthrough_host(apt_cacher, 'packages.wazuh.com').
-passthrough_host(apt_cacher, 'apt.grafana.com').
-passthrough_host(apt_cacher, 'download.docker.com').
-passthrough_host(apt_cacher, 'esm.ubuntu.com').
 
 uses_role(apt_cacher, lxc_base).
 uses_role(apt_cacher, portainer_agent_retire).

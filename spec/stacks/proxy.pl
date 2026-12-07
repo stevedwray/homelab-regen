@@ -27,13 +27,13 @@ requires_secret(proxy, dns_server_password, 'the new DNS server\'s admin passwor
 
 step(proxy, 1, 'wait for the guest to accept a connection, then gather facts; fail first, before any role, if certs/homelab-root.pve-lab.crt is missing from the repository').
 step(proxy, 2, 'assert every secret and every value(proxy, _variable, _) environment value is non-empty before anything is written; no default for any of them').
-step(proxy, 3, 'apply the base role, then the Docker base role with setting/3; retire the container-management agent with its role').
+step(proxy, 3, 'apply the base role, then the Docker base role with setting/3; retire the container-management agent with its role; set the outbound proxy of the container runtime (proxy_use/3, container_runtime)').
 step(proxy, 4, 'create /opt/proxy-stack (0750), dynamic/ (0755), certs/ (0750), certs/letsencrypt/ (0700) and an empty certs/letsencrypt/acme.json (0600, never overwritten)').
 step(proxy, 5, 'write .env (0600, no_log) holding CF_DNS_API_TOKEN, the name Traefik reads, filled from this service\'s secret_variable').
 step(proxy, 6, 'build certs/combined-ca.crt: the system CA bundle followed by /usr/local/share/ca-certificates/homelab-root.crt (the new root), so backends with the lab\'s own certificates are verified').
 step(proxy, 7, 'write traefik.yml: dashboard off; entry points web :80 redirecting to websecure :443, both with underscoreHeadersStrategy reject; serversTransport rootCAs the combined bundle; one resolver letsencrypt with a Cloudflare DNS challenge using resolvers 1.1.1.1:53 and 8.8.8.8:53, its caServer and email from value(proxy, acme_directory_variable, _) and value(proxy, acme_email_variable, _), storage /certs/letsencrypt/acme.json; file provider watching dynamic/; no Docker provider and no Docker socket mount').
 step(proxy, 8, 'write dynamic/routes.yml: for each route/4 whose backend guest has an address, a router Host(`<label>.<public domain>`) on websecure with certResolver letsencrypt, to https://<backend address>:<port>').
-step(proxy, 9, 'write docker-compose.yml (image/2, restart unless-stopped, ports 80 and 443, container logs through the runtime\'s default driver), validate it, start it, recreate it when configuration it only reads at start has changed').
+step(proxy, 9, 'write docker-compose.yml (image/2, restart unless-stopped, ports 80 and 443, container logs through the runtime\'s default driver), validate it, start it, recreate it when configuration it only reads at start has changed; the container gets its outbound proxy (proxy_use/3, application)').
 step(proxy, 10, 'with the DNS server\'s admin password, log in to its API and ensure the public domain zone exists (technitium_zone) with one A record per route/4 label pointing at the proxy (technitium_dns_record, ptr false)').
 step(proxy, 11, 'last: apply the unattended_upgrades role').
 

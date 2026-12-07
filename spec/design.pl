@@ -29,7 +29,6 @@ reason(infrastructure, 'plain Terraform could not work with one container at a t
 phase(mock_up, 'code is generated for review, to improve the spec; no smoke tests are run and nothing is deployed').
 
 % accepted(Service, What, Why): a deliberate exception to a general rule, decided by the operator.
-accepted(egress, 'built before the certificate authority, so the base role installs the existing lab\'s root certificate on it', 'its own root does not exist yet; run its deploy again afterwards (operator 2026-12-08)').
 accepted(openbao, 'the seal key is a file on the node\'s own disk', 'no USB sticks; whoever has the disk has both key and data (operator 2026-12-07)').
 accepted(openbao, 'the only spare copy of the seal key and kit is in Bitwarden', 'no offline copy (operator 2026-12-07)').
 accepted(step_ca, 'on its first build the base role installs the existing lab\'s root certificate on this guest', 'its own root does not exist yet; the file is only trust and the existing lab need not be running (operator 2026-12-07)').
