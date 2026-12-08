@@ -1,0 +1,117 @@
+# Plan: automated testing of local models and coding tools
+
+Status: **plan only, nothing built.** Written 2026-12-09.
+
+**Not for builders.** This document describes how builder output is scored. It must never be in a builder's folder.
+
+## Question to answer
+
+Which local model, under which command-line coding tool, produces the best output from this spec?
+
+## What already exists
+
+- `packet.py <task> --workspace <dir>`: a clean folder with one document (`PACKET.md`), an empty output folder and its own
+  git repository.
+- `check.py <output> <task> [--target <repo>]`: reads the output, lists `FAIL` and `NOT CHECKED` lines.
+- [process.md](process.md): the builder gets the `FAIL` lines once to fix; both results are recorded.
+
+## One run
+
+A run is one (model, tool, task, repeat).
+
+1. Load the model on the model server and confirm it answers. One model at a time; no other model server running there.
+2. `packet.py <task> --workspace <results>/<run id>/ws`.
+3. Start the tool unattended, sandboxed to that folder, with the prompt `packet.py` prints. Wall-clock limit per run.
+4. `check.py` from outside the sandbox. Save the report (first result).
+5. Give the tool the `FAIL` lines once, in the same session. Check again (second result).
+6. Record: failures before and after, `NOT CHECKED` lines, wall time, tokens in and out, reply-cap hits, `GAPS.md`,
+   files written outside the output folder, exit status.
+
+A run that is already recorded is skipped, so the runner can be stopped and restarted. A crashed or timed-out run is
+recorded as such, not as a score of zero.
+
+## Isolation
+
+A command-line agent can otherwise read the whole workstation, including a real infrastructure repository and the
+checker.
+
+- Sandbox with `bwrap` (installed): read-write on the run's workspace, read-only on the system and the tool itself, a
+  throw-away home holding only that tool's configuration.
+- Not visible: this repository, any other repository, `~/.ssh`, `~/.config`, real shell history.
+- Network: the model server only. Whether `bwrap` alone can enforce that is open (see below).
+- The model server's key is read at run time into the tool's environment. It is never written to a file in either
+  repository or in the results.
+- Nothing the builder writes is executed. `check.py` only reads and syntax-checks.
+
+## Two modes
+
+| Mode | Builder sees | Tests |
+|---|---|---|
+| Packet (first) | `PACKET.md` only | The model and the tool on equal input |
+| Repository (later) | A copy of the spec and docs without `check.py`, `check_roles.py`, tests, this file, git history or `output/` | Whether it queries the Prolog spec well |
+
+A copy, not a git worktree: a worktree carries the history and the checker.
+
+## Models
+
+| Model | Quantisation | Role |
+|---|---|---|
+| Qwen3-Coder-Next | Q8_0 | First |
+| Qwen4-35B-A3B | Q8_0 | First |
+| GLM-5.3-Flash | UD-IQ2_XXS (very compressed) | Third; slow |
+
+Left out: Qwen3.8-Flash-Next (in an Aider coding test it hit a 32k reply cap 21 times in 22 exercises).
+
+Basis for the choice (Aider polyglot, 75 exercises, 2026-12-08), pass first try / after one retry: Coder-Next 32% / 61%,
+Qwen4-35B 12% / 60%. That test is small coding exercises, not this work.
+
+## Tools
+
+| Tool | Unattended command | Notes |
+|---|---|---|
+| OpenCode | `opencode run --auto` | First. Agent with an OpenAI-style provider |
+| Aider | `aider --message` | First. Baseline; edits files, does not explore |
+| Continue | `cn -p` | Later, if used in the editor |
+| Codex | `codex exec` | Later; compatibility with the model server untested |
+| Claude Code | `claude -p` | Later; needs an Anthropic-style endpoint, untested |
+
+Record each tool's version with every run.
+
+## Before any score is trusted
+
+1. **A known-good answer for the checker.** One output per pilot task that should pass, so a `FAIL` means the builder's
+   mistake. The older `output/` attempts predate spec changes and do not serve.
+2. **A dry run with a stand-in model** (fixed replies) through the whole loop, before real model time is spent.
+3. **A sandbox test:** from inside, reading this repository and `~/.ssh` fails.
+
+## Scoring
+
+- Compare `FAIL` counts per task, never summed across tasks: a missing file cascades into many lines.
+- `check.py` confirms presence, not correctness. Tasks 4, 6, 13 and 14 build no guest and get few checks.
+- Review the best output per (model, tool) by hand against [acceptance.md](acceptance.md).
+- At least three repeats per combination before calling a difference real.
+
+## Stages
+
+| Stage | Runs | Done when |
+|---|---|---|
+| 0. Checker baseline | none | A passing output exists for tasks 1, 7 and 12 |
+| 1. Runner and sandbox | stand-in only | The dry run and the sandbox test pass |
+| 2. Pilot | tasks 1, 7, 12 × 2 models × 2 tools × 1 | Results table; run time per combination measured |
+| 3. Repeats | the same × 3 | Best combinations named |
+| 4. Wider | other guest tasks, GLM, repository mode, other tools | Decided after stage 3 |
+
+All 14 tasks × 3 models × 2 tools × 3 repeats would be 252 runs, likely several days of model time.
+
+## Where things go
+
+- Runner: `harness/` in this repository.
+- Results: a folder outside the repository (workspaces, logs, reports). Summaries worth keeping are written back here.
+
+## Open points
+
+- Network restriction for the sandbox: `bwrap` shares or removes the network as a whole. Allowing only the model server
+  may need a container network or a forwarding socket.
+- Wall-clock limit per run: set from the pilot.
+- Reply cap and temperature: set the same for every model, and record them.
+- Which target repository `--target` points at for the syntax check.

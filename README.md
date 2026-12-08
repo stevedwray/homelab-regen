@@ -34,5 +34,6 @@ python3 check_roles.py <target-repo>      # reviewer only: role descriptions aga
 | `spec/secrets.pl` | Keeping secrets off GitHub |
 | `spec/rules.pl` | The questions the spec can answer |
 | `docs/` | Process, overview, conventions, parallel-lab rules, acceptance, task 1 |
+| [`docs/model-testing.md`](docs/model-testing.md) | Plan for testing local models and tools against this spec (not for builders) |
 | `ask.sh`, `packet.py`, `check.py` | Query; write a builder packet; check its output |
 | `test_spec.py`, `test_tools.py` | Tests (`python3 -m unittest test_spec test_tools`) |
