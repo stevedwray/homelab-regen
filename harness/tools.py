@@ -55,7 +55,8 @@ class Aider:
 
     def setup(self, home: Path, model: str, reply_cap: int):
         (home / "model-settings.yml").write_text(json.dumps([{
-            "name": f"openai/{model}", "edit_format": "diff", "use_repo_map": False,
+            "name": f"openai/{model}", # the tasks create new files; with "diff", whole-file replies are silently discarded
+            "edit_format": "whole", "use_repo_map": False,
             "extra_params": {"max_tokens": reply_cap, "timeout": 3600}}]))
         (home / "model-metadata.json").write_text(json.dumps({f"openai/{model}": {
             "max_input_tokens": CONTEXT, "max_output_tokens": reply_cap, "litellm_provider": "openai", "mode": "chat"}}))
@@ -68,7 +69,7 @@ class Aider:
                  "--chat-history-file", "/home/builder/chat.md", "--input-history-file", "/home/builder/input.txt",
                  "--no-git", "--yes-always", "--no-analytics", "--no-check-update", "--no-show-model-warnings",
                  "--no-suggest-shell-commands", "--no-detect-urls", "--no-auto-lint", "--no-auto-test",
-                 "--no-pretty", "--no-fancy-input", "--map-tokens", "0", "--read", "PACKET.md", "--message", prompt]
+                 "--no-pretty", "--no-fancy-input", "--map-tokens", "0", "--max-chat-history-tokens", "100000", "--read", "PACKET.md", "--message", prompt]
                 + (["--restore-chat-history"] if again else []))
 
 

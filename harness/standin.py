@@ -23,7 +23,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             where_value = f"/work/{path}" if where == "filePath" else path
             call = {"index": 0, "id": "call_1", "type": "function",
                     "function": {"name": "write", "arguments": json.dumps({where: where_value, "content": "stand-in\n"})}}
-        text = "" if call else ("done" if tools else f"{path}\n```\n<<<<<<< SEARCH\n=======\nstand-in\n>>>>>>> REPLACE\n```\n")
+        # Aider names the fence it will accept; it is longer when a file it was given contains ```
+        fence = "````" if "````" in str(messages[0].get("content")) else "```"
+        text = "" if call else ("done" if tools else f"{path}\n{fence}\nstand-in\n{fence}\n")
         delta = {"role": "assistant", "content": text, **({"tool_calls": [call]} if call else {})}
         finish = "tool_calls" if call else "stop"
         usage = {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
