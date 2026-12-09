@@ -122,10 +122,26 @@ treat each such pair as about one sample.
 - Every Aider run has one failure for the smoke-test exec bit, a tool limit (see stage 0).
 - All 18 runs finished normally. No writes outside the sandbox.
 
-**Qwen4-35B-A3B Q8_0, one run each (not repeated):** slow (17 to 60 minutes), hit the reply cap or context errors in
-five of six runs, one error and one timeout. Aider task 12 ended worse after the fix than before (21 to 36). The only
-clean result was OpenCode task 12 (0 failures, 48 minutes). Cause of the context errors unconfirmed (guess: four slots
-sharing the context). No conclusion beyond "much slower and less reliable than Coder-Next here".
+**Qwen4-35B-A3B Q8_0, one run each (not repeated): inconclusive.** Slow (17 to 60 minutes), cap hits or context errors in
+five of six runs, one error and one timeout. Aider task 12 ended worse after the fix (21 to 36). The only clean result
+was OpenCode task 12 (0 failures, 48 minutes). Read from the logs on 2026-12-10:
+
+- **Not a slot split.** Every load logged `n_slots = 4, n_ctx_slot = 131072, kv_unified = true`: one 131k cache shared
+  by all slots, same as Coder-Next. The "context size exceeded" errors are that shared cache filling: OpenCode sessions
+  ran 28 to 45 requests and 65k to 128k tokens of output, and OpenCode retried the failed request nine or more times.
+- **Runaway repetition, once:** Aider task 7, fix round, wrote 13,174 lines of `#` up to the reply cap. The other cap
+  hits were long outputs, not loops.
+- **Build:** ran on the upstream llama.cpp build only. The catalogue says the architecture (`qwen4exp`) is in the fork's
+  source and was never load-tested; the fork entry `qwen4-35b-a3b-q8-nathanw` was never run.
+- **Settings:** catalogue defaults ("not tuned"): no sampling, thinking or reasoning setting; the harness fixes
+  temperature 0.2. Not yet checked: the model card's sampling advice, a thinking switch, the chat template.
+- **Second-hand input (a video review of this model, 2026-12-10):** new architecture (30 of 40 layers gated delta net,
+  10 sparse attention with an indexer, an n-gram table, multi-token-prediction heads); engines still being tuned; it
+  completed a 19-task terminal benchmark first try on a Q4 quant with high reasoning; the reviewer rates Qwen 3.8 Flash
+  Next and GLM Flash above it. Not verified here.
+
+Likely causes, in order: engine support for the new architecture, unset reasoning level or sampling, a context that
+fills in long sessions. None is confirmed, so the runs say little about the model.
 
 **GLM:** not run in this harness. An earlier Aider run on the 22-item eval set was stopped at 0 of 22 (see
 proxmox-homelab `docs/vscode-model-eval/`).
@@ -137,6 +153,25 @@ results predate the checker fix; one model repeated three times, the other not.
 model names and assumes a 1M-token window, so the harness sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW` to 131072. Every
 request carries a large system prompt and tool list (about 6k tokens before any work). All model names (Opus, Sonnet,
 Haiku, small-fast, subagent) are mapped to the one local model.
+
+## Retest plan for Qwen4-35B (after the Claude Code repeats free the GPU)
+
+Each step is one short change, one small task (task 12, OpenCode and Claude Code), compared with the same task on
+Coder-Next. Stop at the first step that fixes the failures and write it down.
+
+1. **Fork build:** run `qwen4-35b-a3b-q8-nathanw` unchanged. Same weights, different engine: tells whether upstream
+   mishandles the architecture. Check the load log for warnings on the sparse-attention layers.
+2. **Settings:** read the model card for sampling and the thinking or reasoning switch (a chat-template argument, set per
+   request by the proxy). Try thinking off, then on at the card's level; record which the harness sends.
+3. **Context:** raise `--ctx-size` for this model (only 10 layers keep a growing cache, so the memory cost should be
+   small; confirm the model's real maximum and measure the cost). Needs an added.json edit and a swap-config on
+   Framework: an operator-visible change, so ask first.
+4. **Quant:** only if steps 1 to 3 leave it slow: a Q4 build (the reviewer's recommendation for this hardware) is a
+   download and a catalogue add, not a test change.
+5. If it then runs cleanly, repeat tasks 1, 7 and 12 three times per tool like Coder-Next.
+
+Also worth adding to the model list, from the same review: **Qwen 3.8 Flash Next** (in the catalogue with fork, upstream
+and HIP builds) and **GLM Flash**. Neither has run in this harness.
 
 ## Not tested: running deployments
 
