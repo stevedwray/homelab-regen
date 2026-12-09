@@ -100,6 +100,52 @@ repository copy.**
 - **Checker accepts one layout only:** the image must appear in the playbook, so an image in a compose template fails.
 - **Tool difference:** Aider cannot make a file executable, so "smoke test is not executable" says nothing about the model.
 
+## Pilot and repeat results (2026-12-09 to 12-10)
+
+Tasks 1, 7 and 12. Numbers are `FAIL` lines left after the one fix round; the full table is `summary.md` in the results
+folder. Runs 2 and 3 of the same cell are not independent: several came out with the same token counts and times, so
+treat each such pair as about one sample.
+
+**Coder-Next Q8_0, three runs each (after fix):**
+
+| Task | Aider | OpenCode |
+|---|---|---|
+| 1 | 3, 3, 4 | 2, 2, 0 |
+| 7 | 3, 24, 21 | 4, 2, 20 |
+| 12 | 2, 21, 21 | 1, 1, 1 |
+
+- OpenCode was steadier: 8 of 9 runs ended with four or fewer failures, 6 to 15 minutes each. The outlier (task 7 run 3)
+  got the proxy connection records wrong.
+- Aider was good on run 1 of each task, then collapsed on tasks 7 and 12 in runs 2 and 3: reply-cap hits (32768 tokens),
+  no usable files for task 12, 18 to 33 minutes. Cause not yet investigated.
+- Every Aider run has one failure for the smoke-test exec bit, a tool limit (see stage 0).
+- All 18 runs finished normally. No writes outside the sandbox.
+
+**Qwen4-35B-A3B Q8_0, one run each (not repeated):** slow (17 to 60 minutes), hit the reply cap or context errors in
+five of six runs, one error and one timeout. Aider task 12 ended worse after the fix than before (21 to 36). The only
+clean result was OpenCode task 12 (0 failures, 48 minutes). Cause of the context errors unconfirmed (guess: four slots
+sharing the context). No conclusion beyond "much slower and less reliable than Coder-Next here".
+
+**GLM:** not run in this harness. An earlier Aider run on the 22-item eval set was stopped at 0 of 22 (see
+proxmox-homelab `docs/vscode-model-eval/`).
+
+**Caveats:** the checker tests presence, not correctness; no output has been reviewed by hand yet; first-round task 7
+results predate the checker fix; one model repeated three times, the other not.
+
+## Not tested: running deployments
+
+OpenCode can run shell commands (`provision.sh`, `ansible-playbook`, `terragrunt plan`, `ssh`), so it can in principle
+drive a deployment. This harness cannot show it: the sandbox has no network, no `~/.ssh`, no repository and no secrets,
+and the tasks only write files. Points for any future test:
+
+- Production commands need the operator's `TASK_APPROVAL`, so a model would run only read-only and `--check` commands;
+  the operator runs the real apply.
+- The runs use `--auto` (approve every tool call). A deployment test would need OpenCode's normal permission prompts or
+  an allow-list of read-only commands.
+- The skill is different from writing files: many turns of run, read long noisy output, change one thing.
+- A possible stage, read-only on `pve`: `--syntax-check`, `provision.sh --check` on one stack, diagnose a deliberately
+  broken playbook, explain a plan. Not designed or approved yet.
+
 ## Scoring
 
 - Compare `FAIL` counts per task, never summed across tasks: a missing file cascades into many lines.
@@ -113,8 +159,8 @@ repository copy.**
 |---|---|---|
 | 0. Checker baseline | none | A passing output exists for tasks 1, 7 and 12 |
 | 1. Runner and sandbox | stand-in only | The dry run and the sandbox test pass |
-| 2. Pilot | tasks 1, 7, 12 × 2 models × 2 tools × 1 | Results table; run time per combination measured |
-| 3. Repeats | the same × 3 | Best combinations named |
+| 2. Pilot | tasks 1, 7, 12 × 2 models × 2 tools × 1 | Done 2026-12-09 |
+| 3. Repeats | the same × 3 | Coder-Next done (OpenCode steadier); Qwen4-35B and GLM not repeated |
 | 4. Wider | other guest tasks, GLM, repository mode, other tools | Decided after stage 3 |
 
 All 14 tasks × 3 models × 2 tools × 3 repeats would be 252 runs, likely several days of model time.
