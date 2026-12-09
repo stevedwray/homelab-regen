@@ -5,7 +5,7 @@ Runs a command-line coding tool with a local model on a spec task, in a sandbox,
 
 ## Setup, once
 
-Needs `bwrap`, `swipl`, and the tools (`opencode`, `aider`). The model server is llama.cpp behind llama-swap.
+Needs `bwrap`, `swipl`, and the tools (`opencode`, `aider`, `claude`). The model server is llama.cpp behind llama-swap.
 Its address is kept outside the repository, in `~/homelab-model-tests/server.json`:
 
 ```json
@@ -16,7 +16,7 @@ Its address is kept outside the repository, in `~/homelab-model-tests/server.jso
 
 ```bash
 python3 -m unittest discover -s harness        # sandbox and dry run; uses no real model
-python3 harness/run.py --models <llama-swap id> <llama-swap id> --tools opencode aider --tasks 1 7 12
+python3 harness/run.py --models <llama-swap id> <llama-swap id> --tools opencode aider claude --tasks 1 7 12
 ```
 
 - Results: `~/homelab-model-tests/summary.md`; each run's folder under `runs/` holds the workspace, tool logs and check reports.
@@ -45,4 +45,4 @@ answer key and must stay out of any builder's folder.
   edits files (`whole` edit format).
 - `check.py` is run without `--target`, so the Ansible syntax check is reported as not run.
 - Aider cannot make a file executable, so "smoke test is not executable" counts against the tool, not the model.
-- Only OpenCode has been run with a real model so far.
+- Claude Code (`--tools claude`) uses the Anthropic-style messages route; only a short real run has been done so far.

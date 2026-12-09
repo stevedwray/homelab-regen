@@ -51,7 +51,7 @@ class Sandbox(unittest.TestCase):
 @unittest.skipUnless(shutil.which("bwrap"), "bwrap not installed")
 class DryRun(unittest.TestCase):
     def loop(self, name: str):
-        if not shutil.which(name):
+        if name != "claude" and not shutil.which(name):
             self.skipTest(f"{name} not installed")
         server = standin.start()
         self.addCleanup(server.server_close)
@@ -76,6 +76,11 @@ class DryRun(unittest.TestCase):
 
     def test_opencode(self):
         self.loop("opencode")
+
+    def test_claude(self):
+        if not TOOLS["claude"].binary.is_file():
+            self.skipTest("claude not installed")
+        self.loop("claude")
 
 
 

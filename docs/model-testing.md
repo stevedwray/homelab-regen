@@ -71,6 +71,7 @@ Qwen4-35B 12% / 60%. That test is small coding exercises, not this work.
 | Tool | Unattended command | Notes |
 |---|---|---|
 | OpenCode | `opencode run --auto` | First. Agent with an OpenAI-style provider |
+| Claude Code | `claude -p --dangerously-skip-permissions` | Added 2026-12-10 (`--tools claude`). Local model via the Anthropic-style `/v1/messages` route. Dry run passes; one short real run (create a file) worked in 15 s; no pilot runs yet |
 | Aider | `aider --message` | First. Baseline; edits files, does not explore |
 | Continue | `cn -p` | Later, if used in the editor |
 | Codex | `codex exec` | Later; compatibility with the model server untested |
@@ -131,6 +132,11 @@ proxmox-homelab `docs/vscode-model-eval/`).
 
 **Caveats:** the checker tests presence, not correctness; no output has been reviewed by hand yet; first-round task 7
 results predate the checker fix; one model repeated three times, the other not.
+
+**Claude Code notes (2026-12-10):** llama-server on Framework answers on `/v1/messages`. Claude Code does not know local
+model names and assumes a 1M-token window, so the harness sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW` to 131072. Every
+request carries a large system prompt and tool list (about 6k tokens before any work). All model names (Opus, Sonnet,
+Haiku, small-fast, subagent) are mapped to the one local model.
 
 ## Not tested: running deployments
 

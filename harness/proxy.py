@@ -10,7 +10,9 @@ import socketserver
 import threading
 import urllib.parse
 
-ALLOWED = {("GET", "/v1/models"), ("POST", "/v1/chat/completions")}
+# The OpenAI-style chat route (OpenCode, Aider) and the Anthropic-style messages routes (Claude Code).
+ALLOWED = {("GET", "/v1/models"), ("POST", "/v1/chat/completions"),
+           ("POST", "/v1/messages"), ("POST", "/v1/messages/count_tokens")}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -51,13 +53,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 request = json.loads(body)
                 request.pop("max_completion_tokens", None)
                 request.update(server.fixed)
-                if request.get("stream"):
+                if request.get("stream") and self.path.startswith("/v1/chat/"):
                     request["stream_options"] = {"include_usage": True}
             except (ValueError, TypeError, AttributeError):
                 self.send_error(400)
                 return
             body = json.dumps(request).encode()
-            server.count(requests=1)
+            if not self.path.startswith("/v1/messages/count_tokens"):
+                server.count(requests=1)
         url = urllib.parse.urlsplit(server.upstream)
         connection = http.client.HTTPConnection(url.hostname, url.port, timeout=server.timeout_s)
         started = False
@@ -76,7 +79,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 seen += chunk
                 self.wfile.write(chunk)
                 self.wfile.flush()
-            if self.command == "POST":
+            if self.command == "POST" and not self.path.startswith("/v1/messages/count_tokens"):
                 server.account(seen.decode(errors="replace"))
         except (OSError, http.client.HTTPException):
             server.count(errors=1)
@@ -112,10 +115,16 @@ class Proxy(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
                 data = json.loads(part)
             except ValueError:
                 continue
-            usage = data.get("usage") or {}
-            self.count(prompt_tokens=usage.get("prompt_tokens") or 0,
-                       completion_tokens=usage.get("completion_tokens") or 0,
-                       cap_hits=sum(c.get("finish_reason") == "length" for c in data.get("choices") or []))
+            if not isinstance(data, dict):
+                continue
+            # Anthropic-style: usage inside message_start / message_delta events, or at the top of a plain reply
+            message = data.get("message") if isinstance(data.get("message"), dict) else {}
+            usage = data.get("usage") or message.get("usage") or {}
+            stop = (data.get("delta") or {}).get("stop_reason") if data.get("type") == "message_delta" else data.get("stop_reason")
+            self.count(prompt_tokens=usage.get("prompt_tokens") or usage.get("input_tokens") or 0,
+                       completion_tokens=usage.get("completion_tokens") or usage.get("output_tokens") or 0,
+                       cap_hits=sum(c.get("finish_reason") == "length" for c in data.get("choices") or [])
+                       + (stop == "max_tokens"))
 
     def start(self):
         threading.Thread(target=self.serve_forever, daemon=True).start()

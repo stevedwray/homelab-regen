@@ -73,4 +73,33 @@ class Aider:
                 + (["--restore-chat-history"] if again else []))
 
 
-TOOLS = {tool.name: tool for tool in (OpenCode(), Aider())}
+class ClaudeCode:
+    """Claude Code pointed at the local model through the Anthropic-style messages route."""
+    name = "claude"
+    binary = Path("/opt/claude-code/bin/claude")
+
+    def version(self) -> str:
+        return subprocess.run([str(self.binary), "--version"], capture_output=True, text=True,
+                              env={"DISABLE_UPDATES": "1", "PATH": "/usr/bin"}).stdout.strip()
+
+    def extra_ro(self) -> list[Path]:
+        return [self.binary.parent.parent]
+
+    def setup(self, home: Path, model: str, reply_cap: int):
+        # skip first-run onboarding and any login prompt; nothing here leaves the sandbox
+        (home / ".claude.json").write_text(json.dumps({"hasCompletedOnboarding": True, "numStartups": 5,
+                                                       "bypassPermissionsModeAccepted": True}))
+
+    def argv(self, model: str, prompt: str, again: bool) -> list[str]:
+        env = {"ANTHROPIC_BASE_URL": URL.removesuffix("/v1"), "ANTHROPIC_API_KEY": "none",
+               "ANTHROPIC_MODEL": model, "ANTHROPIC_SMALL_FAST_MODEL": model,
+               "ANTHROPIC_DEFAULT_OPUS_MODEL": model, "ANTHROPIC_DEFAULT_SONNET_MODEL": model,
+               "ANTHROPIC_DEFAULT_HAIKU_MODEL": model, "CLAUDE_CODE_SUBAGENT_MODEL": model,
+               "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1", "DISABLE_UPDATES": "1",
+               "DISABLE_TELEMETRY": "1", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": str(CONTEXT), "DISABLE_ERROR_REPORTING": "1", "DISABLE_INSTALLATION_CHECKS": "1"}
+        return (["/usr/bin/env"] + [f"{k}={v}" for k, v in env.items()]
+                + [str(self.binary), "-p", "--dangerously-skip-permissions", "--model", model]
+                + (["--continue"] if again else []) + [prompt])
+
+
+TOOLS = {tool.name: tool for tool in (OpenCode(), Aider(), ClaudeCode())}
