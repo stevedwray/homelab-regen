@@ -1,7 +1,7 @@
 # Plan: automated testing of local models and coding tools
 
 Status: **stage 1 built** ([harness/](../harness/README.md), dry run and sandbox test pass, 2026-12-09). Stage 0 (known-good
-outputs) is not done, so no score is to be trusted yet. One real run (Coder-Next, OpenCode, task 12) completed the loop.
+outputs for tasks 1, 7 and 12) is done; see "Stage 0 findings". One real run (Coder-Next, OpenCode, task 12) completed the loop.
 
 **Not for builders.** This document describes how builder output is scored. It must never be in a builder's folder.
 
@@ -84,6 +84,21 @@ Record each tool's version with every run.
    mistake. The older `output/` attempts predate spec changes and do not serve.
 2. **A dry run with a stand-in model** (fixed replies) through the whole loop, before real model time is spent.
 3. **A sandbox test:** from inside, reading this repository and `~/.ssh` fails.
+
+## Stage 0 findings (2026-12-09)
+
+The known-good outputs are `harness/baseline/task-NN/`, built from the best Coder-Next outputs with only the failing lines
+fixed. `python3 harness/baseline.py` checks them. They pass `check.py`, which tests presence, not correctness: they were
+not reviewed beyond the lines that failed. **They are an answer key: never copy them into a builder's folder or a
+repository copy.**
+
+- **Checker fixed:** task 7 told the builder to write `CF_DNS_API_TOKEN` into the `.env` file (step 5) while the checker
+  reported any use of that name as forbidden. It now flags a use only when the name is not written as `NAME=`. First-round
+  results recorded before this fix, for task 7, count that line against the model wrongly.
+- **Real mistakes seen in pilot runs:** the flow record to another guest's file left out (tasks 1 and 12); a flow named
+  `ssh` instead of `tcp/22`; a record for SSH labelled `proxy-https`; no proxy variables for Traefik.
+- **Checker accepts one layout only:** the image must appear in the playbook, so an image in a compose template fails.
+- **Tool difference:** Aider cannot make a file executable, so "smoke test is not executable" says nothing about the model.
 
 ## Scoring
 

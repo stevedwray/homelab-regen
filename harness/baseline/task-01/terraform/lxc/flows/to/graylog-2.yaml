@@ -1,0 +1,10 @@
+destination: graylog-2
+flows:
+  - id: fw-step-ca-2--graylog-2--tcp-514
+    from: step-ca-2
+    service: graylog-syslog-tcp
+    why: logs
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/network.pl: flow_in(graylog,'step-ca-2','graylog-syslog-tcp',logs)

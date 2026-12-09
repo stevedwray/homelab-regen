@@ -1,0 +1,5 @@
+- name: step-ca-2
+  node: pve-lab
+  vmid: 20018
+  zone: 12
+  blocking: true

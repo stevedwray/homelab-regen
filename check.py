@@ -195,7 +195,8 @@ def guest(output: Path, service: str, notes: list[str], target: Path | None) -> 
 
     code = "\n".join(text(f) for f in code_files(output))
     for name in column("V", f"forbidden_variable({service}, V)"):
-        if re.search(rf"\b{name}\b", code):
+        # NAME=value is the name written into a file for the container to read, which the spec asks for; any other use reads it
+        if re.search(rf"\b{name}\b(?!\s*=)", code):
             found.append(f"reads a forbidden variable: {name}")
 
     if required["playbook"].is_file():

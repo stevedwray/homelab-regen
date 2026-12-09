@@ -1,0 +1,10 @@
+destination: graylog-2
+flows:
+  - id: fw-egress-2--graylog-2--tcp-514
+    from: egress-2
+    service: graylog-syslog-tcp
+    why: logs
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/network.pl: flow_in(graylog,'egress-2','graylog-syslog-tcp',logs)

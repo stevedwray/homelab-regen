@@ -1,0 +1,55 @@
+destination: proxy-2
+flows:
+  - id: fw-workstation--proxy-2--tcp-22
+    from: workstation
+    service: tcp/22
+    why: configuration management
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4
+
+  - id: fw-openbao-2--proxy-2--tcp-443
+    from: openbao-2
+    service: proxy-https
+    why: single sign-on
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4
+
+  - id: fw-harbor-2--proxy-2--tcp-443
+    from: harbor-2
+    service: proxy-https
+    why: single sign-on
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4
+
+  - id: fw-workstation--proxy-2--tcp-80
+    from: workstation
+    service: proxy-http
+    why: the operator's browser
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4
+
+  - id: fw-workstation--proxy-2--tcp-443
+    from: workstation
+    service: proxy-https
+    why: the operator's browser
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4
+
+  - id: fw-ci-runner-2--proxy-2--tcp-443
+    from: ci-runner-2
+    service: proxy-https
+    why: pull and push by the registry name
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4

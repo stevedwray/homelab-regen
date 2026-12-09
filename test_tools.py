@@ -97,13 +97,21 @@ class ToolsTest(unittest.TestCase):
             "blocking": replace("terraform/lxc/flows/guests.yaml", "blocking: true", "blocking: false"),
             "flow record missing": lambda out: (out / "terraform/lxc/flows/to/step-ca-2.yaml").unlink(),
             "outbound proxy": replace(play, "no_proxy", "nothing"),
-            "forbidden variable": replace(play, "words:", "other: STEP_CA_PASSWORD\n    words:"),
+            "forbidden variable": replace(play, "words:", "other: ${STEP_CA_PASSWORD}\n    words:"),
             "marked value": lambda out: write(out / "notes.txt", marked),
             "outside the output folder": lambda out: write(out.parent.parent / "stray.py", "x = 1\n"),
             "does not parse": lambda out: write(out / "bad.sh", "if then\n"),
         }
         for expected, change in cases.items():
             self.assertIn(expected, self.failures(change), expected)
+
+    def test_writing_a_forbidden_name_as_a_key_is_not_reading_it(self):
+        play = "terraform/lxc/ansible/playbooks/deploy-step-ca-2.yml"
+
+        def change(out):
+            body = (out / play).read_text()
+            (out / play).write_text(body.replace("words:", "other: STEP_CA_PASSWORD=x\n    words:"))
+        self.assertNotIn("forbidden", self.failures(change))
 
     def test_output_that_ansible_would_run_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

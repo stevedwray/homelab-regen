@@ -1,0 +1,24 @@
+hostname: egress-2
+ip_address: "${lab_ip_egress_2}/24"
+gateway: "${lab_gw_edge}"
+dns_server: "${lab_gw_edge}"
+vmid: 30019
+cores: 1
+memory: 1024
+swap: 512
+rootfs_size: 8
+storage_profile: platform-default
+template_name: debian-13.1-2-docker-template.tar.gz
+tags:
+  - egress
+  - proxy
+  - infrastructure
+depends_on: []
+provides:
+  - {service: egress-proxy, port: 3128, protocol: tcp}
+network:
+  zone: edge_seg
+ansible_playbook: deploy-egress-2
+deployment_tier: platform
+portainer_agent: false
+apt_cacher_host: ""

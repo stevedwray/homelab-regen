@@ -1,0 +1,10 @@
+destination: apt-cacher-2
+flows:
+  - id: fw-proxy-2--apt-cacher-2--tcp-3142
+    from: proxy-2
+    service: apt-proxy
+    why: packages and security updates
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4

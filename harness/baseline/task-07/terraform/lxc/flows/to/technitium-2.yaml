@@ -1,0 +1,10 @@
+destination: technitium-2
+flows:
+  - id: fw-proxy-2--technitium-2--tcp-53443
+    from: proxy-2
+    service: technitium-https
+    why: publish the public names
+    status: proposed
+    trigger: deploy-time
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4

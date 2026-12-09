@@ -1,0 +1,64 @@
+destination: step-ca-2
+flows:
+  - id: fw-workstation--step-ca-2--tcp-22
+    from: workstation
+    service: tcp/22
+    why: configuration management
+    status: proposed
+    trigger: deploy-time
+    evidence:
+    - spec/network.pl: allowed_in(step_ca,workstation,tcp,22,deploy,'configuration management')
+
+  - id: fw-openbao-2--step-ca-2--tcp-443
+    from: openbao-2
+    service: step-ca-acme
+    why: certificate issue and renewal
+    status: proposed
+    trigger: runtime
+    evidence:
+    - spec/network.pl: allowed_in(step_ca,openbao,tcp,443,run,'certificate issue and renewal')
+
+  - id: fw-technitium-2--step-ca-2--tcp-443
+    from: technitium-2
+    service: step-ca-acme
+    why: certificate issue and renewal
+    status: proposed
+    trigger: runtime
+    evidence:
+    - spec/network.pl: allowed_in(step_ca,technitium,tcp,443,run,'certificate issue and renewal')
+
+  - id: fw-harbor-2--step-ca-2--tcp-443
+    from: harbor-2
+    service: step-ca-acme
+    why: certificate issue and renewal
+    status: proposed
+    trigger: runtime
+    evidence:
+    - spec/network.pl: allowed_in(step_ca,harbor,tcp,443,run,'certificate issue and renewal')
+
+  - id: fw-authentik-2--step-ca-2--tcp-443
+    from: authentik-2
+    service: step-ca-acme
+    why: certificate issue and renewal
+    status: proposed
+    trigger: runtime
+    evidence:
+    - spec/network.pl: allowed_in(step_ca,authentik,tcp,443,run,'certificate issue and renewal')
+
+  - id: fw-graylog-2--step-ca-2--tcp-443
+    from: graylog-2
+    service: step-ca-acme
+    why: certificate issue and renewal
+    status: proposed
+    trigger: runtime
+    evidence:
+    - spec/network.pl: allowed_in(step_ca,graylog,tcp,443,run,'certificate issue and renewal')
+
+  - id: fw-workstation--step-ca-2--tcp-443
+    from: workstation
+    service: step-ca-acme
+    why: health check
+    status: proposed
+    trigger: runtime
+    evidence:
+    - spec/network.pl: allowed_in(step_ca,workstation,tcp,443,run,'health check')

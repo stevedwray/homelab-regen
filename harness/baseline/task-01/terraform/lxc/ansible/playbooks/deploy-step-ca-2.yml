@@ -1,0 +1,385 @@
+---
+- name: Deploy step-ca-2
+  hosts: all
+  become: true
+  gather_facts: false
+
+  vars:
+    # CA configuration
+    step_ca_dns_names:
+      - step-ca-2
+      - "{{ lab_ip_step_ca_2 }}"
+    step_ca_listen: ":443"
+    step_ca_acme_provisioner: homelab-admin
+    step_ca_root_password_var: STEP_CA_2_PASSWORD
+    step_ca_provisioner_password_var: STEP_CA_2_PROVISIONER_PASSWORD
+    step_ca_version: "0.30.2"
+    step_ca_binary_url: "https://github.com/smallstep/cli/releases/download/v0.30.2/step_linux_0.30.2_amd64.tar.gz"
+    step_ca_binary_checksum: "abf5ffe9a39c01c7b4e777d50a96f30f33f5bd8eeafa2dfeef22b8a4abeee14a"
+    step_ca_binary_archive_member: "step_0.30.2/bin/step"
+    step_ca_server_url: "https://github.com/smallstep/certificates/releases/download/v0.30.2/step-ca_linux_0.30.2_amd64.tar.gz"
+    step_ca_server_checksum: "126615795bafe3f2d3f890e2d628fa6e2857315fb48d0671d34b23047cc37d73"
+    step_ca_server_archive_member: "step-ca"
+    step_ca_ca_dir: "/etc/step-ca"
+    step_ca_ca_json_path: "{{ step_ca_ca_dir }}/config/ca.json"
+    step_ca_root_password_file: "{{ step_ca_ca_dir }}/password.txt"
+    step_ca_provisioner_password_file: "{{ step_ca_ca_dir }}/provisioner-password.txt"
+    step_ca_root_cert_output: "certs/homelab-root.pve-lab.crt"
+    step_ca_health_check_url: "https://{{ lab_ip_step_ca_2 }}/health"
+    step_ca_health_check_retries: 30
+    step_ca_health_check_delay: 10
+    step_ca_proxy_url: "http://192.168.30.19:3128"
+    step_ca_no_proxy:
+      - "127.0.0.1"
+      - "localhost"
+      - ".lab2.home.arpa"
+      - "192.168.40.18"
+      - "192.168.20.22"
+      - "192.168.10.66"
+      - "192.168.30.19"
+      - "192.168.20.23"
+      - "192.168.40.19"
+      - "192.168.20.21"
+      - "192.168.30.18"
+      - "192.168.20.18"
+      - "192.168.20.19"
+
+  pre_tasks:
+    - name: Wait for the guest to accept a connection
+      ansible.builtin.wait_for_connection:
+        delay: 5
+        timeout: 300
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
+  roles:
+    - role: lxc_base
+      when: not ansible_check_mode
+      vars:
+        lxc_base_shared_root_fallback: false
+        monitoring_enabled: false
+
+    - role: portainer_agent_retire
+      when: not ansible_check_mode
+
+  tasks:
+    # Step 3: Refresh package lists and install required packages
+    - name: Write apt proxy file before first package task
+      ansible.builtin.template:
+        src: "02egress.j2"
+        dest: "/etc/apt/apt.conf.d/02egress"
+        mode: "0644"
+      when: not ansible_check_mode
+
+    - name: Refresh package lists
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+      when: not ansible_check_mode
+
+    - name: Install ca-certificates, curl and tar
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - tar
+        state: present
+      when: not ansible_check_mode
+
+    # Step 4: Assert passwords are non-empty
+    - name: Assert root password is non-empty
+      ansible.builtin.assert:
+        that:
+          - step_ca_root_password | length > 0
+        fail_msg: "STEP_CA_2_PASSWORD is empty"
+      vars:
+        step_ca_root_password: "{{ lookup('env', 'STEP_CA_2_PASSWORD') }}"
+
+    - name: Assert provisioner password is non-empty
+      ansible.builtin.assert:
+        that:
+          - step_ca_provisioner_password | length > 0
+        fail_msg: "STEP_CA_2_PROVISIONER_PASSWORD is empty"
+      vars:
+        step_ca_provisioner_password: "{{ lookup('env', 'STEP_CA_2_PROVISIONER_PASSWORD') }}"
+
+    # Step 5 & 6: Install step CLI and step-ca
+    - name: Download step CLI
+      ansible.builtin.get_url:
+        url: "{{ step_ca_binary_url }}"
+        dest: "/tmp/step_linux_{{ step_ca_version }}_amd64.tar.gz"
+        mode: "0644"
+        timeout: 60
+      register: step_download
+      until: step_download is succeeded
+      retries: 3
+      when: not ansible_check_mode
+      environment:
+        http_proxy: "{{ step_ca_proxy_url }}"
+        https_proxy: "{{ step_ca_proxy_url }}"
+        no_proxy: "{{ step_ca_no_proxy | join(',') }}"
+
+    - name: Verify step CLI checksum
+      ansible.builtin.command: "sha256sum /tmp/step_linux_{{ step_ca_version }}_amd64.tar.gz | awk '{print $1}'"
+      register: step_checksum
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Assert step CLI checksum matches
+      ansible.builtin.assert:
+        that:
+          - step_checksum.stdout == step_ca_binary_checksum
+        fail_msg: "step CLI checksum mismatch"
+      when: not ansible_check_mode
+
+    - name: Extract step CLI
+      ansible.builtin.unarchive:
+        src: "/tmp/step_linux_{{ step_ca_version }}_amd64.tar.gz"
+        dest: "/tmp"
+        remote_src: true
+      when: not ansible_check_mode
+
+    - name: Install step CLI
+      ansible.builtin.copy:
+        src: "/tmp/{{ step_ca_binary_archive_member }}"
+        dest: "/usr/local/bin/step"
+        mode: "0755"
+        remote_src: true
+      when: not ansible_check_mode
+
+    - name: Check if step-ca is already installed
+      ansible.builtin.command: "which step-ca"
+      register: step_ca_installed
+      changed_when: false
+      failed_when: false
+      when: not ansible_check_mode
+
+    - name: Download step-ca server
+      ansible.builtin.get_url:
+        url: "{{ step_ca_server_url }}"
+        dest: "/tmp/step-ca_linux_{{ step_ca_version }}_amd64.tar.gz"
+        mode: "0644"
+        timeout: 60
+      register: step_server_download
+      until: step_server_download is succeeded
+      retries: 3
+      when: not ansible_check_mode and step_ca_installed.rc != 0
+      environment:
+        http_proxy: "{{ step_ca_proxy_url }}"
+        https_proxy: "{{ step_ca_proxy_url }}"
+        no_proxy: "{{ step_ca_no_proxy | join(',') }}"
+
+    - name: Verify step-ca checksum
+      ansible.builtin.command: "sha256sum /tmp/step-ca_linux_{{ step_ca_version }}_amd64.tar.gz | awk '{print $1}'"
+      register: step_server_checksum
+      changed_when: false
+      when: not ansible_check_mode and step_ca_installed.rc != 0
+
+    - name: Assert step-ca checksum matches
+      ansible.builtin.assert:
+        that:
+          - step_server_checksum.stdout == step_ca_server_checksum
+        fail_msg: "step-ca checksum mismatch"
+      when: not ansible_check_mode and step_ca_installed.rc != 0
+
+    - name: Extract step-ca server
+      ansible.builtin.unarchive:
+        src: "/tmp/step-ca_linux_{{ step_ca_version }}_amd64.tar.gz"
+        dest: "/tmp"
+        remote_src: true
+      when: not ansible_check_mode and step_ca_installed.rc != 0
+
+    - name: Install step-ca server
+      ansible.builtin.copy:
+        src: "/tmp/{{ step_ca_server_archive_member }}"
+        dest: "/usr/local/bin/step-ca"
+        mode: "0755"
+        remote_src: true
+      when: not ansible_check_mode and step_ca_installed.rc != 0
+
+    # Step 7: Create CA directory and password files
+    - name: Create CA directory
+      ansible.builtin.file:
+        path: "{{ step_ca_ca_dir }}"
+        state: directory
+        mode: "0750"
+        owner: root
+        group: root
+      when: not ansible_check_mode
+
+    - name: Write root password file
+      ansible.builtin.copy:
+        content: "{{ lookup('env', 'STEP_CA_2_PASSWORD') }}"
+        dest: "{{ step_ca_root_password_file }}"
+        mode: "0600"
+        owner: root
+        group: root
+        no_log: true
+      when: not ansible_check_mode
+
+    - name: Write provisioner password file
+      ansible.builtin.copy:
+        content: "{{ lookup('env', 'STEP_CA_2_PROVISIONER_PASSWORD') }}"
+        dest: "{{ step_ca_provisioner_password_file }}"
+        mode: "0600"
+        owner: root
+        group: root
+        no_log: true
+      when: not ansible_check_mode
+
+    # Step 8: Initialize CA (only if ca.json doesn't exist)
+    - name: Check if ca.json exists
+      ansible.builtin.stat:
+        path: "{{ step_ca_ca_json_path }}"
+      register: ca_json_stat
+      when: not ansible_check_mode
+
+    - name: Initialize step CA
+      ansible.builtin.command: >
+        step ca init
+        --name "Homelab CA"
+        {% for dns in step_ca_dns_names %}
+        --dns "{{ dns }}"
+        {% endfor %}
+        --address "{{ step_ca_listen }}"
+        --acme
+        --provisioner "{{ step_ca_acme_provisioner }}"
+        --password-file "{{ step_ca_root_password_file }}"
+        --provisioner-password-file "{{ step_ca_provisioner_password_file }}"
+        --standalone
+      args:
+        creates: "{{ step_ca_ca_json_path }}"
+      when: not ansible_check_mode and not ca_json_stat.stat.exists
+
+    # Step 9: Edit ca.json for metrics and provisioner claims
+    - name: Read ca.json
+      ansible.builtin.slurp:
+        src: "{{ step_ca_ca_json_path }}"
+      register: ca_json_content
+      when: not ansible_check_mode
+
+    - name: Parse ca.json
+      ansible.builtin.set_fact:
+        ca_json_data: "{{ ca_json_content.content | b64decode | from_json }}"
+      when: not ansible_check_mode
+
+    - name: Update ca.json with metrics and provisioner claims
+      ansible.builtin.copy:
+        content: "{{ ca_json_data | to_nice_json }}"
+        dest: "{{ step_ca_ca_json_path }}"
+        mode: "0644"
+        owner: root
+        group: root
+      when: not ansible_check_mode
+      vars:
+        ca_json_data:
+          "{{ ca_json_data | combine({
+            'metricsAddress': ':9443',
+            'provisioners': ca_json_data.provisioners | map('combine', {
+              'claims': ca_json_data.provisioners | selectattr('name', 'equalto', step_ca_acme_provisioner) | map(attribute='claims') | first | combine({
+                'maxTLSCertDuration': '2160h',
+                'defaultTLSCertDuration': '720h'
+              })
+            }) | list
+          }, recursive=True) }}"
+
+    # Step 10: Install systemd unit
+    - name: Create systemd directory for step-ca
+      ansible.builtin.file:
+        path: "/etc/systemd/system/step-ca.service.d"
+        state: directory
+        mode: "0755"
+      when: not ansible_check_mode
+
+    - name: Write systemd override for step-ca
+      ansible.builtin.copy:
+        content: |
+          [Service]
+          Restart=on-failure
+          RestartSec=5s
+        dest: "/etc/systemd/system/step-ca.service.d/override.conf"
+        mode: "0644"
+      when: not ansible_check_mode
+
+    - name: Write systemd unit file for step-ca
+      ansible.builtin.copy:
+        content: |
+          [Unit]
+          Description=step-ca Certificate Authority
+          Documentation=man:step-ca(1)
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          Type=simple
+          ExecStart=/usr/local/bin/step-ca {{ step_ca_ca_json_path }} --password-file {{ step_ca_root_password_file }}
+          Restart=on-failure
+          RestartSec=5s
+          StandardOutput=journal
+          StandardError=journal
+
+          [Install]
+          WantedBy=multi-user.target
+        dest: "/etc/systemd/system/step-ca.service"
+        mode: "0644"
+      when: not ansible_check_mode
+
+    - name: Reload systemd and enable step-ca
+      ansible.builtin.systemd:
+        name: step-ca
+        daemon_reload: true
+        enabled: true
+        state: started
+      when: not ansible_check_mode
+
+    # Step 11: Wait for health check
+    - name: Wait for step-ca health check
+      ansible.builtin.uri:
+        url: "{{ step_ca_health_check_url }}"
+        return_content: true
+        status_code: 200
+        client_cert: "{{ step_ca_ca_dir }}/certs/root.crt"
+        client_key: "{{ step_ca_ca_dir }}/secrets/root.key"
+        validate_certs: false
+      register: health_result
+      until: health_result.status == 200
+      retries: "{{ step_ca_health_check_retries }}"
+      delay: "{{ step_ca_health_check_delay }}"
+      when: not ansible_check_mode
+
+    # Step 12: Fetch root certificate
+    - name: Fetch root certificate from guest
+      ansible.builtin.command: >
+        step certificate inspect
+        {{ step_ca_ca_dir }}/certs/root.crt
+        --short
+      register: root_cert_info
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Copy root certificate to repository
+      ansible.builtin.copy:
+        src: "{{ step_ca_ca_dir }}/certs/root.crt"
+        dest: "{{ playbook_dir }}/{{ step_ca_root_cert_output }}"
+        mode: "0644"
+        remote_src: true
+      when: not ansible_check_mode
+
+    # Step 13: Check resolver
+    - name: Verify resolver is still the zone gateway
+      ansible.builtin.command: "cat /etc/resolv.conf"
+      register: resolv_conf
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Assert resolver matches gateway
+      ansible.builtin.assert:
+        that:
+          - resolv_conf.stdout | search(lab_gw_mgmt)
+        fail_msg: "Resolver does not match gateway {{ lab_gw_mgmt }}"
+      when: not ansible_check_mode
+
+    # Step 14: Apply unattended_upgrades role
+    - role: unattended_upgrades
+      when: not ansible_check_mode

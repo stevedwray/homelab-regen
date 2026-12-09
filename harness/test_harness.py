@@ -78,5 +78,16 @@ class DryRun(unittest.TestCase):
         self.loop("opencode")
 
 
+
+class Baseline(unittest.TestCase):
+    def test_each_known_good_output_passes_the_checker(self):
+        import baseline
+        found = sorted(baseline.BASELINE.glob("task-*"))
+        self.assertTrue(found)
+        for folder in found:
+            failures, _ = baseline.check_baseline(int(folder.name.split("-")[1]))
+            self.assertEqual(failures, [], folder.name)
+
+
 if __name__ == "__main__":
     unittest.main()

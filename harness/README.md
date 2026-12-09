@@ -34,6 +34,11 @@ python3 harness/run.py --models <llama-swap id> <llama-swap id> --tools opencode
 
 Before the check, links and nested `.git` folders are removed from the workspace and listed in the result.
 
+## Known-good outputs
+
+`harness/baseline/` holds one passing output for tasks 1, 7 and 12; `python3 harness/baseline.py` checks them. They are an
+answer key and must stay out of any builder's folder.
+
 ## Limits
 
 - The tools run differently: OpenCode is an agent and may run commands inside the sandbox; Aider gets `PACKET.md` and

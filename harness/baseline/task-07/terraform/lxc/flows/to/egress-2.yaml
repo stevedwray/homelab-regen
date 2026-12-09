@@ -1,0 +1,10 @@
+destination: egress-2
+flows:
+  - id: fw-proxy-2--egress-2--tcp-3128
+    from: proxy-2
+    service: egress-proxy
+    why: allowed internet hosts
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4

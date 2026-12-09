@@ -1,0 +1,10 @@
+destination: openbao-2
+flows:
+  - id: fw-proxy-2--openbao-2--tcp-8200
+    from: proxy-2
+    service: openbao-api
+    why: web interface route
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4

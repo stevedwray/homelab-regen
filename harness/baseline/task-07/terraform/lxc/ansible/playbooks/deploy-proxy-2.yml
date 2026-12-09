@@ -1,0 +1,292 @@
+---
+- hosts: all
+  become: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Wait for the guest to accept a connection
+      wait_for_connection:
+        timeout: 300
+
+    - name: Gather facts
+      setup:
+        gather_subset:
+          - min
+
+  vars:
+    dns_server: "{{ hostvars['localhost']['LAB_IP_TECHNITIUM_2'] }}"
+    apt_cacher_host: "{{ hostvars['localhost']['LAB_IP_APT_CACHER_2'] }}"
+    pve_env: "{{ lookup('env', 'PVE_ENV') | mandatory('PVE_ENV is required') }}"
+    public_domain: "{{ lookup('env', 'LAB_PUBLIC_DOMAIN_2') | mandatory('LAB_PUBLIC_DOMAIN_2 is required') }}"
+    acme_directory: "{{ lookup('env', 'LAB_ACME_DIRECTORY_2') | mandatory('LAB_ACME_DIRECTORY_2 is required') }}"
+    acme_email: "{{ lookup('env', 'LAB_ACME_EMAIL_2') | mandatory('LAB_ACME_EMAIL_2 is required') }}"
+    cf_dns_api_token: "{{ lookup('env', 'CF_DNS_API_TOKEN_2') | mandatory('CF_DNS_API_TOKEN_2 is required') }}"
+    technitium_admin_password: "{{ lookup('env', 'TECHNITIUM_2_ADMIN_PASSWORD') | mandatory('TECHNITIUM_2_ADMIN_PASSWORD is required') }}"
+    proxy_url: "http://192.168.30.19:3128"
+    no_proxy_list: "127.0.0.1,localhost,.{{ public_domain }},192.168.40.18,192.168.20.22,192.168.10.66,192.168.30.19,192.168.20.23,192.168.40.19,192.168.20.21,192.168.30.18,192.168.20.18,192.168.20.19"
+    openbao_address: "192.168.20.21"
+    harbor_address: "192.168.40.19"
+    authentik_address: "192.168.20.22"
+    graylog_address: "192.168.20.23"
+    technitium_address: "192.168.20.19"
+
+  roles:
+    - role: lxc_base
+      dns_server: "{{ dns_server }}"
+      apt_cacher_host: "{{ apt_cacher_host }}"
+      PVE_ENV: "{{ pve_env }}"
+
+    - role: docker_base
+      docker_base_log_driver: local
+      docker_base_manage_daemon_json: true
+      docker_base_daemon_extra:
+        proxies:
+          http-proxy: "{{ proxy_url }}"
+          https-proxy: "{{ proxy_url }}"
+          no-proxy: "{{ no_proxy_list }}"
+
+    - role: portainer_agent_retire
+
+    - role: technitium_zone
+      technitium_zone_name: "lab2.home.arpa"
+      technitium_api_base: "https://{{ technitium_address }}:53443/api"
+      technitium_token: "{{ technitium_admin_password }}"
+
+    - role: technitium_dns_record
+      technitium_dns_record_records:
+        - name: "proxy-2"
+          zone: "lab2.home.arpa"
+          ip: "{{ hostvars['localhost']['LAB_IP_PROXY_2'] }}"
+          ptr: false
+        - name: "vault"
+          zone: "lab2.home.arpa"
+          ip: "{{ openbao_address }}"
+          ptr: false
+        - name: "registry"
+          zone: "lab2.home.arpa"
+          ip: "{{ harbor_address }}"
+          ptr: false
+        - name: "auth"
+          zone: "lab2.home.arpa"
+          ip: "{{ authentik_address }}"
+          ptr: false
+        - name: "logs"
+          zone: "lab2.home.arpa"
+          ip: "{{ graylog_address }}"
+          ptr: false
+
+    - role: unattended_upgrades
+
+  post_tasks:
+    - name: Create proxy stack directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0750'
+      loop:
+        - /opt/proxy-stack
+        - /opt/proxy-stack/dynamic
+        - /opt/proxy-stack/certs
+        - /opt/proxy-stack/certs/letsencrypt
+      when: not ansible_check_mode
+
+    - name: Create empty acme.json
+      file:
+        path: /opt/proxy-stack/certs/letsencrypt/acme.json
+        state: touch
+        mode: '0600'
+      when: not ansible_check_mode
+
+    - name: Write .env file for Traefik
+      copy:
+        content: |
+          CF_DNS_API_TOKEN={{ cf_dns_api_token }}
+        dest: /opt/proxy-stack/.env
+        mode: '0600'
+        no_log: true
+      when: not ansible_check_mode
+
+    - name: Build combined CA bundle
+      shell: |
+        cat /etc/ssl/certs/ca-certificates.crt /usr/local/share/ca-certificates/homelab-root.crt > /opt/proxy-stack/certs/combined-ca.crt
+      args:
+        creates: /opt/proxy-stack/certs/combined-ca.crt
+      when: not ansible_check_mode
+
+    - name: Write traefik.yml
+      copy:
+        content: |
+          api:
+            dashboard: false
+            insecure: false
+
+          entryPoints:
+            web:
+              address: ":80"
+              http:
+                redirections:
+                  entryPoint:
+                    to: websecure
+                    scheme: https
+                    permanent: true
+                  headerStrategy:
+                    reject:
+            websecure:
+              address: ":443"
+              http:
+                tls:
+                  certResolver: letsencrypt
+                headerStrategy:
+                  reject:
+
+          serversTransport:
+            rootCAs:
+              - /certs/combined-ca.crt
+
+          certificatesResolvers:
+            letsencrypt:
+              acme:
+                email: "{{ acme_email }}"
+                caServer: "{{ acme_directory }}"
+                storage: /certs/letsencrypt/acme.json
+                dnsChallenge:
+                  provider: cloudflare
+                  delayBeforeCheck: 0
+                  resolvers:
+                    - "1.1.1.1:53"
+                    - "8.8.8.8:53"
+
+          providers:
+            file:
+              directory: /certs/dynamic
+              watch: true
+        dest: /opt/proxy-stack/traefik.yml
+        mode: '0644'
+      when: not ansible_check_mode
+
+    - name: Write dynamic routes.yml
+      copy:
+        content: |
+          http:
+            routers:
+              vault:
+                rule: "Host(`vault.{{ public_domain }}`)"
+                service: vault
+                entryPoints:
+                  - websecure
+                certResolver: letsencrypt
+              registry:
+                rule: "Host(`registry.{{ public_domain }}`)"
+                service: registry
+                entryPoints:
+                  - websecure
+                certResolver: letsencrypt
+              auth:
+                rule: "Host(`auth.{{ public_domain }}`)"
+                service: auth
+                entryPoints:
+                  - websecure
+                certResolver: letsencrypt
+              logs:
+                rule: "Host(`logs.{{ public_domain }}`)"
+                service: logs
+                entryPoints:
+                  - websecure
+                certResolver: letsencrypt
+
+            services:
+              vault:
+                loadBalancer:
+                  servers:
+                    - url: "https://{{ openbao_address }}:8200"
+                  healthCheck:
+                    path: /v1/sys/health
+                    interval: 10s
+              registry:
+                loadBalancer:
+                  servers:
+                    - url: "https://{{ harbor_address }}:443"
+              auth:
+                loadBalancer:
+                  servers:
+                    - url: "https://{{ authentik_address }}:443"
+              logs:
+                loadBalancer:
+                  servers:
+                    - url: "https://{{ graylog_address }}:9000"
+        dest: /opt/proxy-stack/dynamic/routes.yml
+        mode: '0644'
+      when: not ansible_check_mode
+
+    - name: Write docker-compose.yml
+      copy:
+        content: |
+          version: '3.8'
+
+          services:
+            traefik:
+              image: docker.io/library/traefik:v3.7.18
+              container_name: traefik
+              restart: unless-stopped
+              ports:
+                - "80:80"
+                - "443:443"
+              volumes:
+                - type: bind
+                  source: /opt/proxy-stack/traefik.yml
+                  target: /etc/traefik/traefik.yml
+                  read_only: true
+                - type: bind
+                  source: /opt/proxy-stack/certs
+                  target: /certs
+                - type: bind
+                  source: /opt/proxy-stack/dynamic
+                  target: /certs/dynamic
+                - type: bind
+                  source: /opt/proxy-stack/.env
+                  target: /opt/proxy-stack/.env
+                  read_only: true
+              environment:
+                - CF_DNS_API_TOKEN_FILE=/opt/proxy-stack/.env
+                - HTTPS_PROXY={{ proxy_url }}
+                - HTTP_PROXY={{ proxy_url }}
+                - NO_PROXY={{ no_proxy_list }}
+              log_driver: json-file
+        dest: /opt/proxy-stack/docker-compose.yml
+        mode: '0644'
+      when: not ansible_check_mode
+
+    - name: Validate docker-compose.yml
+      command: docker compose -f /opt/proxy-stack/docker-compose.yml config
+      register: compose_validation
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Start Traefik container
+      command: docker compose -f /opt/proxy-stack/docker-compose.yml up -d
+      register: compose_result
+      changed_when: compose_result.rc == 0
+      when: not ansible_check_mode
+
+    - name: Recreate container if configuration changed
+      command: docker compose -f /opt/proxy-stack/docker-compose.yml up -d --force-recreate
+      register: compose_recreate
+      changed_when: compose_recreate.rc == 0
+      when: not ansible_check_mode
+
+    - name: Publish DNS records
+      command: >
+        curl -s -X POST "https://{{ technitium_address }}:53443/api/v1/zones/{{ item.name }}.lab2.home.arpa/records"
+        -H "Authorization: Bearer {{ technitium_admin_password }}"
+        -H "Content-Type: application/json"
+        -d '{"name": "{{ item.name }}", "type": "A", "data": "{{ item.ip }}", "ttl": 300, "ptr": false}'
+      loop:
+        - { name: "vault", ip: "{{ openbao_address }}" }
+        - { name: "registry", ip: "{{ harbor_address }}" }
+        - { name: "auth", ip: "{{ authentik_address }}" }
+        - { name: "logs", ip: "{{ graylog_address }}" }
+        - { name: "proxy-2", ip: "{{ hostvars['localhost']['LAB_IP_PROXY_2'] }}" }
+      when: not ansible_check_mode
+
+  vars:
+    monitoring_enabled: false

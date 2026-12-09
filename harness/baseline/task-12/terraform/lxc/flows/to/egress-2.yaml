@@ -1,0 +1,91 @@
+destination: egress-2
+flows:
+  - id: fw-workstation--egress-2--tcp-22
+    from: workstation
+    service: tcp/22
+    why: configuration management
+    status: proposed
+    trigger: deploy-time
+    evidence:
+      - spec/network.pl: allowed_in(egress,workstation,tcp,22,deploy,'configuration management')
+
+  - id: fw-workstation--egress-2--egress-proxy-3128
+    from: workstation
+    service: egress-proxy
+    why: health check; no hosts are allowed from the workstation, so every request is refused
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/network.pl: allowed_in(egress,workstation,tcp,3128,run,'health check; no hosts are allowed from the workstation, so every request is refused')
+
+  - id: fw-apt-cacher-2--egress-2--egress-proxy-3128
+    from: apt-cacher-2
+    service: egress-proxy
+    why: allowed internet hosts
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/network.pl: allowed_in(egress,apt_cacher,tcp,3128,run,'allowed internet hosts')
+
+  - id: fw-authentik-2--egress-2--egress-proxy-3128
+    from: authentik-2
+    service: egress-proxy
+    why: allowed internet hosts
+    status: proposed
+    trigger: deploy-time
+    evidence:
+      - spec/network.pl: allowed_in(egress,authentik,tcp,3128,deploy,'allowed internet hosts')
+
+  - id: fw-graylog-2--egress-2--egress-proxy-3128
+    from: graylog-2
+    service: egress-proxy
+    why: allowed internet hosts
+    status: proposed
+    trigger: deploy-time
+    evidence:
+      - spec/network.pl: allowed_in(egress,graylog,tcp,3128,deploy,'allowed internet hosts')
+
+  - id: fw-harbor-2--egress-2--egress-proxy-3128
+    from: harbor-2
+    service: egress-proxy
+    why: allowed internet hosts
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/network.pl: allowed_in(egress,harbor,tcp,3128,run,'allowed internet hosts')
+
+  - id: fw-openbao-2--egress-2--egress-proxy-3128
+    from: openbao-2
+    service: egress-proxy
+    why: allowed internet hosts
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/network.pl: allowed_in(egress,openbao,tcp,3128,run,'allowed internet hosts')
+
+  - id: fw-proxy-2--egress-2--egress-proxy-3128
+    from: proxy-2
+    service: egress-proxy
+    why: allowed internet hosts
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/network.pl: allowed_in(egress,proxy,tcp,3128,run,'allowed internet hosts')
+
+  - id: fw-step-ca-2--egress-2--egress-proxy-3128
+    from: step-ca-2
+    service: egress-proxy
+    why: allowed internet hosts
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/network.pl: allowed_in(egress,step_ca,tcp,3128,run,'allowed internet hosts')
+
+  - id: fw-technitium-2--egress-2--egress-proxy-3128
+    from: technitium-2
+    service: egress-proxy
+    why: allowed internet hosts
+    status: proposed
+    trigger: deploy-time
+    evidence:
+      - spec/network.pl: allowed_in(egress,technitium,tcp,3128,deploy,'allowed internet hosts')

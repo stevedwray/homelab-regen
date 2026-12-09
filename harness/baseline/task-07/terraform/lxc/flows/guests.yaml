@@ -1,0 +1,5 @@
+- name: proxy-2
+  node: pve-lab
+  vmid: 30018
+  zone: 16
+  blocking: true

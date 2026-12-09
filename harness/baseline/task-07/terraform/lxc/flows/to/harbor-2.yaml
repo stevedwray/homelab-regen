@@ -1,0 +1,10 @@
+destination: harbor-2
+flows:
+  - id: fw-proxy-2--harbor-2--tcp-443
+    from: proxy-2
+    service: registry-https
+    why: registry route
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4

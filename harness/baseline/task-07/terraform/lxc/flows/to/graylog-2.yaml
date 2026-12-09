@@ -1,0 +1,19 @@
+destination: graylog-2
+flows:
+  - id: fw-proxy-2--graylog-2--tcp-514
+    from: proxy-2
+    service: graylog-syslog-tcp
+    why: logs
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4
+
+  - id: fw-proxy-2--graylog-2--tcp-9000
+    from: proxy-2
+    service: graylog-http
+    why: logs route
+    status: proposed
+    trigger: runtime
+    evidence:
+      - spec/stacks/proxy.pl:flow_in/4

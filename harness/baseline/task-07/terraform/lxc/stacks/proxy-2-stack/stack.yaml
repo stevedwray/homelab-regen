@@ -1,0 +1,47 @@
+hostname: proxy-2
+ip_address: "${lab_ip_proxy_2}/24"
+gateway: "${lab_gw_edge}"
+dns_server: "${lab_gw_edge}"
+vmid: 30018
+cores: 1
+memory: 1024
+swap: 512
+rootfs_size: 8
+storage_profile: platform-default
+template_name: debian-13.1-2-docker-template.tar.gz
+tags:
+  - traefik
+  - proxy
+  - docker
+depends_on:
+  - egress-2-stack
+  - step-ca-2-stack
+  - apt-cacher-2-stack
+  - technitium-2-stack
+provides:
+  - service: proxy-http
+    port: 80
+    protocol: tcp
+  - service: proxy-https
+    port: 443
+    protocol: tcp
+network:
+  zone: edge_seg
+ansible_playbook: deploy-proxy-2
+deployment_tier: platform
+portainer_agent: false
+docker_mount:
+  logical_name: docker-data
+  path: /var/lib/docker
+  size: "7G"
+  backup_policy: include
+  mutation_policy: grow-only
+  resize_control_plane: operational
+extra_mount:
+  logical_name: proxy-certs
+  path: /opt/proxy-stack/certs
+  size: "1G"
+  profile: durable-default
+  backup_policy: include
+  mutation_policy: grow-only
+  resize_control_plane: operational

@@ -1,0 +1,5 @@
+- name: egress-2
+  node: pve-lab
+  vmid: 30019
+  zone: 21
+  blocking: true
