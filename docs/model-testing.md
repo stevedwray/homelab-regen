@@ -163,8 +163,10 @@ Haiku, small-fast, subagent) are mapped to the one local model.
 Each step is one short change, one small task (task 12, OpenCode and Claude Code), compared with the same task on
 Coder-Next. Stop at the first step that fixes the failures and write it down.
 
-1. **Fork build:** run `qwen4-35b-a3b-q8-nathanw` unchanged. Same weights, different engine: tells whether upstream
-   mishandles the architecture. Check the load log for warnings on the sparse-attention layers.
+1. ~~**Fork build**~~ **Tried 2026-12-10: cannot load.** The fork build (20261112-629d2f7b4, built before the model
+   existed) stops with `unknown pre-tokenizer type: 'qwen4'`, so the catalogue's "architecture is in the fork's source"
+   was not enough. Only the upstream build (20261206) loads this model. A newer fork build would be needed to compare
+   engines; the failed swap also unloaded Coder-Next (nothing loaded afterwards).
 2. **Settings:** read the model card for sampling and the thinking or reasoning switch (a chat-template argument, set per
    request by the proxy). Try thinking off, then on at the card's level; record which the harness sends.
 3. **Context:** raise `--ctx-size` for this model (only 10 layers keep a growing cache, so the memory cost should be

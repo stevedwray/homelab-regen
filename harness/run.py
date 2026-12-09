@@ -50,8 +50,12 @@ def load_model(host: str, model: str, ours: list[str], unload_others: bool):
     if not set(now) <= set(ours) and not unload_others:
         raise SystemExit(f"{', '.join(now)} is loaded and may be in use. Pass --unload-others to replace it.")
     body = shlex.quote(json.dumps({"model": model, "max_tokens": 1, "messages": [{"role": "user", "content": "hi"}]}))
-    ssh(host, 'curl -sf --max-time 1500 -o /dev/null -H "Authorization: Bearer $(cat /etc/llamacpp/api-key)" '
-              f"-H 'Content-Type: application/json' -d {body} http://127.0.0.1:8099/v1/chat/completions", 1600)
+    try:
+        ssh(host, 'curl -sf --max-time 1500 -o /dev/null -H "Authorization: Bearer $(cat /etc/llamacpp/api-key)" '
+                  f"-H 'Content-Type: application/json' -d {body} http://127.0.0.1:8099/v1/chat/completions", 1600)
+    except SystemExit:
+        raise SystemExit(f"the server could not load {model}: it answered with an error or not at all. Nothing is loaded "
+                         "now. Look at the llama-swap log on the model host (journalctl -u llama-swap).")
 
 
 # ---------------- one run ----------------
