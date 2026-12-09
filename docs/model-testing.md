@@ -1,7 +1,7 @@
 # Plan: automated testing of local models and coding tools
 
 Status: **stage 1 built** ([harness/](../harness/README.md), dry run and sandbox test pass, 2026-12-09). Stage 0 (known-good
-outputs) is not done, so no score is to be trusted yet. No real model has been run through it.
+outputs) is not done, so no score is to be trusted yet. One real run (Coder-Next, OpenCode, task 12) completed the loop.
 
 **Not for builders.** This document describes how builder output is scored. It must never be in a builder's folder.
 

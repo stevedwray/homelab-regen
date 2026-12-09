@@ -39,4 +39,5 @@ Before the check, links and nested `.git` folders are removed from the workspace
 - The tools run differently: OpenCode is an agent and may run commands inside the sandbox; Aider gets `PACKET.md` and
   edits files.
 - `check.py` is run without `--target`, so the Ansible syntax check is reported as not run.
-- The dry run proves the loop, not that a real model drives either tool well.
+- Aider cannot make a file executable, so "smoke test is not executable" counts against the tool, not the model.
+- Only OpenCode has been run with a real model so far.
