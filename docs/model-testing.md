@@ -109,18 +109,22 @@ treat each such pair as about one sample.
 
 **Coder-Next Q8_0, three runs each (after fix):**
 
-| Task | Aider | OpenCode |
-|---|---|---|
-| 1 | 3, 3, 4 | 2, 2, 0 |
-| 7 | 3, 24, 21 | 4, 2, 20 |
-| 12 | 2, 21, 21 | 1, 1, 1 |
+| Task | Aider | OpenCode | Claude Code |
+|---|---|---|---|
+| 1 | 3, 3, 4 | 2, 2, 0 | 5, 3, 2 |
+| 7 | 3, 24, 21 | 4, 2, 20 | 1, 9, 1 |
+| 12 | 2, 21, 21 | 1, 1, 1 | 0, 2, 2 |
 
 - OpenCode was steadier: 8 of 9 runs ended with four or fewer failures, 6 to 15 minutes each. The outlier (task 7 run 3)
   got the proxy connection records wrong.
 - Aider was good on run 1 of each task, then collapsed on tasks 7 and 12 in runs 2 and 3: reply-cap hits (32768 tokens),
   no usable files for task 12, 18 to 33 minutes. Cause not yet investigated.
 - Every Aider run has one failure for the smoke-test exec bit, a tool limit (see stage 0).
-- All 18 runs finished normally. No writes outside the sandbox.
+- Claude Code (added 2026-12-10, Anthropic-style messages route) was the most even: after the fix round no run had more
+  than 9 failures, and 7 of 9 had 3 or fewer. Time per run 7 to 58 minutes; task 7 is slow (13 to 58 minutes, one run
+  hit the reply cap twice). About 6k tokens of system prompt per request. Task 1 never reached 0: its flow-record
+  mistakes (records addressed to the wrong guest) survive the fix round.
+- All 27 runs finished normally. No writes outside the sandbox.
 
 **Qwen4-35B-A3B Q8_0, one run each (not repeated): inconclusive.** Slow (17 to 60 minutes), cap hits or context errors in
 five of six runs, one error and one timeout. Aider task 12 ended worse after the fix (21 to 36). The only clean result
