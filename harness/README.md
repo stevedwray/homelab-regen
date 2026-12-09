@@ -1,0 +1,42 @@
+# Test runner
+
+Runs a command-line coding tool with a local model on a spec task, in a sandbox, then checks the output. The plan is
+[docs/model-testing.md](../docs/model-testing.md). **Not for builders.**
+
+## Setup, once
+
+Needs `bwrap`, `swipl`, and the tools (`opencode`, `aider`). The model server is llama.cpp behind llama-swap.
+Its address is kept outside the repository, in `~/homelab-model-tests/server.json`:
+
+```json
+{"url": "http://<model host>:<model port>", "ssh": "<ssh name of the model host>"}
+```
+
+## Run
+
+```bash
+python3 -m unittest discover -s harness        # sandbox and dry run; uses no real model
+python3 harness/run.py --models <llama-swap id> <llama-swap id> --tools opencode aider --tasks 1 7 12
+```
+
+- Results: `~/homelab-model-tests/summary.md`; each run's folder under `runs/` holds the workspace, tool logs and check reports.
+- Stop and start at any time. Finished runs are skipped; an interrupted one is set aside and redone.
+- A run recorded as `error` or `timeout` stays; `--retry-failed` redoes it.
+- It will not replace a loaded model that is not in `--models` unless given `--unload-others`.
+
+## What the sandbox allows
+
+| | |
+|---|---|
+| Read and write | The run's workspace and a throw-away home |
+| Read only | `/usr`, certificates, the tool itself, the workspace's `.git` |
+| Network | None. A Unix socket to `proxy.py`, which forwards chat requests, adds the key and fixes temperature and reply cap |
+
+Before the check, links and nested `.git` folders are removed from the workspace and listed in the result.
+
+## Limits
+
+- The tools run differently: OpenCode is an agent and may run commands inside the sandbox; Aider gets `PACKET.md` and
+  edits files.
+- `check.py` is run without `--target`, so the Ansible syntax check is reported as not run.
+- The dry run proves the loop, not that a real model drives either tool well.

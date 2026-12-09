@@ -1,0 +1,122 @@
+"""Host side of the sandbox's only way out: a Unix socket that forwards chat requests to the model server.
+
+It adds the API key (which therefore never enters the sandbox), sets the same temperature and reply cap for every
+run, and counts requests, tokens, cap hits and errors.
+"""
+import http.client
+import http.server
+import json
+import socketserver
+import threading
+import urllib.parse
+
+ALLOWED = {("GET", "/v1/models"), ("POST", "/v1/chat/completions")}
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def address_string(self):
+        return "sandbox"
+
+    def do_GET(self):
+        self.forward()
+
+    def do_POST(self):
+        self.forward()
+
+    def body(self) -> bytes:
+        if self.headers.get("Transfer-Encoding", "").lower() != "chunked":
+            return self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        data = b""
+        while size := int(self.rfile.readline().split(b";")[0], 16):
+            data += self.rfile.read(size)
+            self.rfile.readline()
+        self.rfile.readline()
+        return data
+
+    def forward(self):
+        server = self.server
+        body = self.body()
+        if (self.command, self.path.split("?")[0]) not in ALLOWED:
+            server.count(refused=1)
+            self.send_error(403)
+            return
+        headers = {"Content-Type": "application/json"}
+        if server.key:
+            headers["Authorization"] = f"Bearer {server.key}"
+        if self.command == "POST":
+            try:
+                request = json.loads(body)
+                request.pop("max_completion_tokens", None)
+                request.update(server.fixed)
+                if request.get("stream"):
+                    request["stream_options"] = {"include_usage": True}
+            except (ValueError, TypeError, AttributeError):
+                self.send_error(400)
+                return
+            body = json.dumps(request).encode()
+            server.count(requests=1)
+        url = urllib.parse.urlsplit(server.upstream)
+        connection = http.client.HTTPConnection(url.hostname, url.port, timeout=server.timeout_s)
+        started = False
+        try:
+            connection.request(self.command, self.path, body or None, headers)
+            reply = connection.getresponse()
+            if reply.status >= 400:
+                server.count(errors=1)
+            self.send_response(reply.status)
+            self.send_header("Content-Type", reply.getheader("Content-Type", "application/json"))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            started = True
+            seen = b""
+            while chunk := reply.read1(65536):
+                seen += chunk
+                self.wfile.write(chunk)
+                self.wfile.flush()
+            if self.command == "POST":
+                server.account(seen.decode(errors="replace"))
+        except (OSError, http.client.HTTPException):
+            server.count(errors=1)
+            if not started:
+                try:
+                    self.send_error(502)
+                except OSError:
+                    pass
+        finally:
+            connection.close()
+            self.close_connection = True
+
+
+class Proxy(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+
+    def __init__(self, socket_path: str, upstream: str, key: str, fixed: dict, timeout_s: int = 3600):
+        super().__init__(socket_path, Handler)
+        self.upstream, self.key, self.fixed, self.timeout_s = upstream, key, fixed, timeout_s
+        self.stats = dict(requests=0, errors=0, refused=0, prompt_tokens=0, completion_tokens=0, cap_hits=0)
+        self.lock = threading.Lock()
+
+    def count(self, **amounts):
+        with self.lock:
+            for name, amount in amounts.items():
+                self.stats[name] += amount
+
+    def account(self, text: str):
+        """Usage and finish reason, from a plain JSON reply or a stream of `data:` lines."""
+        parts = [line[5:].strip() for line in text.splitlines() if line.startswith("data:")] or [text]
+        for part in parts:
+            try:
+                data = json.loads(part)
+            except ValueError:
+                continue
+            usage = data.get("usage") or {}
+            self.count(prompt_tokens=usage.get("prompt_tokens") or 0,
+                       completion_tokens=usage.get("completion_tokens") or 0,
+                       cap_hits=sum(c.get("finish_reason") == "length" for c in data.get("choices") or []))
+
+    def start(self):
+        threading.Thread(target=self.serve_forever, daemon=True).start()
+        return self

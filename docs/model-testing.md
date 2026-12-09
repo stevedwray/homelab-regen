@@ -1,6 +1,7 @@
 # Plan: automated testing of local models and coding tools
 
-Status: **plan only, nothing built.** Written 2026-12-09.
+Status: **stage 1 built** ([harness/](../harness/README.md), dry run and sandbox test pass, 2026-12-09). Stage 0 (known-good
+outputs) is not done, so no score is to be trusted yet. No real model has been run through it.
 
 **Not for builders.** This document describes how builder output is scored. It must never be in a builder's folder.
 
@@ -110,8 +111,7 @@ All 14 tasks × 3 models × 2 tools × 3 repeats would be 252 runs, likely sever
 
 ## Open points
 
-- Network restriction for the sandbox: `bwrap` shares or removes the network as a whole. Allowing only the model server
-  may need a container network or a forwarding socket.
-- Wall-clock limit per run: set from the pilot.
-- Reply cap and temperature: set the same for every model, and record them.
+- Network restriction for the sandbox: settled. No network; a Unix socket to a proxy that forwards only chat requests.
+- Wall-clock limit per run: 3600 s per tool invocation for now; revisit after the pilot.
+- Reply cap and temperature: 32768 and 0.2 for every model, set by the proxy and recorded.
 - Which target repository `--target` points at for the syntax check.
