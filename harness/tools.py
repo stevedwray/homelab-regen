@@ -6,6 +6,12 @@ from pathlib import Path
 
 URL = "http://127.0.0.1:8080/v1"
 CONTEXT = 131072
+# Models whose server runs with a larger window (Framework catalogue: qwen4-35b-a3b-q8 raised to 262144 on 2026-12-10).
+LARGE_CONTEXT = {"qwen4-": 262144}
+
+
+def context_for(model: str) -> int:
+    return next((n for prefix, n in LARGE_CONTEXT.items() if model.startswith(prefix)), CONTEXT)
 
 
 class OpenCode:
@@ -28,7 +34,7 @@ class OpenCode:
             "provider": {"local": {
                 "npm": "@ai-sdk/openai-compatible",
                 "options": {"baseURL": URL, "apiKey": "none", "timeout": False},
-                "models": {model: {"tool_call": True, "limit": {"context": CONTEXT, "output": reply_cap}}},
+                "models": {model: {"tool_call": True, "limit": {"context": context_for(model), "output": reply_cap}}},
             }},
         }, indent=1))
 
@@ -59,7 +65,7 @@ class Aider:
             "edit_format": "whole", "use_repo_map": False,
             "extra_params": {"max_tokens": reply_cap, "timeout": 3600}}]))
         (home / "model-metadata.json").write_text(json.dumps({f"openai/{model}": {
-            "max_input_tokens": CONTEXT, "max_output_tokens": reply_cap, "litellm_provider": "openai", "mode": "chat"}}))
+            "max_input_tokens": context_for(model), "max_output_tokens": reply_cap, "litellm_provider": "openai", "mode": "chat"}}))
 
     def argv(self, model: str, prompt: str, again: bool) -> list[str]:
         return (["/usr/bin/env", f"OPENAI_API_BASE={URL}", "OPENAI_API_KEY=none", "LITELLM_LOCAL_MODEL_COST_MAP=True",
@@ -96,7 +102,7 @@ class ClaudeCode:
                "ANTHROPIC_DEFAULT_OPUS_MODEL": model, "ANTHROPIC_DEFAULT_SONNET_MODEL": model,
                "ANTHROPIC_DEFAULT_HAIKU_MODEL": model, "CLAUDE_CODE_SUBAGENT_MODEL": model,
                "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1", "DISABLE_UPDATES": "1",
-               "DISABLE_TELEMETRY": "1", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": str(CONTEXT), "DISABLE_ERROR_REPORTING": "1", "DISABLE_INSTALLATION_CHECKS": "1"}
+               "DISABLE_TELEMETRY": "1", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": str(context_for(model)), "DISABLE_ERROR_REPORTING": "1", "DISABLE_INSTALLATION_CHECKS": "1"}
         return (["/usr/bin/env"] + [f"{k}={v}" for k, v in env.items()]
                 + [str(self.binary), "-p", "--dangerously-skip-permissions", "--model", model]
                 + (["--continue"] if again else []) + [prompt])

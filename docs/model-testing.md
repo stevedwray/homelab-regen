@@ -199,6 +199,15 @@ With thinking off, Qwen4 in Claude Code is as good as Coder-Next or better on al
 and no run hit a cap, but it is slower on task 1. OpenCode is weaker: task 1 ended in an error and task 7 left 8
 failures. Single runs, so the OpenCode gap may be noise; not yet repeated three times.
 
+**Context raised (2026-12-10).** The OpenCode task-1 error above was the context limit: round 1 used 99 requests and 5.1M
+prompt tokens, and every fix-round request was then rejected with `Context size has been exceeded` (inferred; the server
+journal was not readable). Framework's catalogue entry `qwen4-35b-a3b-q8` (`/etc/llama-builds/added.json`) now has
+`ctx_size` 262144 (was 131072; backup `/root/added.json.bak-20261210`; applied with `llama-builds swap-config`, 56 GB
+memory still free). The harness tells the tools that window for models starting with `qwen4-` (`context_for` in
+`harness/tools.py`); other models stay at 131072. Rerun, OpenCode nothink task 1: 4 to 2 in 13 minutes (56 requests,
+1.9M prompt tokens), no errors. The first attempt is kept as `r1.old-*`. The nothink cells for tasks 7 and 12 above ran
+at the old window and are being rerun.
+
 3. **Context:** raise `--ctx-size` for this model (only 10 layers keep a growing cache, so the memory cost should be
    small; confirm the model's real maximum and measure the cost). Needs an added.json edit and a swap-config on
    Framework: an operator-visible change, so ask first.
