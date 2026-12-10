@@ -267,6 +267,28 @@ nothing; I did not read the other two. When files were written the results were 
 Aider is unreliable for Qwen4 nothink, behind Claude Code and OpenCode. Coder-Next in Aider was also uneven (task 7 r2
 and r3 left 24 and 21 failures; task 1 left 3, 3 and 4).
 
+## Qwen 3.8 Flash Next Q4 (2026-12-11, upstream build, UD-Q4_K_XL, 131072 window)
+
+Settings: profiles `flash-think` and `flash-nothink` in `harness/profiles.py`. Sampling comes from a mirror of the model
+card (interfaze.ai; the official card was not reachable). The model thinks by default; `enable_thinking: false` turns
+thinking off (checked on the Framework server), and `reasoning_effort: "off"` is rejected by its template. Only
+`flash-nothink` has been run. One run per cell.
+
+| Tool | Task 1 | Task 7 | Task 12 |
+|---|---|---|---|
+| Claude Code | error, 19 (3 min) | error, 24 (3 min) | error, 21 (3 min) |
+| OpenCode | 5 to 0 (16 min) | error, 13, no fix round (41 min) | 4 to 0 (18 min) |
+| Aider | running when this was written | | |
+
+- **Claude Code never ran the model.** The server rejects every request with `System message must be at the beginning`
+  (a check in this model's chat template; Claude Code sends system content later in the conversation). A patched template on
+  Framework would be needed; not tried, and it would no longer be the stock template.
+- **OpenCode** finished 2 of 3 with 0 failures after the fix, in 16 to 18 minutes, which is in Coder-Next's range for
+  tasks 1 and 12 (Coder-Next 7 to 9 min). Task 7 exited with code 1 after 41 minutes (108 requests, 5.6M prompt
+  tokens, no request errors) before the fix round; the cause is not known and the context window was not the reason
+  that I could see.
+- The old note that this model hit a 32k reply cap in Aider came from a thinking-on test; no cap hits so far with thinking off.
+
 3. **Context:** raise `--ctx-size` for this model (only 10 layers keep a growing cache, so the memory cost should be
    small; confirm the model's real maximum and measure the cost). Needs an added.json edit and a swap-config on
    Framework: an operator-visible change, so ask first.
