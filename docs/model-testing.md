@@ -278,7 +278,7 @@ thinking off (checked on the Framework server), and `reasoning_effort: "off"` is
 |---|---|---|---|
 | Claude Code | error, 19 (3 min) | error, 24 (3 min) | error, 21 (3 min) |
 | OpenCode | 5 to 0 (16 min) | error, 13, no fix round (41 min) | 4 to 0 (18 min) |
-| Aider | running when this was written | | |
+| Aider | 7 to 3 (7 min) | 24 to 24, no files (12 min) | 21 to 8 (7 min) |
 
 - **Claude Code never ran the model.** The server rejects every request with `System message must be at the beginning`
   (a check in this model's chat template; Claude Code sends system content later in the conversation). A patched template on
@@ -287,6 +287,10 @@ thinking off (checked on the Framework server), and `reasoning_effort: "off"` is
   tasks 1 and 12 (Coder-Next 7 to 9 min). Task 7 exited with code 1 after 41 minutes (108 requests, 5.6M prompt
   tokens, no request errors) before the fix round; the cause is not known and the context window was not the reason
   that I could see.
+- **Aider** is weak, as for the other models: task 7 wrote no files, task 1 and task 12 left 3 and 8 failures. All nine
+  runs finished, with no errors and no cap hits.
+- **Best pairing so far: OpenCode** (0 failures after the fix on 2 of 3 tasks, 16 to 18 minutes). Claude Code could not
+  be tried. Not yet run: `flash-think`, repeats.
 - The old note that this model hit a 32k reply cap in Aider came from a thinking-on test; no cap hits so far with thinking off.
 
 3. **Context:** raise `--ctx-size` for this model (only 10 layers keep a growing cache, so the memory cost should be
