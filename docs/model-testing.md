@@ -186,6 +186,19 @@ Claude Code sends its own thinking and effort settings; the server turned them i
 clashed with `enable_thinking=false` (first nothink Claude Code run: 11 of 11 requests rejected). The proxy now drops
 those fields from the request when a profile sets the reasoning mode.
 
+**Nothink on tasks 1 and 7 (2026-12-10, one run per cell, same profile):**
+
+| Task | Tool | Qwen4 nothink, failures first pass to after fix | Minutes | Coder-Next, three runs |
+|---|---|---|---|---|
+| 1 | OpenCode | 3 to 3, error (fix round exit 1, nothing recorded) | 54 | 6/10/10 to 2/2/0, 7 to 9 min |
+| 1 | Claude Code | 5 to 2 | 37 | 5/11/6 to 5/3/2, 7 to 10 min |
+| 7 | OpenCode | 11 to 8 | 15 | 27/7/22 to 4/2/20, 7 to 15 min |
+| 7 | Claude Code | 3 to 0 | 23 | 20/13/10 to 1/9/1, 13 to 58 min |
+
+With thinking off, Qwen4 in Claude Code is as good as Coder-Next or better on all three tasks (2 to 0, 5 to 2, 3 to 0)
+and no run hit a cap, but it is slower on task 1. OpenCode is weaker: task 1 ended in an error and task 7 left 8
+failures. Single runs, so the OpenCode gap may be noise; not yet repeated three times.
+
 3. **Context:** raise `--ctx-size` for this model (only 10 layers keep a growing cache, so the memory cost should be
    small; confirm the model's real maximum and measure the cost). Needs an added.json edit and a swap-config on
    Framework: an operator-visible change, so ask first.
