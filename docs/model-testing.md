@@ -218,8 +218,22 @@ completion tokens, and no files written (only empty directories). About 500 turn
 and `ls` on `/work` and the output folder, plus an early `execute` call searching for a "write file" tool and a hunt for
 the packet's helper files (`ask.sh`, `check.py`) that do not exist in the sandbox. The 8 context-exceeded messages came
 late in the loop, so there the window was a symptom, not the cause. Why it never wrote the files is not known; the
-earlier run of the same cell did. One run each, so whether the loop repeats is open. The 131072-window cells are kept
-as `r1.old-ctx131k`.
+earlier run of the same cell did. The 131072-window cells are kept as `r1.old-ctx131k`.
+
+**Task 12 repeats (OpenCode nothink, 262144 window, 2026-12-10):**
+
+| Run | Result | Minutes | Requests |
+|---|---|---|---|
+| r1 | timeout, 21 failures, no fix round | 60 | 526 |
+| r2 | timeout, 3 failures, no fix round | 60 | 355 |
+| r3 | done, 1 to 0 failures | 19 + 1 | 58 + 7 |
+
+Two of three runs looped to the 3600 s limit, in different ways. r1 probed with `find`, `git` and `ls` and wrote no
+files. r2 wrote 41 files, then spent about 270 turns re-running `grep -n` and `sed` on its own `GAPS.md` and never reached
+the fix round. r3 was clean. With the earlier 131072-window run (3 to 1, 10 min) that is two finished and two looped on
+this task; the loops happened at the larger window, so the window is not the cause. Coder-Next's three OpenCode runs on
+task 12 all finished in 6 to 8 minutes with 1 failure after the fix. Qwen4 nothink in OpenCode is therefore not reliable
+on this task; in Claude Code its nothink cells all finished, but only one run each (not repeated).
 
 3. **Context:** raise `--ctx-size` for this model (only 10 layers keep a growing cache, so the memory cost should be
    small; confirm the model's real maximum and measure the cost). Needs an added.json edit and a swap-config on
