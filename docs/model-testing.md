@@ -251,7 +251,21 @@ and the cell was redone.
 **Conclusion so far (Qwen4-35B-A3B Q8, upstream build):** thinking off, in Claude Code, is its best pairing: 9 of 9 runs
 finished, 8 ended with 0 failures after the fix and 1 with 2, equal to or better than Coder-Next on all three tasks, though slower on tasks 1 and 12.
 OpenCode is unreliable for it (task 1 context error at 131072, task 12 looped in two of three runs at 262144). Thinking
-on is much slower and not better. Not yet tested: Aider with the nothink profile, GLM Flash, Qwen 3.8 Flash Next.
+on is much slower and not better. Aider with nothink is the weakest pairing (see below). Not yet tested: GLM Flash, Qwen 3.8 Flash Next.
+
+**Aider, nothink (2026-12-11, three runs per task, 262144 window, failures first pass to after fix):**
+
+| Task | r1 | r2 | r3 |
+|---|---|---|---|
+| 1 | 23 to 14 | 8 to 1 | 8 to 5 |
+| 7 | 24 to 24, no files | 24 to 4 | 24 to 24, no files |
+| 12 | 3 to 3 | 21 to 4 | 21 to 21, no files |
+
+Three of nine runs ended in under 30 seconds with no files written and a few hundred tokens. In the one I read (task 7
+r1) the reply was a tool-call-shaped fragment and a directory listing, not Aider's whole-file blocks, so Aider recorded
+nothing; I did not read the other two. When files were written the results were mixed (best cell: task 1 r2, 1 failure).
+Aider is unreliable for Qwen4 nothink, behind Claude Code and OpenCode. Coder-Next in Aider was also uneven (task 7 r2
+and r3 left 24 and 21 failures; task 1 left 3, 3 and 4).
 
 3. **Context:** raise `--ctx-size` for this model (only 10 layers keep a growing cache, so the memory cost should be
    small; confirm the model's real maximum and measure the cost). Needs an added.json edit and a swap-config on
