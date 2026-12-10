@@ -235,6 +235,24 @@ this task; the loops happened at the larger window, so the window is not the cau
 task 12 all finished in 6 to 8 minutes with 1 failure after the fix. Qwen4 nothink in OpenCode is therefore not reliable
 on this task; in Claude Code its nothink cells all finished, but only one run each (not repeated).
 
+**Claude Code repeats, nothink (2026-12-10, three runs per task, failures first pass to after fix):**
+
+| Task | r1 | r2 | r3 | Minutes | Coder-Next, three runs |
+|---|---|---|---|---|---|
+| 1 | 5 to 2 | 4 to 0 | 4 to 0 | 20 to 37 | 5/3/2 after the fix, 7 to 10 min |
+| 7 | 3 to 0 | 11 to 0 | 3 to 0 | 23 each | 1/9/1 after the fix, 13 to 58 min |
+| 12 | 2 to 0 | 3 to 0 | 1 to 0 | 12 to 25 | 0/2/2 after the fix, 7 min each |
+
+No run looped, timed out or hit a cap. r1 of each task ran at the 131072 window and r2 and r3 at 262144; nothing was
+near a limit, so this does not appear to matter. A first attempt of task 1 r2 broke when Framework unloaded the model
+(cause unknown; llama-swap restarted about 19:22 local and the journal was not readable); it is kept as `r2.old-*`
+and the cell was redone.
+
+**Conclusion so far (Qwen4-35B-A3B Q8, upstream build):** thinking off, in Claude Code, is its best pairing: 9 of 9 runs
+finished, 8 ended with 0 failures after the fix and 1 with 2, equal to or better than Coder-Next on all three tasks, though slower on tasks 1 and 12.
+OpenCode is unreliable for it (task 1 context error at 131072, task 12 looped in two of three runs at 262144). Thinking
+on is much slower and not better. Not yet tested: Aider with the nothink profile, GLM Flash, Qwen 3.8 Flash Next.
+
 3. **Context:** raise `--ctx-size` for this model (only 10 layers keep a growing cache, so the memory cost should be
    small; confirm the model's real maximum and measure the cost). Needs an added.json edit and a swap-config on
    Framework: an operator-visible change, so ask first.
