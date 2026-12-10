@@ -303,6 +303,36 @@ thinking off (checked on the Framework server), and `reasoning_effort: "off"` is
 Also worth adding to the model list, from the same review: **Qwen 3.8 Flash Next** (in the catalogue with fork, upstream
 and HIP builds) and **GLM Flash**. Neither has run in this harness.
 
+## Memory use on Framework (2026-12-11)
+
+Framework's GPU memory is ordinary system RAM (about 122 GiB in total), so a model's cost is its GPU allocation (GTT)
+plus what the server holds as normal host memory. Both come from the history Grafana uses: `amdgpu_gtt_used_bytes`,
+`node_memory_AnonPages_bytes`, `node_memory_MemAvailable_bytes`, `node_memory_Cached_bytes` and the swap metrics in
+VictoriaMetrics (monitoring-stack, port 8428, 90 days kept, `stack="framework"`). Method: for every harness run, take the
+30-second samples inside its time window (start time and round durations from `result.json`), drop samples where GTT is
+below 30 GiB (load and unload moments), and take the peak or lowest value per model. 48 or more runs per model group.
+
+| Model, window | Peak GTT | Peak host anon | Lowest available | Lowest page cache | Peak swap used |
+|---|---|---|---|---|---|
+| Coder-Next Q8 (fork), 131072 | 83.6 GiB | 9.3 GiB | 27.1 GiB | 24.7 GiB | 0.1 GiB |
+| Flash Next Q4 (upstream), 131072 | 83.7 GiB | 35.1 GiB | **1.6 GiB** | 0.4 GiB | 6.7 GiB |
+| Qwen4-35B-A3B Q8 (upstream), 131072 | 40.5 GiB | 31.1 GiB | 48.9 GiB | 46.7 GiB | 0.1 GiB |
+| Qwen4-35B-A3B Q8 (upstream), 262144 | 44.7 GiB | 31.0 GiB | 44.6 GiB | 42.4 GiB | 0.1 GiB |
+
+- GTT is set when the model loads (the KV cache is allocated up front) and stays flat during a run. Doubling Qwen4's
+  window costs about 4 GiB.
+- The GPU's GTT cap is `ttm.pages_limit` 29360128 pages (112 GiB). Coder-Next and Flash Next use 84 GiB of it, so the
+  28 GiB Grafana shows as "free" GTT is headroom under that cap, not free RAM. The limit that binds is physical RAM:
+  GTT plus host anon must fit in about 122 GiB with room for the system.
+- **Flash Next is the tight one:** 83.7 GiB GTT and 35.1 GiB host anon leave 1.6 GiB available at the lowest point, no
+  page cache, and 6.7 GiB of swap in use. It ran without errors, but that is little margin. Coder-Next leaves about
+  27 GiB and Qwen4 45 to 49 GiB.
+- Caveats: 30-second sampling can miss short spikes; the peak and lowest figures per model come from different moments, so
+  they do not add up exactly; I do not know why Qwen4's host anon (31 GiB) is much larger than Coder-Next's (9 GiB); GLM Flash
+  and larger windows for the other models are not measured.
+- Tuning the GTT cap (a kernel setting, needs a reboot): see the discussion in the session notes; the cap should sit just
+  above the chosen model's GTT, leaving the rest to the host.
+
 ## Not tested: running deployments
 
 OpenCode can run shell commands (`provision.sh`, `ansible-playbook`, `terragrunt plan`, `ssh`), so it can in principle
