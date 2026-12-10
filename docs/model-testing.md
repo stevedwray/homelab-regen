@@ -206,7 +206,20 @@ journal was not readable). Framework's catalogue entry `qwen4-35b-a3b-q8` (`/etc
 memory still free). The harness tells the tools that window for models starting with `qwen4-` (`context_for` in
 `harness/tools.py`); other models stay at 131072. Rerun, OpenCode nothink task 1: 4 to 2 in 13 minutes (56 requests,
 1.9M prompt tokens), no errors. The first attempt is kept as `r1.old-*`. The nothink cells for tasks 7 and 12 above ran
-at the old window and are being rerun.
+at the old window and were rerun the same day:
+
+| Task | OpenCode nothink, 131072 window | OpenCode nothink, 262144 window |
+|---|---|---|
+| 7 | 11 to 8 failures, 15 min | 12 to 8, 9 min (32 + 38 requests, no errors) |
+| 12 | 3 to 1, 10 min | timeout at 3600 s, 21 failures, no fix round |
+
+Task 7 did not change with the larger window. The task 12 run looped: 526 requests, 46.6M prompt tokens, only 35k
+completion tokens, and no files written (only empty directories). About 500 turns were `find`, `git log`, `git cat-file`
+and `ls` on `/work` and the output folder, plus an early `execute` call searching for a "write file" tool and a hunt for
+the packet's helper files (`ask.sh`, `check.py`) that do not exist in the sandbox. The 8 context-exceeded messages came
+late in the loop, so there the window was a symptom, not the cause. Why it never wrote the files is not known; the
+earlier run of the same cell did. One run each, so whether the loop repeats is open. The 131072-window cells are kept
+as `r1.old-ctx131k`.
 
 3. **Context:** raise `--ctx-size` for this model (only 10 layers keep a growing cache, so the memory cost should be
    small; confirm the model's real maximum and measure the cost). Needs an added.json edit and a swap-config on
