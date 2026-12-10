@@ -52,6 +52,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             try:
                 request = json.loads(body)
                 request.pop("max_completion_tokens", None)
+                if "chat_template_kwargs" in server.fixed:
+                    # The profile decides the reasoning mode; drop the tool's own request for one (Claude Code sends
+                    # thinking / effort settings that the server turns into reasoning_effort).
+                    for field in ("thinking", "output_config", "reasoning_effort", "reasoning"):
+                        request.pop(field, None)
                 request.update(server.fixed)
                 if request.get("stream") and self.path.startswith("/v1/chat/"):
                     request["stream_options"] = {"include_usage": True}

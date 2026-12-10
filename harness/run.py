@@ -22,6 +22,7 @@ REPO = HERE.parent
 sys.path[:0] = [str(HERE), str(REPO)]
 
 import sandbox  # noqa: E402
+from profiles import PROFILES  # noqa: E402
 from proxy import Proxy  # noqa: E402
 from speclib import TASKS  # noqa: E402
 from tools import TOOLS  # noqa: E402
@@ -117,16 +118,17 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
     (run_dir / "home").mkdir()
     subprocess.run([sys.executable, str(REPO / "packet.py"), str(task), "--workspace", str(workspace)],
                    check=True, capture_output=True)
-    tool.setup(run_dir / "home", model, args.reply_cap)
+    sampling = getattr(args, "sampling", None) or {"temperature": args.temperature, "max_tokens": args.reply_cap}
+    tool.setup(run_dir / "home", model, sampling["max_tokens"])
     output = workspace / f"output/task-{task:02d}"
     result = {"model": model, "tool": tool.name, "tool_version": tool.version(), "task": task,
-              "temperature": args.temperature, "reply_cap": args.reply_cap, "limit_s": args.limit,
+              "temperature": sampling["temperature"], "reply_cap": sampling["max_tokens"], "limit_s": args.limit,
+              "profile": getattr(args, "profile", None), "sampling": sampling,
               "spec_commit": subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
                                             capture_output=True, text=True).stdout.strip(),
               "started": time.strftime("%Y-%m-%d %H:%M:%S %z"), "rounds": [], "removed": [], "status": "done"}
     with tempfile.TemporaryDirectory(prefix="hl-") as socket_dir:
-        proxy = Proxy(f"{socket_dir}/model.sock", server, key,
-                      {"temperature": args.temperature, "max_tokens": args.reply_cap}).start()
+        proxy = Proxy(f"{socket_dir}/model.sock", server, key, sampling).start()
         try:
             prompt = f"Read PACKET.md and do the task. Write only inside output/task-{task:02d}/."
             for number in (1, 2):
@@ -166,7 +168,7 @@ def summary(results: Path):
         r = json.loads(path.read_text())
         rounds = r["rounds"]
         after = len(rounds[-1]["fail"]) if rounds else "-"
-        rows.append(f"| {r['model']} | {r['tool']} | {r['task']} | {path.parent.name} | {r['status']} | "
+        rows.append(f"| {r['model']}{' [' + r['profile'] + ']' if r.get('profile') else ''} | {r['tool']} | {r['task']} | {path.parent.name} | {r['status']} | "
                     f"{len(rounds[0]['fail']) if rounds else '-'} | {after} | {r['files']} | "
                     f"{sum(x['seconds'] for x in rounds) / 60:.1f} | {sum(x['completion_tokens'] for x in rounds)} | "
                     f"{sum(x['cap_hits'] for x in rounds)} |")
@@ -195,12 +197,14 @@ def main() -> int:
     parser.add_argument("--temperature", type=float, default=0.2)
     parser.add_argument("--reply-cap", type=int, default=32768)
     parser.add_argument("--limit", type=int, default=3600, help="seconds per tool invocation")
+    parser.add_argument("--profile", choices=sorted(PROFILES), help="model-card settings from profiles.py instead of the common default")
     parser.add_argument("--unload-others", action="store_true")
     parser.add_argument("--retry-failed", action="store_true", help="redo runs recorded as error or timeout")
     args = parser.parse_args()
     results = args.results.expanduser().resolve()
     if results.is_relative_to(REPO):
         raise SystemExit("results go outside the repository")
+    args.sampling = PROFILES[args.profile] if args.profile else None
     server, host = settings(results, args)
     key = ssh(host, "cat /etc/llamacpp/api-key", 60).strip()
     # model first, so that each is loaded once
@@ -208,7 +212,7 @@ def main() -> int:
         for repeat in range(1, args.repeats + 1):
             for tool in args.tools:
                 for task in args.tasks:
-                    run_dir = results / "runs" / re.sub(r"[^\w.-]", "_", model) / tool / f"task-{task:02d}" / f"r{repeat}"
+                    run_dir = results / "runs" / re.sub(r"[^\w.-]", "_", model + (f"__{args.profile}" if args.profile else "")) / tool / f"task-{task:02d}" / f"r{repeat}"
                     done = run_dir / "result.json"
                     if done.is_file() and not (args.retry_failed and json.loads(done.read_text())["status"] != "done"):
                         continue

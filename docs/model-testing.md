@@ -167,8 +167,25 @@ Coder-Next. Stop at the first step that fixes the failures and write it down.
    existed) stops with `unknown pre-tokenizer type: 'qwen4'`, so the catalogue's "architecture is in the fork's source"
    was not enough. Only the upstream build (20261206) loads this model. A newer fork build would be needed to compare
    engines; the failed swap also unloaded Coder-Next (nothing loaded afterwards).
-2. **Settings:** read the model card for sampling and the thinking or reasoning switch (a chat-template argument, set per
+2. ~~**Settings**~~ **Done 2026-12-10, see results below.** Read the model card for sampling and the thinking or reasoning switch (a chat-template argument, set per
    request by the proxy). Try thinking off, then on at the card's level; record which the harness sends.
+**Step 2 results (task 12, upstream build, one run per cell, profiles in `harness/profiles.py`):**
+
+| Profile | Tool | Failures, first pass to after fix | Minutes |
+|---|---|---|---|
+| think (temp 1.0, cap 65536, effort high) | OpenCode | 18, error, no fix round | 57 |
+| think | Claude Code | 21 to 0 | 78 (one cap hit) |
+| nothink (temp 0.7, cap 32768, thinking off) | OpenCode | 3 to 1 | 10 |
+| nothink | Claude Code | 2 to 0 | 12 |
+
+Thinking off matches Coder-Next on this task (Coder-Next: 6 to 10 minutes, 0 to 2 failures after the fix). Thinking on
+is six times slower and only reached the same quality once, in Claude Code. Single runs on one task: tasks 1 and 7 were
+not retried with the nothink profile, and the earlier bad results there came from default settings (temp 0.2, cap 32768,
+thinking on).
+Claude Code sends its own thinking and effort settings; the server turned them into `reasoning_effort=high`, which
+clashed with `enable_thinking=false` (first nothink Claude Code run: 11 of 11 requests rejected). The proxy now drops
+those fields from the request when a profile sets the reasoning mode.
+
 3. **Context:** raise `--ctx-size` for this model (only 10 layers keep a growing cache, so the memory cost should be
    small; confirm the model's real maximum and measure the cost). Needs an added.json edit and a swap-config on
    Framework: an operator-visible change, so ask first.
