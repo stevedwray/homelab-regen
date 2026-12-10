@@ -310,7 +310,8 @@ plus what the server holds as normal host memory. Both come from the history Gra
 `node_memory_AnonPages_bytes`, `node_memory_MemAvailable_bytes`, `node_memory_Cached_bytes` and the swap metrics in
 VictoriaMetrics (monitoring-stack, port 8428, 90 days kept, `stack="framework"`). Method: for every harness run, take the
 30-second samples inside its time window (start time and round durations from `result.json`), drop samples where GTT is
-below 30 GiB (load and unload moments), and take the peak or lowest value per model. 48 or more runs per model group.
+below 30 GiB (load and unload moments), and take the peak or lowest value per model. Runs covered: 27 Coder-Next, 10
+Flash Next, 31 Qwen4 (131072 and 262144 windows split by when the context was raised, 2026-12-10 16:20).
 
 | Model, window | Peak GTT | Peak host anon | Lowest available | Lowest page cache | Peak swap used |
 |---|---|---|---|---|---|
@@ -330,8 +331,8 @@ below 30 GiB (load and unload moments), and take the peak or lowest value per mo
 - Caveats: 30-second sampling can miss short spikes; the peak and lowest figures per model come from different moments, so
   they do not add up exactly; I do not know why Qwen4's host anon (31 GiB) is much larger than Coder-Next's (9 GiB); GLM Flash
   and larger windows for the other models are not measured.
-- Tuning the GTT cap (a kernel setting, needs a reboot): see the discussion in the session notes; the cap should sit just
-  above the chosen model's GTT, leaving the rest to the host.
+- Tuning the GTT cap (`ttm.pages_limit`, a kernel setting that needs a reboot and a model reload): set it just above the
+  chosen model's GTT so the rest of RAM stays with the host. Not changed yet.
 
 ## Not tested: running deployments
 
