@@ -405,3 +405,27 @@ All 14 tasks × 3 models × 2 tools × 3 repeats would be 252 runs, likely sever
 - Wall-clock limit per run: 3600 s per tool invocation for now; revisit after the pilot.
 - Reply cap and temperature: 32768 and 0.2 for every model, set by the proxy and recorded.
 - Which target repository `--target` points at for the syntax check.
+
+## New-task sweep: Coder-Next vs Qwen4 nothink in Claude Code (2026-12-11/12, tasks 3, 5, 9, 13)
+
+Question: does Qwen4 (thinking off, Claude Code) keep its lead on tasks neither model had seen? Four tasks, three runs each, both
+models. Coder-Next ran with the default settings at 131072 context, Qwen4 with the `qwen4-nothink` profile at 262144.
+Failures first pass to after the fix; a timeout means the 60 minute limit hit and there was no fix round.
+
+| Task | Coder-Next, three runs | Qwen4 nothink, three runs |
+|---|---|---|
+| 3 DNS server | 7 to 0, 10 to 7, 12 to 7 (7 to 16 min) | 6 to 8, 5 to 0, 8 to 8 (15 to 49 min) |
+| 5 secrets store | 13 to 2, 8 to 0, 9 to 0 (11 to 12 min) | timeout 8, timeout 17, 6 to 0 (20 to 60 min) |
+| 9 single sign-on | 11 to 11, 16 to 9, 9 to 3 (7 to 39 min) | 3 to 0, 6 to 0, 6 to 1 (17 to 71 min) |
+| 13 log forwarding | 2 to 0, 0, 0 (7 to 13 min) | timeout 1, 1 to 0, timeout 1 (10 to 60 min) |
+
+- **Coder-Next finished all 12 runs**, 6 with 0 failures after the fix, in 7 to 16 minutes except one task 9 run (39).
+- **Qwen4 timed out in 4 of 12 runs** (task 5 twice, task 13 twice). Two of the task 13 timeouts had only 1 failure at
+  the time, so the work was close to done; the run kept going past the limit. Its eight finished runs ended with 0, 0, 0, 0, 1, 8, 8 failures (one more 0).
+- **Qwen4 is much better on the hardest task (9):** 0, 0, 1 failures against 11, 9, 3. It is worse on task 3 (8 failures
+  in two of three runs) and unreliable on tasks 5 and 13 because of the timeouts.
+- **Reading:** the earlier 9 of 9 clean result for Qwen4 in Claude Code on tasks 1, 7 and 12 does not carry over to every
+  task. Qwen4 gives the best output when it finishes, and on the hardest task, but a third of these runs hit the time limit and
+  it takes two to five times as long. Coder-Next is the steadier pick; Qwen4 is the pick when the task is hard and time is
+  not a concern. Over all 21 Claude Code runs per model so far, Qwen4 finished 17 with 0 to 2 failures after the fix
+  (4 timeouts); Coder-Next finished 21 with 13 at 0 to 2.
