@@ -421,11 +421,12 @@ Failures first pass to after the fix; a timeout means the 60 minute limit hit an
 
 - **Coder-Next finished all 12 runs**, 6 with 0 failures after the fix, in 7 to 16 minutes except one task 9 run (39).
 - **Qwen4 timed out in 4 of 12 runs** (task 5 twice, task 13 twice). Two of the task 13 timeouts had only 1 failure at
-  the time, so the work was close to done; the run kept going past the limit. Its eight finished runs ended with 0, 0, 0, 0, 1, 8, 8 failures (one more 0).
+  the time, so the work was close to done; the run kept going past the limit. Its eight finished runs ended with 0, 0, 0, 0, 0, 1, 8 and 8 failures after the fix.
 - **Qwen4 is much better on the hardest task (9):** 0, 0, 1 failures against 11, 9, 3. It is worse on task 3 (8 failures
   in two of three runs) and unreliable on tasks 5 and 13 because of the timeouts.
 - **Reading:** the earlier 9 of 9 clean result for Qwen4 in Claude Code on tasks 1, 7 and 12 does not carry over to every
   task. Qwen4 gives the best output when it finishes, and on the hardest task, but a third of these runs hit the time limit and
   it takes two to five times as long. Coder-Next is the steadier pick; Qwen4 is the pick when the task is hard and time is
-  not a concern. Over all 21 Claude Code runs per model so far, Qwen4 finished 17 with 0 to 2 failures after the fix
-  (4 timeouts); Coder-Next finished 21 with 13 at 0 to 2.
+  not a concern. Over all 21 Claude Code runs per model (tasks 1, 7, 12 plus these four), Qwen4 had 15 runs
+  ending with 0 to 2 failures (13 with none), 2 with 8 and 4 timeouts; Coder-Next had 13 ending with 0 to 2 (7 with
+  none), 8 with more, and no timeouts.
