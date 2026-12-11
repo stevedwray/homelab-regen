@@ -199,6 +199,8 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=3600, help="seconds per tool invocation")
     parser.add_argument("--profile", choices=sorted(PROFILES), help="model-card settings from profiles.py instead of the common default")
     parser.add_argument("--unload-others", action="store_true")
+    parser.add_argument("--external", action="store_true",
+                        help="the server at --server was started by hand (for example Gufo): do not load or check models through llama-swap, send no key")
     parser.add_argument("--retry-failed", action="store_true", help="redo runs recorded as error or timeout")
     args = parser.parse_args()
     results = args.results.expanduser().resolve()
@@ -206,7 +208,7 @@ def main() -> int:
         raise SystemExit("results go outside the repository")
     args.sampling = PROFILES[args.profile] if args.profile else None
     server, host = settings(results, args)
-    key = ssh(host, "cat /etc/llamacpp/api-key", 60).strip()
+    key = "none" if args.external else ssh(host, "cat /etc/llamacpp/api-key", 60).strip()
     # model first, so that each is loaded once
     for model in args.models:
         for repeat in range(1, args.repeats + 1):
@@ -218,10 +220,11 @@ def main() -> int:
                         continue
                     if run_dir.exists():
                         run_dir.rename(run_dir.with_name(f"{run_dir.name}.old-{time.time_ns()}"))
-                    load_model(host, model, args.models, args.unload_others)
+                    if not args.external:
+                        load_model(host, model, args.models, args.unload_others)
                     print(f"{time.strftime('%H:%M')} {model} {tool} task {task} r{repeat}", flush=True)
                     r = one_run(run_dir, model, TOOLS[tool], task, server, key, args)
-                    if loaded(host) != [model]:
+                    if not args.external and loaded(host) != [model]:
                         # the port serves whatever is loaded, so this run may have been answered by another model
                         r["status"] = "error"
                         r["note"] = "the model was no longer loaded after the run"

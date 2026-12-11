@@ -430,3 +430,57 @@ Failures first pass to after the fix; a timeout means the 60 minute limit hit an
   not a concern. Over all 21 Claude Code runs per model (tasks 1, 7, 12 plus these four), Qwen4 had 15 runs
   ending with 0 to 2 failures (13 with none), 2 with 8 and 4 timeouts; Coder-Next had 13 ending with 0 to 2 (7 with
   none), 8 with more, and no timeouts.
+
+## Gufo engine (2026-12-12): Qwen4 Q8, thinking off, tasks 1, 7, 12
+
+Gufo (gufo.blog, MIT, version 0.41.0) is an inference engine for Strix Halo that reads the same GGUF files. It was built from
+source on Framework for this test and run beside llama.cpp, one model at a time; nothing in the Ansible, `llama-builds` or
+`llama-swap` configuration was changed (the llama-swap model was unloaded while Gufo ran, and Coder-Next is put back at the end).
+
+**Setup**
+- Build: tag v0.41.0 in `/storage/gufo/src`, installed to `/storage/gufo/install`. Ubuntu packages added: libicu, libwebp,
+  libopus, the ffmpeg libraries and `ffmpeg`, hipblaslt, rocwmma, `libxrt-dev` (configure wants XRT headers; the NPU is not
+  used), `uuid-dev`, `g++-16`, rust 1.93. It has to be built with GCC 16: with GCC 15 the final link fails on a C++ library
+  mismatch. It was built against Ubuntu's ROCm 7.1; `gufo diagnose` passes except two warnings (GTT 112 GiB, where it
+  suggests 118; and the NPU, which XRT cannot open and which we do not use).
+- Server: `gufo serve --host 127.0.0.1 --port 8090 --sessions 1 llm --context 262144 --speculative off --think off
+  --presence-penalty 1.5 --min-p 0 --repeat-penalty 1.0 --cache-ram-bytes 8 GiB`, the model loaded in 10 s. The harness
+  reached it through an ssh port forward. No authentication on the server.
+- Settings: Gufo's `/v1/messages` route (Claude Code) rejects `chat_template_kwargs` and `reasoning_effort`, so thinking off
+  and the penalties are server start options, and the per-request fields are only temperature 0.7, top_p 0.8, top_k 20 and
+  max_tokens (profile `qwen4-nothink-gufo`; same values as `qwen4-nothink`). The proxy drops the tool's own reasoning
+  settings for that profile (`strip_reasoning`), and `--external` tells the harness not to load models through llama-swap.
+- Speculative decoding is off, so this is a like-for-like engine comparison, not Gufo's fastest mode.
+
+**Results, Qwen4 on Gufo (three runs per cell, failures first pass to after fix, minutes)**
+
+| Tool | Task | r1 | r2 | r3 |
+|---|---|---|---|---|
+| Claude Code | 1 | timeout, 6 (60) | 4 to 4 (7) | 3 to 0 (7) |
+| Claude Code | 7 | 10 to 16 (8) | 11 to 0 (44) | 10 to 0 (13) |
+| Claude Code | 12 | 3 to 0 (40) | 3 to 0 (9) | 2 to 2 (59) |
+| OpenCode | 1 | 3 to 2 (8) | 3 to 4 (107) | 7 to 0 (14) |
+| OpenCode | 7 | 11 to 0 (13) | 15 to 0 (10) | 18 to 10 (56) |
+| OpenCode | 12 | 4 to 0 (8) | 4 to 0 (10) | 3 to 0 (58) |
+
+Over the nine runs per tool, finished with 2 or fewer failures after the fix: Claude Code 6 (5 with none, 1 timeout, median 13
+min), OpenCode 7 (6 with none, no timeouts, median 13 min).
+
+**Against Qwen4 on llama.cpp, same tasks**
+
+| Tool | Engine | Runs | Clean (0 to 2) | Zero | Timeouts or errors | Median |
+|---|---|---|---|---|---|---|
+| Claude Code | llama.cpp | 9 | 9 | 8 | 0 | 23 min |
+| Claude Code | Gufo | 9 | 6 | 5 | 1 | 13 min |
+| OpenCode | llama.cpp | 5 | 2 | 1 | 2 | 20 min |
+| OpenCode | Gufo | 9 | 7 | 6 | 0 | 13 min |
+
+- **Gufo is faster for the same work, about 1.8 times in Claude Code,** with the speculative modes off.
+- **Claude Code is less reliable on Gufo (6 clean of 9 against 9 of 9).** The timeout is the same loop-until-limit
+  behaviour as on llama.cpp (task 1 r1: 2304 requests in an hour, 6 small failures left in the files, no fix round).
+  Task 1 is the weak spot on Gufo in both tools (6 timeout, 4, 3 to 0, 3 to 2, 3 to 4, 7 to 0).
+- **OpenCode is clearly better on Gufo** than on llama.cpp (no timeouts, 7 of 9 clean against 2 of 5), but the llama.cpp
+  OpenCode cell had only 5 runs, so the comparison is rough. Run times vary a lot on both tools (7 to 107 minutes); the slow
+  ones are the long agent loops, not slow generation.
+- Not tested: speculative modes (MTP, DFlash2), the Q4 quant, Qwen4 with thinking on. Flash Next on Gufo, including whether
+  Claude Code works with it there, was still running when this was written and is recorded separately.

@@ -52,7 +52,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             try:
                 request = json.loads(body)
                 request.pop("max_completion_tokens", None)
-                if "chat_template_kwargs" in server.fixed:
+                if "chat_template_kwargs" in server.fixed or server.strip_reasoning:
                     # The profile decides the reasoning mode; drop the tool's own request for one (Claude Code sends
                     # thinking / effort settings that the server turns into reasoning_effort).
                     for field in ("thinking", "output_config", "reasoning_effort", "reasoning"):
@@ -103,6 +103,10 @@ class Proxy(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
 
     def __init__(self, socket_path: str, upstream: str, key: str, fixed: dict, timeout_s: int = 3600):
         super().__init__(socket_path, Handler)
+        # "strip_reasoning" is not a request field: it makes the proxy drop the tool's own reasoning settings for servers
+        # (Gufo) whose messages route takes no chat_template_kwargs, where the server's launch defaults pick the mode.
+        fixed = dict(fixed)
+        self.strip_reasoning = fixed.pop("strip_reasoning", False)
         self.upstream, self.key, self.fixed, self.timeout_s = upstream, key, fixed, timeout_s
         self.stats = dict(requests=0, errors=0, refused=0, prompt_tokens=0, completion_tokens=0, cap_hits=0)
         self.lock = threading.Lock()

@@ -30,4 +30,13 @@ PROFILES = {
         "max_tokens": 32768,
         "chat_template_kwargs": {"enable_thinking": False},
     },
+    # The qwen4-nothink settings for Gufo (2026-12-12). Its /v1/messages route takes no chat_template_kwargs, so thinking off,
+    # min_p 0, presence penalty 1.5 and repeat penalty 1 are set when the server is started (--think off ...); only the
+    # fields both of its routes accept are sent per request, and the tool's own reasoning settings are dropped.
+    "qwen4-nothink-gufo": {
+        "temperature": 0.7, "top_p": 0.8, "top_k": 20, "max_tokens": 32768, "strip_reasoning": True,
+    },
+    "flash-nothink-gufo": {
+        "temperature": 0.7, "top_p": 0.8, "top_k": 20, "max_tokens": 32768, "strip_reasoning": True,
+    },
 }
