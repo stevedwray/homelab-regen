@@ -272,7 +272,7 @@ and r3 left 24 and 21 failures; task 1 left 3, 3 and 4).
 Settings: profiles `flash-think` and `flash-nothink` in `harness/profiles.py`. Sampling comes from a mirror of the model
 card (interfaze.ai; the official card was not reachable). The model thinks by default; `enable_thinking: false` turns
 thinking off (checked on the Framework server), and `reasoning_effort: "off"` is rejected by its template. Only
-`flash-nothink` has been run. One run per cell.
+`flash-nothink` has been run. One run per cell, except the OpenCode repeats below.
 
 | Tool | Task 1 | Task 7 | Task 12 |
 |---|---|---|---|
@@ -287,6 +287,18 @@ thinking off (checked on the Framework server), and `reasoning_effort: "off"` is
   tasks 1 and 12 (Coder-Next 7 to 9 min). Task 7 exited with code 1 after 41 minutes (108 requests, 5.6M prompt
   tokens, no request errors) before the fix round; the cause is not known and the context window was not the reason
   that I could see.
+- **OpenCode repeats (three runs per task, 2026-12-11):**
+
+  | Task | r1 | r2 | r3 | Minutes |
+  |---|---|---|---|---|
+  | 1 | 5 to 0 | 0 to 0 | 7 to 2 | 16 to 27 |
+  | 7 | error, 13, no fix round | error, 9 to 9 | 10 to 1 | 41, 111, 20 |
+  | 12 | 4 to 0 | 5 to 2 | 2 to 0 | 14 to 25 |
+
+  Tasks 1 and 12 all finished with 0 to 2 failures after the fix. Task 7 errored in two of three runs (r2 took 111 minutes
+  and still left 9 failures); the causes of those two errors have not been looked into. Against Coder-Next in OpenCode
+  (t1 2/2/0, t7 4/2/20, t12 1/1/1) it is similar on tasks 1 and 12 but slower, with the two task 7 errors; against Qwen4 it
+  is steadier on task 12 (Qwen4 looped in two of three runs). Order in OpenCode so far: Coder-Next, then Flash Next, then Qwen4.
 - **Aider** is weak, as for the other models: task 7 wrote no files, task 1 and task 12 left 3 and 8 failures. All nine
   runs finished, with no errors and no cap hits.
 - **Best pairing so far: OpenCode** (0 failures after the fix on 2 of 3 tasks, 16 to 18 minutes). Claude Code could not
