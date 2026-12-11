@@ -31,6 +31,9 @@ class OpenCode:
             "autoupdate": False,
             "share": "disabled",
             "model": f"local/{model}",
+            # The run is unattended and the sandbox has no network: a web search asks for permission, cannot be
+            # answered, and makes OpenCode exit 1 (seen at the end of Flash Next task 7 r1). Deny them outright.
+            "permission": {"websearch": "deny", "webfetch": "deny", "codesearch": "deny"},
             "provider": {"local": {
                 "npm": "@ai-sdk/openai-compatible",
                 "options": {"baseURL": URL, "apiKey": "none", "timeout": False},

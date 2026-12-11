@@ -296,9 +296,24 @@ thinking off (checked on the Framework server), and `reasoning_effort: "off"` is
   | 12 | 4 to 0 | 5 to 2 | 2 to 0 | 14 to 25 |
 
   Tasks 1 and 12 all finished with 0 to 2 failures after the fix. Task 7 errored in two of three runs (r2 took 111 minutes
-  and still left 9 failures); the causes of those two errors have not been looked into. Against Coder-Next in OpenCode
+  and still left 9 failures); the causes are given in the task 7 rerun below. Against Coder-Next in OpenCode
   (t1 2/2/0, t7 4/2/20, t12 1/1/1) it is similar on tasks 1 and 12 but slower, with the two task 7 errors; against Qwen4 it
   is steadier on task 12 (Qwen4 looped in two of three runs). Order in OpenCode so far: Coder-Next, then Flash Next, then Qwen4.
+- **Task 7 errors, looked into and rerun (2026-12-11):** r1's exit 1 was OpenCode's Web Search permission prompt being
+  cancelled (no one to answer it unattended); r2 ran out of context ("Context size has been exceeded", 131072) in the fix
+  round. The harness now denies `websearch`, `webfetch` and `codesearch` in the OpenCode config (`harness/tools.py`;
+  checked with `opencode debug config`). Rerun of r1 and r2 with web tools denied:
+
+  | Run | Result | Minutes |
+  |---|---|---|
+  | r1 | error, 18, fix round never completed | 97 |
+  | r2 | 12 to 8 | 27 |
+  | r3 (kept) | 10 to 1 | 20 |
+
+  The new r1 error is the same context exhaustion as the old r2 (11 retries of "Context size has been exceeded" in the
+  fix round), so with web search out of the picture all three task 7 errors are the 131072 window, not the tool. Raising
+  the window is possible but Flash Next already leaves only 1.6 GiB available (see Memory use). Task 7 across all runs
+  with the fix: one clean (10 to 1), one 12 to 8, one error at the window; it is Flash Next's weak spot in OpenCode.
 - **Aider** is weak, as for the other models: task 7 wrote no files, task 1 and task 12 left 3 and 8 failures. All nine
   runs finished, with no errors and no cap hits.
 - **Best pairing so far: OpenCode** (0 failures after the fix on 2 of 3 tasks, 16 to 18 minutes). Claude Code could not
