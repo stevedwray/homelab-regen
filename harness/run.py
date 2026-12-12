@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path[:0] = [str(HERE), str(REPO)]
 
-import ansible_scan  # noqa: E402
+import extra_checks  # noqa: E402
 import sandbox  # noqa: E402
 from profiles import PROFILES  # noqa: E402
 from proxy import Proxy  # noqa: E402
@@ -78,7 +78,7 @@ def sanitise(workspace: Path) -> list[str]:
     return removed
 
 
-def check(output: Path, task: int, report: Path) -> dict:
+def check(output: Path, task: int, report: Path, packet: str = "", target: Path | None = None) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     run = subprocess.run([sys.executable, str(REPO / "check.py"), str(output), str(task)],
                          capture_output=True, text=True, timeout=600)
@@ -87,13 +87,13 @@ def check(output: Path, task: int, report: Path) -> dict:
         raise RuntimeError(f"check.py failed: {run.stderr.strip()[-300:]}")
     lines = run.stdout.splitlines()
     # Recorded beside check.py's result, not folded into it: the fix round still sees only check.py's FAIL lines.
-    misplaced = ansible_scan.scan(output)
-    if misplaced:
-        with report.open("a") as f:
-            f.write("\nANSIBLE SCAN (harness only, not given to the builder):\n" + "\n".join(misplaced) + "\n")
+    extra = extra_checks.run_all(output, packet, target)
+    with report.open("a") as f:
+        f.write("\nEXTRA CHECKS (harness only, not given to the builder):\n")
+        for name, found in extra.items():
+            f.write(f"{name}: " + ("not run" if found is None else "none" if not found else "\n  " + "\n  ".join(found)) + "\n")
     return {"fail": [l[5:] for l in lines if l.startswith("FAIL ")],
-            "not_checked": sum(l.startswith("NOT CHECKED ") for l in lines),
-            "misplaced": misplaced}
+            "not_checked": sum(l.startswith("NOT CHECKED ") for l in lines), **extra}
 
 
 def stray(workspace: Path, task: int) -> list[str]:
@@ -128,6 +128,7 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
     sampling = getattr(args, "sampling", None) or {"temperature": args.temperature, "max_tokens": args.reply_cap}
     tool.setup(run_dir / "home", model, sampling["max_tokens"])
     output = workspace / f"output/task-{task:02d}"
+    packet = (workspace / "PACKET.md").read_text()   # read now: the builder can write to its copy
     result = {"model": model, "tool": tool.name, "tool_version": tool.version(), "task": task,
               "temperature": sampling["temperature"], "reply_cap": sampling["max_tokens"], "limit_s": args.limit,
               "profile": getattr(args, "profile", None), "sampling": sampling,
@@ -144,7 +145,7 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
                               run_dir / f"tool-{number}.log")
                 info.update({k: proxy.stats[k] - before[k] for k in before})
                 result["removed"] += sanitise(workspace)
-                info.update(check(output, task, run_dir / f"check-{number}.txt"))
+                info.update(check(output, task, run_dir / f"check-{number}.txt", packet, getattr(args, "target", None)))
                 result["rounds"].append(info)
                 if info["exit"] is None:
                     result["status"] = "timeout"
@@ -168,19 +169,37 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
 
 # ---------------- many runs ----------------
 
+def extra_count(round_: dict) -> str:
+    """Findings of the extra checks in one round; '-' for runs recorded before they existed."""
+    if "invented_env" not in round_:
+        return "-"
+    return str(len(round_["misplaced"]) + len(round_["invented_env"]) + len(round_["syntax"] or []))
+
+
 def summary(results: Path):
-    rows = ["| Model | Tool | Task | Run | Status | FAIL first | FAIL after fix | Misplaced | Files | Minutes | Tokens out | Cap hits |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    """First attempt first, per task (counts are never summed across tasks), then every run."""
+    first: dict = {}
+    rows = ["| Model | Tool | Task | Run | Status | FAIL first | Extra first | FAIL after fix | Extra after fix | Files | Minutes | Tokens out | Cap hits |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for path in sorted(results.glob("runs/*/*/*/*/result.json")):
         r = json.loads(path.read_text())
         rounds = r["rounds"]
+        model = r["model"] + (f" [{r['profile']}]" if r.get("profile") else "")
         after = len(rounds[-1]["fail"]) if rounds else "-"
-        rows.append(f"| {r['model']}{' [' + r['profile'] + ']' if r.get('profile') else ''} | {r['tool']} | {r['task']} | {path.parent.name} | {r['status']} | "
-                    f"{len(rounds[0]['fail']) if rounds else '-'} | {after} | "
-                    f"{len(rounds[-1]['misplaced']) if rounds and 'misplaced' in rounds[-1] else '-'} | {r['files']} | "
+        rows.append(f"| {model} | {r['tool']} | {r['task']} | {path.parent.name} | {r['status']} | "
+                    f"{len(rounds[0]['fail']) if rounds else '-'} | {extra_count(rounds[0]) if rounds else '-'} | "
+                    f"{after} | {extra_count(rounds[-1]) if rounds else '-'} | {r['files']} | "
                     f"{sum(x['seconds'] for x in rounds) / 60:.1f} | {sum(x['completion_tokens'] for x in rounds)} | "
                     f"{sum(x['cap_hits'] for x in rounds)} |")
-    (results / "summary.md").write_text("\n".join(rows) + "\n")
+        if ".old-" not in path.parent.name and rounds:
+            cell = str(len(rounds[0]["fail"])) if r["status"] == "done" else r["status"]
+            extra = extra_count(rounds[0])
+            first.setdefault((model, r["tool"], r["task"]), []).append(cell if extra in ("-", "0") else f"{cell}+{extra}")
+    top = ["# First attempt (no fix round)", "",
+           "FAIL lines per repeat; `+n` is n findings of the extra checks. Runs without `+` recorded before 2026-12-13 did not have them.", "",
+           "| Model | Tool | Task | Repeats |", "|---|---|---|---|"]
+    top += [f"| {m} | {t} | {k} | {', '.join(v)} |" for (m, t, k), v in sorted(first.items())]
+    (results / "summary.md").write_text("\n".join(top + ["", "# All runs", ""] + rows) + "\n")
 
 
 def settings(results: Path, args) -> tuple[str, str]:
@@ -209,6 +228,7 @@ def main() -> int:
     parser.add_argument("--unload-others", action="store_true")
     parser.add_argument("--external", action="store_true",
                         help="the server at --server was started by hand (for example Gufo): do not load or check models through llama-swap, send no key")
+    parser.add_argument("--target", type=Path, help="target repository, for ansible-playbook --syntax-check (or 'target' in server.json)")
     parser.add_argument("--retry-failed", action="store_true", help="redo runs recorded as error or timeout")
     args = parser.parse_args()
     results = args.results.expanduser().resolve()
@@ -216,6 +236,11 @@ def main() -> int:
         raise SystemExit("results go outside the repository")
     args.sampling = PROFILES[args.profile] if args.profile else None
     server, host = settings(results, args)
+    saved = results / "server.json"
+    target = args.target or (json.loads(saved.read_text()).get("target") if saved.is_file() else None)
+    args.target = Path(target).expanduser().resolve() if target else None
+    if not args.target:
+        print("no --target: the Ansible syntax check will not run", flush=True)
     key = "none" if args.external else ssh(host, "cat /etc/llamacpp/api-key", 60).strip()
     # model first, so that each is loaded once
     for model in args.models:

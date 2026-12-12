@@ -122,5 +122,20 @@ class AnsibleScan(unittest.TestCase):
         self.assertEqual(len(found), 1)
 
 
+class ExtraChecks(unittest.TestCase):
+    def test_env_name_absent_from_the_packet_is_reported(self):
+        import extra_checks
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "p.yml").write_text("a: \"{{ lookup('env', 'LAB_PROXY_URL') }}\"\nb: \"{{ lookup('env', 'KNOWN_2') }}\"\n")
+            found = extra_checks.invented_env(Path(tmp), "secret_variable(x, y, 'KNOWN_2').")
+        self.assertEqual(len(found), 1)
+        self.assertIn("LAB_PROXY_URL", found[0])
+
+    def test_syntax_is_not_run_without_a_target(self):
+        import extra_checks
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(extra_checks.syntax(Path(tmp), None))
+
+
 if __name__ == "__main__":
     unittest.main()

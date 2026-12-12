@@ -585,3 +585,28 @@ a small change; none needs a new engine):
    and not only "check.py failures".
 
 Open choice for the operator: which of these to run first, and whether the fix round should see the scan.
+
+## Step 1 done: score the first attempt, add checks (2026-12-13)
+
+Agreed order for making the Qwen4 (llama.cpp, Claude Code) testing realistic: (1) first attempt as the headline plus extra
+checks, (2) a short `CLAUDE.md` in the builder's workspace, tuned on tasks 1, 7, 9 and judged on 3, 5, 12, (3) repository mode,
+(4) deploy the output to `pve-test-vm` (needs approval). Step 1 used no model time.
+
+The harness now records `misplaced`, `invented_env` and `syntax` beside check.py and puts first-attempt results at the top of
+`summary.md`. Existing runs were rescored on their final files (`rescore.md` in the results folder).
+
+**Qwen4, llama.cpp, Claude Code, thinking off (21 runs, 7 tasks, after the fix round):**
+
+| | Runs |
+|---|---|
+| Finished (not timed out) | 17 |
+| No check.py failure | 13 |
+| No check.py failure and no extra finding | 9 |
+| First attempt with no check.py failure | 0 |
+
+- Extra findings: misplaced keywords in 2 runs, an invented variable in 3, syntax check failures in none (a timed-out run or a
+  task with no playbook is not syntax-checked).
+- The invented names across all models are mostly proxy settings (`LAB_PROXY_URL`, `LAB_NO_PROXY`), although the packet gives
+  the proxy address. `LAB_IP_<X>` names are not counted: the spec's naming convention gives them.
+- Ansible itself confirms the `role:`-inside-`tasks:` defect found by the quality read (13 playbooks across all runs). It does
+  not catch `register:` under module arguments; only the keyword scan does.

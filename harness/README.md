@@ -24,6 +24,19 @@ python3 harness/run.py --models <llama-swap id> <llama-swap id> --tools opencode
 - A run recorded as `error` or `timeout` stays; `--retry-failed` redoes it.
 - It will not replace a loaded model that is not in `--models` unless given `--unload-others`.
 
+## Checks beside check.py
+
+Recorded per round and shown in `summary.md`; never given to the builder, so the fix round stays comparable.
+
+| | |
+|---|---|
+| `misplaced` | task keywords written as module arguments, `role:` inside `tasks:` |
+| `invented_env` | the output reads an environment variable that neither the packet nor the spec has |
+| `syntax` | `ansible-playbook --syntax-check`; needs `--target <target repository>` or `"target"` in `server.json` |
+
+`summary.md` starts with the first attempt (no fix round), per task. For runs made before these checks existed:
+`python3 harness/rescore.py --target <target repository>` writes `rescore.md` from the final files and changes no run.
+
 ## What the sandbox allows
 
 | | |
