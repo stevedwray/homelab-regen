@@ -94,5 +94,33 @@ class Baseline(unittest.TestCase):
             self.assertEqual(failures, [], folder.name)
 
 
+class AnsibleScan(unittest.TestCase):
+    def scan(self, text: str) -> list[str]:
+        import ansible_scan
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / "playbooks" / "p.yml"
+            f.parent.mkdir()
+            f.write_text(text)
+            return ansible_scan.scan(Path(tmp))
+
+    def test_keyword_inside_module_arguments_is_found(self):
+        found = self.scan("- hosts: all\n  tasks:\n    - name: x\n      ansible.builtin.copy:\n        register: r\n        dest: /a\n        no_log: true\n")
+        self.assertEqual(len(found), 1)
+        self.assertIn("no_log, register", found[0])
+
+    def test_role_inside_tasks_is_found(self):
+        found = self.scan("- hosts: all\n  tasks:\n    - role: unattended_upgrades\n")
+        self.assertEqual(len(found), 1)
+
+    def test_correct_playbook_and_include_role_vars_are_clean(self):
+        self.assertEqual(self.scan("- hosts: all\n  tasks:\n    - name: x\n      ansible.builtin.copy:\n        dest: /a\n      register: r\n"
+                                    "      no_log: true\n    - name: y\n      ansible.builtin.include_role:\n        name: z\n        tags: [a]\n"
+                                    "    - name: w\n      ansible.builtin.wait_for:\n        delay: 1\n"), [])
+
+    def test_block_contents_are_scanned(self):
+        found = self.scan("- hosts: all\n  tasks:\n    - block:\n        - name: x\n          ansible.builtin.copy:\n            when: a\n")
+        self.assertEqual(len(found), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -518,3 +518,70 @@ all three runs errored in 3 minutes). Gufo applies the template without that fai
 - Against Qwen4 on Gufo, Flash Next gives 7 of 9 clean in both tools (Qwen4: 6 and 7) with no timeouts, and the same
   pattern on task 1.
 - Not tested: Flash Next with thinking on, speculative modes, quality of the generated files beyond check.py.
+
+## Gufo with speculative decoding (MTP), Qwen4 Q8, thinking off (2026-12-12, stopped early)
+
+Same Gufo build and profile as above, `--speculative mtp` using the model's own built-in predictor (same GGUF, draft limit 7).
+Started 17:12; **stopped by the operator at 11 of 18 runs** (the 12th, OpenCode task 12 r2, was in a loop, about an hour in).
+Coder-Next was put back afterwards. DFlash2 was not tested: it needs a separate drafter file that is not on the Framework.
+
+| Tool | Runs | Clean (0 to 2) | Zero | Median |
+|---|---|---|---|---|
+| Claude Code | 6 | 6 | 3 | 13.6 min |
+| OpenCode | 5 | 4 | 4 | 5.6 min |
+
+- Quality is not different from Qwen4 on Gufo without MTP (6 and 7 of 9 clean there); one run got worse in the fix round
+  (OpenCode task 7 r2, 15 to 21). Gufo's documentation says speculative decoding does not change the answers, only the speed.
+- It is faster: most runs 4 to 8 minutes against a 13-minute median without it. Two Claude Code runs were still long (43 and
+  53 minutes).
+- Conclusion: speed only. The operator's priority is quality, so no further engine or speculative testing.
+
+## Quality read: task 7 playbooks (2026-12-12)
+
+check.py counts missing facts and forbidden values. It does not judge how the steps are done. The 11 `step/3` of the reverse
+proxy were compared with the generated `deploy-proxy-2.yml` in 15 runs (Qwen4 on llama.cpp and Gufo with and without MTP, Flash
+Next on Gufo, Coder-Next), reading the playbooks. Nothing was executed.
+
+| Step | Qwen4 and Flash Next | Coder-Next |
+|---|---|---|
+| 1 root certificate checked first, from the repository, after the connection is up | yes | checks a path on the guest, before waiting for the connection |
+| 2 every secret asserted non-empty | real `assert` with a message | `mandatory()` only, which lets an empty value through |
+| 9 recreate the container only when start-time config changed | yes (change signals, handlers, or a saved config hash) | always `--force-recreate` |
+| 10 and 11 order | zone and records after the stack is up; `unattended_upgrades` last | zone and records run as roles before the stack exists; `- role: unattended_upgrades` placed inside `tasks:` |
+
+All of them keep `acme.json` from being overwritten and write the `.env` with mode 0600 and `no_log`. Coder-Next also hard-codes
+the proxy URL, the DNS API address and two internal IDs, and some of its step comments only say "done elsewhere".
+
+**Ansible keyword scan.** A YAML scan ([harness/ansible_scan.py](../harness/ansible_scan.py)) finds task keywords written as module
+arguments (`register:` or `no_log:` indented under `copy:`) and `- role:` inside a `tasks:` list. Ansible rejects both when the
+task runs; `--syntax-check` and check.py do not see them. It was not executed against Ansible here, so the claim that they fail
+is from the module rules. Over the 27 task 7 playbooks (superseded reruns left out) it flags **9**:
+
+- Coder-Next: 8 of 9 runs (Claude Code 3, OpenCode 2, Aider 3): `no_log`, `register`, `when` or `ignore_errors` inside module
+  arguments, or `role:` in a task list.
+- Qwen4 on llama.cpp, Claude Code, task 7 r1 (0 failures after the fix round): `register` inside four `copy` tasks.
+- Nothing else: no Flash Next run, no Qwen4 run on Gufo (with or without MTP).
+
+The scan is now part of the harness: `check()` runs it on every round, appends the findings to `check-N.txt` under a heading
+and records them as `misplaced` in `result.json`; `summary.md` has a new "Misplaced" column (`-` for older runs). It is
+**not** a FAIL line, so the fix round and the earlier results stay comparable. Whether to give the builder these lines in the
+fix round is an open choice.
+
+**Reading.** On task 7, Qwen4 and Flash Next are about level and clearly ahead of Coder-Next; check.py had them close. The
+check.py pass of Qwen4 llama.cpp r1 hid a fatal-looking defect, so "0 failures" does not mean "runs".
+
+## Next: Qwen4 for accuracy, correctness and quality (plan for 2026-12-13; nothing started)
+
+Aim: better output from Qwen4-35B-A3B Q8, not speed. Candidates, in the order I would try them (each is a harness profile or
+a small change; none needs a new engine):
+
+1. **Give the fix round the scan lines** as well as check.py's FAIL lines; measure how many of the misplaced-keyword runs repair.
+2. **Thinking on**, properly: it has one run per tool so far (pilot), and the reasoning budget may help the order-and-form steps
+   that check.py cannot see. Costs time, and the timeout risk (loop to the one-hour limit) needs watching.
+3. **Sampling**: lower temperature than 0.7 for code (for example 0.3), keeping the presence penalty; one profile each.
+4. **Harder tasks** (5, 13) where llama.cpp timed out 4 of 12: find out whether the loop is the model repeating or a tool
+   stuck on a failing command, from the tool logs, before changing anything.
+5. **Scoring**: extend the quality read to a per-step rubric for tasks 1 and 12 as well, so a result is "steps done correctly"
+   and not only "check.py failures".
+
+Open choice for the operator: which of these to run first, and whether the fix round should see the scan.

@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path[:0] = [str(HERE), str(REPO)]
 
+import ansible_scan  # noqa: E402
 import sandbox  # noqa: E402
 from profiles import PROFILES  # noqa: E402
 from proxy import Proxy  # noqa: E402
@@ -85,8 +86,14 @@ def check(output: Path, task: int, report: Path) -> dict:
     if run.returncode not in (0, 1):
         raise RuntimeError(f"check.py failed: {run.stderr.strip()[-300:]}")
     lines = run.stdout.splitlines()
+    # Recorded beside check.py's result, not folded into it: the fix round still sees only check.py's FAIL lines.
+    misplaced = ansible_scan.scan(output)
+    if misplaced:
+        with report.open("a") as f:
+            f.write("\nANSIBLE SCAN (harness only, not given to the builder):\n" + "\n".join(misplaced) + "\n")
     return {"fail": [l[5:] for l in lines if l.startswith("FAIL ")],
-            "not_checked": sum(l.startswith("NOT CHECKED ") for l in lines)}
+            "not_checked": sum(l.startswith("NOT CHECKED ") for l in lines),
+            "misplaced": misplaced}
 
 
 def stray(workspace: Path, task: int) -> list[str]:
@@ -162,14 +169,15 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
 # ---------------- many runs ----------------
 
 def summary(results: Path):
-    rows = ["| Model | Tool | Task | Run | Status | FAIL first | FAIL after fix | Files | Minutes | Tokens out | Cap hits |",
-            "|---|---|---|---|---|---|---|---|---|---|---|"]
+    rows = ["| Model | Tool | Task | Run | Status | FAIL first | FAIL after fix | Misplaced | Files | Minutes | Tokens out | Cap hits |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for path in sorted(results.glob("runs/*/*/*/*/result.json")):
         r = json.loads(path.read_text())
         rounds = r["rounds"]
         after = len(rounds[-1]["fail"]) if rounds else "-"
         rows.append(f"| {r['model']}{' [' + r['profile'] + ']' if r.get('profile') else ''} | {r['tool']} | {r['task']} | {path.parent.name} | {r['status']} | "
-                    f"{len(rounds[0]['fail']) if rounds else '-'} | {after} | {r['files']} | "
+                    f"{len(rounds[0]['fail']) if rounds else '-'} | {after} | "
+                    f"{len(rounds[-1]['misplaced']) if rounds and 'misplaced' in rounds[-1] else '-'} | {r['files']} | "
                     f"{sum(x['seconds'] for x in rounds) / 60:.1f} | {sum(x['completion_tokens'] for x in rounds)} | "
                     f"{sum(x['cap_hits'] for x in rounds)} |")
     (results / "summary.md").write_text("\n".join(rows) + "\n")
