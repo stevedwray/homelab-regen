@@ -133,6 +133,8 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
     guide = getattr(args, "guide", None)
     if guide:
         shutil.copyfile(guide, workspace / "CLAUDE.md")
+        with (workspace / ".git/info/exclude").open("a") as f:   # or check.py reports it as written by the builder
+            f.write("\n/CLAUDE.md\n")
     result = {"model": model, "tool": tool.name, "tool_version": tool.version(), "task": task,
               "temperature": sampling["temperature"], "reply_cap": sampling["max_tokens"], "limit_s": args.limit,
               "profile": getattr(args, "profile", None), "sampling": sampling,
@@ -164,7 +166,7 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
         finally:
             proxy.shutdown()
             proxy.server_close()
-    result["stray"] = [p for p in stray(workspace, task) if not (guide and p == "CLAUDE.md")]
+    result["stray"] = stray(workspace, task)
     result["gaps_file"] = (output / "GAPS.md").is_file()
     result["files"] = sum(f.is_file() for f in output.rglob("*"))
     partial = run_dir / "result.json.part"

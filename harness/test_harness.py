@@ -65,6 +65,8 @@ class DryRun(unittest.TestCase):
         self.assertTrue(result["gaps_file"], logs)
         self.assertEqual(len(result["rounds"]), 2, logs)
         self.assertEqual(result["stray"], [], logs)
+        # the harness's own files must not be reported to the builder as its mistakes
+        self.assertEqual([f for r in result["rounds"] for f in r["fail"] if "written outside" in f], [], logs)
         self.assertGreater(result["rounds"][0]["completion_tokens"], 0)
         # the fix round continues the first session, so the model sees the first prompt again
         self.assertIn("Read PACKET.md", str(server.seen[-1]["messages"]))
