@@ -50,14 +50,14 @@ class Sandbox(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("bwrap"), "bwrap not installed")
 class DryRun(unittest.TestCase):
-    def loop(self, name: str):
+    def loop(self, name: str, guide: Path | None = None):
         if name != "claude" and not shutil.which(name):
             self.skipTest(f"{name} not installed")
         server = standin.start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         tmp = tempfile.mkdtemp()
-        args = argparse.Namespace(temperature=0.2, reply_cap=1000, limit=180)
+        args = argparse.Namespace(temperature=0.2, reply_cap=1000, limit=180, guide=guide)
         result = run.one_run(Path(tmp) / "r1", "standin", TOOLS[name], 12,
                              f"http://127.0.0.1:{server.server_port}", "dry-run-key", args)
         logs = "".join(f.read_text()[-2000:] for f in sorted((Path(tmp) / "r1").glob("tool-*.log")))
@@ -70,6 +70,7 @@ class DryRun(unittest.TestCase):
         self.assertIn("Read PACKET.md", str(server.seen[-1]["messages"]))
         self.assertTrue(all(r["max_tokens"] == 1000 for r in server.seen))
         shutil.rmtree(tmp)
+        return server
 
     def test_aider(self):
         self.loop("aider")
@@ -81,6 +82,12 @@ class DryRun(unittest.TestCase):
         if not TOOLS["claude"].binary.is_file():
             self.skipTest("claude not installed")
         self.loop("claude")
+
+    def test_claude_reads_the_guide(self):
+        if not TOOLS["claude"].binary.is_file():
+            self.skipTest("claude not installed")
+        server = self.loop("claude", guide=Path(__file__).resolve().parent / "guides" / "builder.md")
+        self.assertIn("Mistakes to avoid", str(server.seen[0]))
 
 
 

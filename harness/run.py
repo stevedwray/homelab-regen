@@ -5,6 +5,7 @@ python3 harness/run.py --models <id> [<id>...] --tools opencode aider --tasks 1 
 A run that already has a result is skipped, so this can be stopped and started again.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -129,9 +130,14 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
     tool.setup(run_dir / "home", model, sampling["max_tokens"])
     output = workspace / f"output/task-{task:02d}"
     packet = (workspace / "PACKET.md").read_text()   # read now: the builder can write to its copy
+    guide = getattr(args, "guide", None)
+    if guide:
+        shutil.copyfile(guide, workspace / "CLAUDE.md")
     result = {"model": model, "tool": tool.name, "tool_version": tool.version(), "task": task,
               "temperature": sampling["temperature"], "reply_cap": sampling["max_tokens"], "limit_s": args.limit,
               "profile": getattr(args, "profile", None), "sampling": sampling,
+              "guide": guide.stem if guide else None,
+              "guide_sha": hashlib.sha256(guide.read_bytes()).hexdigest()[:12] if guide else None,
               "spec_commit": subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
                                             capture_output=True, text=True).stdout.strip(),
               "started": time.strftime("%Y-%m-%d %H:%M:%S %z"), "rounds": [], "removed": [], "status": "done"}
@@ -158,7 +164,7 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
         finally:
             proxy.shutdown()
             proxy.server_close()
-    result["stray"] = stray(workspace, task)
+    result["stray"] = [p for p in stray(workspace, task) if not (guide and p == "CLAUDE.md")]
     result["gaps_file"] = (output / "GAPS.md").is_file()
     result["files"] = sum(f.is_file() for f in output.rglob("*"))
     partial = run_dir / "result.json.part"
@@ -184,7 +190,7 @@ def summary(results: Path):
     for path in sorted(results.glob("runs/*/*/*/*/result.json")):
         r = json.loads(path.read_text())
         rounds = r["rounds"]
-        model = r["model"] + (f" [{r['profile']}]" if r.get("profile") else "")
+        model = r["model"] + (f" [{r['profile']}]" if r.get("profile") else "") + (f" +{r['guide']}" if r.get("guide") else "")
         after = len(rounds[-1]["fail"]) if rounds else "-"
         rows.append(f"| {model} | {r['tool']} | {r['task']} | {path.parent.name} | {r['status']} | "
                     f"{len(rounds[0]['fail']) if rounds else '-'} | {extra_count(rounds[0]) if rounds else '-'} | "
@@ -229,11 +235,14 @@ def main() -> int:
     parser.add_argument("--external", action="store_true",
                         help="the server at --server was started by hand (for example Gufo): do not load or check models through llama-swap, send no key")
     parser.add_argument("--target", type=Path, help="target repository, for ansible-playbook --syntax-check (or 'target' in server.json)")
+    parser.add_argument("--guide", type=Path, help="put this file in the workspace as CLAUDE.md (kept as a separate result set)")
     parser.add_argument("--retry-failed", action="store_true", help="redo runs recorded as error or timeout")
     args = parser.parse_args()
     results = args.results.expanduser().resolve()
     if results.is_relative_to(REPO):
         raise SystemExit("results go outside the repository")
+    if args.guide:
+        args.guide = args.guide.resolve(strict=True)
     args.sampling = PROFILES[args.profile] if args.profile else None
     server, host = settings(results, args)
     saved = results / "server.json"
@@ -247,7 +256,8 @@ def main() -> int:
         for repeat in range(1, args.repeats + 1):
             for tool in args.tools:
                 for task in args.tasks:
-                    run_dir = results / "runs" / re.sub(r"[^\w.-]", "_", model + (f"__{args.profile}" if args.profile else "")) / tool / f"task-{task:02d}" / f"r{repeat}"
+                    run_dir = results / "runs" / re.sub(r"[^\w.-]", "_", model + (f"__{args.profile}" if args.profile else "")
+                                                            + (f"__{args.guide.stem}" if args.guide else "")) / tool / f"task-{task:02d}" / f"r{repeat}"
                     done = run_dir / "result.json"
                     if done.is_file() and not (args.retry_failed and json.loads(done.read_text())["status"] != "done"):
                         continue
