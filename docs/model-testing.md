@@ -482,5 +482,39 @@ min), OpenCode 7 (6 with none, no timeouts, median 13 min).
 - **OpenCode is clearly better on Gufo** than on llama.cpp (no timeouts, 7 of 9 clean against 2 of 5), but the llama.cpp
   OpenCode cell had only 5 runs, so the comparison is rough. Run times vary a lot on both tools (7 to 107 minutes); the slow
   ones are the long agent loops, not slow generation.
-- Not tested: speculative modes (MTP, DFlash2), the Q4 quant, Qwen4 with thinking on. Flash Next on Gufo, including whether
-  Claude Code works with it there, was still running when this was written and is recorded separately.
+- Not tested: speculative modes (MTP, DFlash2), the Q4 quant, Qwen4 with thinking on. Flash Next on Gufo is below.
+
+## Gufo engine: Qwen 3.8 Flash Next Q4, thinking off, tasks 1, 7, 12 (2026-12-12)
+
+Same Gufo build and server options as above, model `UD-Q4_K_XL`, context 131072, profile `flash-nothink-gufo`. It loaded in 64 s
+(about 81 GiB resident, 35 GiB of host memory left). Run 11:39 to 16:37, 18 runs, no errors, no timeouts. Coder-Next was put
+back on llama-swap afterwards.
+
+**Claude Code works with Flash Next on Gufo.** On llama.cpp it cannot (the chat template rejects a non-first system message,
+all three runs errored in 3 minutes). Gufo applies the template without that failure.
+
+**Results (failures first pass to after fix, minutes)**
+
+| Tool | Task | r1 | r2 | r3 |
+|---|---|---|---|---|
+| Claude Code | 1 | 5 to 2 (15) | 6 to 0 (16) | 7 to 4 (13) |
+| Claude Code | 7 | 12 to 0 (30) | 11 to 8 (21) | 13 to 2 (22) |
+| Claude Code | 12 | 4 to 0 (16) | 2 to 0 (14) | 4 to 0 (14) |
+| OpenCode | 1 | 5 to 4 (14) | 6 to 5 (16) | 6 to 0 (16) |
+| OpenCode | 7 | 5 to 1 (17) | 10 to 0 (14) | 5 to 0 (21) |
+| OpenCode | 12 | 2 to 0 (15) | 4 to 0 (15) | 1 to 0 (10) |
+
+| Tool | Engine | Runs | Clean (0 to 2) | Zero | Timeouts or errors | Median |
+|---|---|---|---|---|---|---|
+| Claude Code | llama.cpp | 3 | 0 | 0 | 3 (template) | n/a |
+| Claude Code | Gufo | 9 | 7 | 5 | 0 | 15.5 min |
+| OpenCode | llama.cpp | 9 | 7 | 4 | 1 (context) | 19.9 min |
+| OpenCode | Gufo | 9 | 7 | 6 | 0 | 15.3 min |
+
+- Flash Next on Gufo is steady: every run finished, run times 10 to 30 minutes, no loops. Qwen4 on Gufo had a timeout and
+  runs up to 107 minutes.
+- Clean-run counts are the same as llama.cpp for OpenCode (7 of 9); Gufo removes the one context-limit error (task 7 r1) and is
+  a little faster. The misses are task 1 (4, 5, 4 left) and task 7 r2 (8 left).
+- Against Qwen4 on Gufo, Flash Next gives 7 of 9 clean in both tools (Qwen4: 6 and 7) with no timeouts, and the same
+  pattern on task 1.
+- Not tested: Flash Next with thinking on, speculative modes, quality of the generated files beyond check.py.
