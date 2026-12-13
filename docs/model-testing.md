@@ -724,3 +724,33 @@ with the checker's FAIL lines, the loop guard, and the corrected sampling (`qwen
 All four sessions ended normally, with no blocked call or ended turn. Three improved and one got slightly worse. A new
 session is not held by the loop that stopped the old one. Four trials say nothing about how often, and both the sampling
 and the session changed at once, so their effects are not separated.
+
+## Qwen4 with corrected sampling and fresh recovery (overnight 2026-12-14)
+
+Qwen4 Q8 on llama.cpp, Claude Code, thinking off, tasks 3, 5, 9, 13 three times each. `qwen4-nothink-sent` (presence
+penalty 1.5 and min-p 0 reach the server), loop guard, and a fresh session after a turn the guard ended or a time limit.
+Results in `~/homelab-model-tests/night/`. The sweep stopped once on a garbled loop guard state file (simultaneous tool
+calls; fixed by locking it) and was resumed; the damaged run is set aside as `task-05/r1.old-*` and was run again.
+
+FAIL lines after two rounds (first attempt and one more), which is what earlier runs had; in brackets after a third
+round, where there was one:
+
+| Task | Runs | Flash Next Q4, two rounds | Qwen4 earlier (no penalty, no guard) |
+|---|---|---|---|
+| 3 | 0, 8, 0 | 0, 0, 8 | 8, 0, 8 |
+| 5 | 9 (10), 9, 8 | 0, 5, 0 | 8T, 17T, 0 |
+| 9 | 0, 12 (1), 0 | 4, 0, 4 | 0, 0, 1 |
+| 13 | 1 (0), 1 (0), 0 | 0, 0, 0 | 1T, 0, 1T |
+
+| | Qwen4 now, two rounds | Qwen4 now, with third round | Flash Next | Qwen4 earlier |
+|---|---|---|---|---|
+| Runs with no FAIL (of 12) | 5 | 7 | 8 | 5 |
+| Total FAIL lines | 48 | 36 | 21 | 44 |
+
+One round hit the 60 minute limit (task 5 r1, still writing files, not looping); earlier, four runs did. Runs took
+16-74 minutes. The guard ended a turn in three runs.
+
+**Reading:** the sampling fix, guard and recovery mostly stop runs from hanging. They did not make Qwen4's answers more
+accurate at the same number of rounds. A third round helps, mostly on small leftovers, but not on task 5. Flash Next
+was ahead on these tasks. Twelve runs a side, from different days for the earlier column, so small differences mean
+little.
