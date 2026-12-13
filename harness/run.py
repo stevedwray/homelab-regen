@@ -63,6 +63,18 @@ def load_model(host: str, model: str, ours: list[str], unload_others: bool):
 
 # ---------------- one run ----------------
 
+def add_loop_guard(home: Path):
+    """Install loop_guard.py as a PreToolUse hook in the builder's Claude Code settings (home is /home/builder inside)."""
+    folder = home / ".claude"
+    folder.mkdir(exist_ok=True)
+    shutil.copyfile(REPO / "harness/loop_guard.py", folder / "loop_guard.py")
+    path = folder / "settings.json"
+    settings_ = json.loads(path.read_text()) if path.is_file() else {}
+    settings_.setdefault("hooks", {})["PreToolUse"] = [{"matcher": "*", "hooks": [
+        {"type": "command", "command": f"python3 {sandbox.HOME}/.claude/loop_guard.py"}]}]
+    path.write_text(json.dumps(settings_))
+
+
 def sanitise(workspace: Path) -> list[str]:
     """Remove what could make the checker, outside the sandbox, read or run something: links, nested git folders."""
     removed = []
@@ -128,6 +140,9 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
                    check=True, capture_output=True)
     sampling = getattr(args, "sampling", None) or {"temperature": args.temperature, "max_tokens": args.reply_cap}
     tool.setup(run_dir / "home", model, sampling["max_tokens"])
+    guard = getattr(args, "loop_guard", False) and tool.name == "claude"
+    if guard:
+        add_loop_guard(run_dir / "home")
     output = workspace / f"output/task-{task:02d}"
     packet = (workspace / "PACKET.md").read_text()   # read now: the builder can write to its copy
     guide = getattr(args, "guide", None)
@@ -137,7 +152,7 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
             f.write("\n/CLAUDE.md\n")
     result = {"model": model, "tool": tool.name, "tool_version": tool.version(), "task": task,
               "temperature": sampling["temperature"], "reply_cap": sampling["max_tokens"], "limit_s": args.limit,
-              "profile": getattr(args, "profile", None), "sampling": sampling,
+              "profile": getattr(args, "profile", None), "sampling": sampling, "loop_guard": guard,
               "guide": guide.stem if guide else None,
               "guide_sha": hashlib.sha256(guide.read_bytes()).hexdigest()[:12] if guide else None,
               "spec_commit": subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
@@ -167,6 +182,9 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
             proxy.shutdown()
             proxy.server_close()
     result["stray"] = stray(workspace, task)
+    if guard:
+        state = run_dir / "home/.claude/loop-guard.json"
+        result["blocked_calls"] = json.loads(state.read_text())["blocked"] if state.is_file() else 0
     result["gaps_file"] = (output / "GAPS.md").is_file()
     result["files"] = sum(f.is_file() for f in output.rglob("*"))
     partial = run_dir / "result.json.part"
@@ -192,7 +210,7 @@ def summary(results: Path):
     for path in sorted(results.glob("runs/*/*/*/*/result.json")):
         r = json.loads(path.read_text())
         rounds = r["rounds"]
-        model = r["model"] + (f" [{r['profile']}]" if r.get("profile") else "") + (f" +{r['guide']}" if r.get("guide") else "")
+        model = r["model"] + (f" [{r['profile']}]" if r.get("profile") else "") + (f" +{r['guide']}" if r.get("guide") else "") + (" +loop-guard" if r.get("loop_guard") else "")
         after = len(rounds[-1]["fail"]) if rounds else "-"
         rows.append(f"| {model} | {r['tool']} | {r['task']} | {path.parent.name} | {r['status']} | "
                     f"{len(rounds[0]['fail']) if rounds else '-'} | {extra_count(rounds[0]) if rounds else '-'} | "
@@ -238,6 +256,8 @@ def main() -> int:
                         help="the server at --server was started by hand (for example Gufo): do not load or check models through llama-swap, send no key")
     parser.add_argument("--target", type=Path, help="target repository, for ansible-playbook --syntax-check (or 'target' in server.json)")
     parser.add_argument("--guide", type=Path, help="put this file in the workspace as CLAUDE.md (kept as a separate result set)")
+    parser.add_argument("--loop-guard", action="store_true",
+                        help="Claude Code only: refuse a call repeated too often (kept as a separate result set)")
     parser.add_argument("--retry-failed", action="store_true", help="redo runs recorded as error or timeout")
     args = parser.parse_args()
     results = args.results.expanduser().resolve()
@@ -259,7 +279,8 @@ def main() -> int:
             for tool in args.tools:
                 for task in args.tasks:
                     run_dir = results / "runs" / re.sub(r"[^\w.-]", "_", model + (f"__{args.profile}" if args.profile else "")
-                                                            + (f"__{args.guide.stem}" if args.guide else "")) / tool / f"task-{task:02d}" / f"r{repeat}"
+                                                            + (f"__{args.guide.stem}" if args.guide else "")
+                                                            + ("__guard" if args.loop_guard else "")) / tool / f"task-{task:02d}" / f"r{repeat}"
                     done = run_dir / "result.json"
                     if done.is_file() and not (args.retry_failed and json.loads(done.read_text())["status"] != "done"):
                         continue

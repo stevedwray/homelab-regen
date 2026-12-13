@@ -610,3 +610,34 @@ The harness now records `misplaced`, `invented_env` and `syntax` beside check.py
   the proxy address. `LAB_IP_<X>` names are not counted: the spec's naming convention gives them.
 - Ansible itself confirms the `role:`-inside-`tasks:` defect found by the quality read (13 playbooks across all runs). It does
   not catch `register:` under module arguments; only the keyword scan does.
+
+## Repetition loops (2026-12-13)
+
+**Claude Code on llama.cpp did not run with the settings recorded for it.** `/v1/messages` copies only `temperature`,
+`top_p`, `top_k`, `stream` and the chat-template settings. `presence_penalty` (sent 1.5, applied 0.0) and `min_p`
+(sent 0.0, applied 0.05) were dropped, read back from the server's `/slots`. `/v1/chat/completions` applies them, so
+Aider and OpenCode did get them: the Claude Code comparison with those tools on llama.cpp was not like for like. To set
+them for Claude Code they must be server start flags.
+
+**Loops.** Qwen4 sometimes runs one command hundreds of times until the time limit (seven llama.cpp transcripts had one
+call 69 to 848 times; Gufo runs did it too). Each was cut just before a repeat and the next step sampled 8 times on the
+chat route (prompt sizes within 4 tokens of the messages route). Exact repeats out of 56:
+
+| Setting | After the first appearance | After six |
+|---|---|---|
+| As run (presence 0, min_p 0.05) | 29 | 56 |
+| Intended (presence 1.5, min_p 0) | 22 | 56 |
+| Presence penalty over the last 4096 tokens | 22 | 49 |
+| DRY 0.8 | 14 | 32 |
+| Thinking on | 24 | 54 |
+
+No setting gets a model out of a loop. DRY's "escapes" were mostly the same command with a character corrupted
+(`pve-lab` to `pve-vlab`), so it is unsafe for code. The points were chosen because the original run repeated there, so
+the first column is not a rate of loops in general.
+
+**Telling the model works.** Replacing the last result with "Blocked: you have already run this exact command ... do the
+next step" gave exact or near-exact repeats on the next step of 6 of 56 after three repeats and 10 of 56 after six
+(against 56 of 56). `harness/loop_guard.py` does this as a Claude Code hook (`run.py --loop-guard`). Not yet measured: its
+effect on whole runs.
+
+**The builder-guide sweep was stopped** at 6 of 18 runs: no consistent gain on first attempts in those six.

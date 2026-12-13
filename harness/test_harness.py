@@ -3,6 +3,8 @@
 python3 -m unittest discover -s harness
 """
 import argparse
+import sys
+import json
 import shutil
 import subprocess
 import tempfile
@@ -91,6 +93,37 @@ class DryRun(unittest.TestCase):
         server = self.loop("claude", guide=Path(__file__).resolve().parent / "guides" / "builder.md")
         self.assertIn("Mistakes to avoid", str(server.seen[0]))
 
+
+    def test_loop_guard_reaches_the_model(self):
+        if not TOOLS["claude"].binary.is_file():
+            self.skipTest("claude not installed")
+        server = standin.start()
+        server.repeat = True
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with tempfile.TemporaryDirectory() as tmp:
+            args = argparse.Namespace(temperature=0.2, reply_cap=1000, limit=180, guide=None, loop_guard=True)
+            result = run.one_run(Path(tmp) / "r1", "standin", TOOLS["claude"], 12,
+                                 f"http://127.0.0.1:{server.server_port}", "dry-run-key", args)
+        self.assertGreaterEqual(result["blocked_calls"], 1, result)
+        self.assertIn("Blocked: you have already run", str(server.seen[-1]["messages"]))
+
+
+class LoopGuard(unittest.TestCase):
+    def test_refuses_the_fourth_identical_call_until_a_file_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = shutil.copy(Path(__file__).resolve().parent / "loop_guard.py", tmp)
+
+            def code(name, **given):
+                return subprocess.run([sys.executable, script], input=json.dumps({"tool_name": name, "tool_input": given}),
+                                      capture_output=True, text=True).returncode
+
+            self.assertEqual([code("Bash", command="ls", description=str(n)) for n in range(4)], [0, 0, 0, 2])
+            self.assertEqual(code("Bash", command="ls -l"), 0)
+            self.assertEqual(code("Write", file_path="a", content="1"), 0)
+            self.assertEqual(code("Bash", command="ls"), 0)
+            # writing the same content again is not a change, and is itself refused in the end
+            self.assertEqual([code("Write", file_path="a", content="1") for n in range(3)], [0, 0, 2])
 
 
 class Baseline(unittest.TestCase):
