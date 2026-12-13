@@ -189,6 +189,8 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
                               run_dir / f"tool-{number}.log")
                 info.update({k: proxy.stats[k] - before[k] for k in before})
                 result["removed"] += sanitise(workspace)
+                if output.is_dir():   # the next round changes these files, and a repair test needs them as they were
+                    shutil.copytree(output, run_dir / f"output-{number}", symlinks=True)
                 info.update(check(output, task, run_dir / f"check-{number}.txt", packet, getattr(args, "target", None)))
                 now = guard_counts(run_dir / "home") if guard else {}
                 info["kind"], info["ended_by_guard"] = kind, now.get("stops", 0) > stops

@@ -754,3 +754,29 @@ One round hit the 60 minute limit (task 5 r1, still writing files, not looping);
 accurate at the same number of rounds. A third round helps, mostly on small leftovers, but not on task 5. Flash Next
 was ahead on these tasks. Twelve runs a side, from different days for the earlier column, so small differences mean
 little.
+
+## Scoring changes and rescoring (2026-12-14)
+
+Most remaining FAIL lines on tasks 3, 5, 9 and 13 were flow records (Qwen4 42 of 48, Flash Next 16 of 21, after two
+rounds), and much of that was one mistake counted twice: a connection the new guest makes, filed under the new guest.
+
+Changes:
+
+- **Checker:** an addition written as a bare list, or without `destination:`, is read when it is in `flows/to/<guest>.yaml`.
+  A record filed under the wrong guest, or with its ends swapped, is one `flow record misfiled` line instead of a
+  "missing" and a "not in the spec" line. The line holds the same information as the two it replaces.
+- **Packet:** `conventions.md` now shows what an addition to another guest's file looks like. Not yet tried on a model.
+- **Harness:** each round's output is kept (`output-1`, `output-2`, ...), so later repair tests can start from a first
+  attempt. Earlier runs kept only the final files.
+
+**Saved runs rescored** (`harness/rescore_checks.py`, both checkers on the same final files; full table in
+`~/homelab-model-tests/rescore-flows.md`). Night runs, tasks 3, 5, 9, 13, twelve runs each, after the last round
+(third rounds included, so these are not the two-round figures above):
+
+| | No FAIL, old | No FAIL, new | FAIL lines, old | FAIL lines, new |
+|---|---|---|---|---|
+| Flash Next Q4, Gufo | 8 | 9 | 21 | 13 |
+| Qwen4 Q8, corrected sampling | 7 | 7 | 36 | 21 |
+
+Flash Next stays ahead, by less. No earlier group changed order in clean runs on these tasks. Fix rounds in future runs
+see the new packet and the new misfiled line, so their results are not directly comparable with those above.

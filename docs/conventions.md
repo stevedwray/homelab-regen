@@ -90,6 +90,27 @@ flows:
   - <where this came from>
 ```
 
+### Adding a record to another guest's file
+
+A record belongs in the file of the guest the connection goes **to**. When the new guest is the one that connects, the
+record does not go in the new guest's file: deliver it for the other guest, as `flows/to/<other hostname>.yaml`, holding
+only the new records, in the same shape:
+
+```yaml
+destination: <other hostname>
+flows:
+- id: fw-<this hostname>--<other hostname>--<protocol>-<port>
+  from: <this hostname>
+  service: <a `provides` service id of the other guest>
+  why: <reason>
+  status: proposed
+  trigger: runtime
+  evidence:
+  - <where this came from>
+```
+
+In `flow_in(D, From, Service, Why)`, `D` is the service that is connected to and `From` is the one that connects.
+
 A property that is missing means *unknown*, never "no". A new guest starts **blocking** (`blocking: true`), in both directions.
 
 The records come from `flow_in/4`, which is derived from [spec/network.pl](../spec/network.pl). Outbound rules (`allowed_out/6`) and router rules (`router_rule/4`) have no file format yet: deliver each as a table in `network-rules.md`.

@@ -105,6 +105,59 @@ class ToolsTest(unittest.TestCase):
         for expected, change in cases.items():
             self.assertIn(expected, self.failures(change), expected)
 
+    def flows_after(self, change) -> list[str]:
+        return [line for line in self.failures(change).splitlines() if "flow record" in line]
+
+    def test_an_addition_written_without_the_destination_wrapper_is_read(self):
+        for shape in (lambda doc: doc["flows"], lambda doc: {"flows": doc["flows"]}):
+            def change(out, shape=shape):
+                path = out / "terraform/lxc/flows/to/egress-2.yaml"
+                path.write_text(yaml.safe_dump(shape(yaml.safe_load(path.read_text()))))
+            self.assertEqual(self.failures(change), "")
+
+    def test_an_unwrapped_list_outside_a_guest_file_is_not_read(self):
+        def change(out):
+            path = out / "terraform/lxc/flows/to/egress-2.yaml"
+            records = yaml.safe_load(path.read_text())["flows"]
+            path.unlink()
+            write(out / "terraform/lxc/flows/to/someone.yaml", yaml.safe_dump(records))
+        self.assertIn("flow record missing", self.failures(change))
+
+    def test_a_record_filed_under_the_wrong_guest_counts_once(self):
+        def move(swap):
+            def change(out):
+                there = out / "terraform/lxc/flows/to/egress-2.yaml"
+                here = out / "terraform/lxc/flows/to/step-ca-2.yaml"
+                records = yaml.safe_load(there.read_text())["flows"]
+                there.unlink()
+                doc = yaml.safe_load(here.read_text())
+                if swap:   # written as if egress-2 connected in, instead of the other way round
+                    records = [{**r, "from": "egress-2"} for r in records]
+                doc["flows"] += records
+                here.write_text(yaml.safe_dump(doc))
+            return change
+        for swap in (False, True):
+            lines = self.flows_after(move(swap))
+            self.assertEqual(len(lines), 1, lines)
+            self.assertIn("flow record misfiled: step-ca-2 -> egress-2", lines[0])
+
+    def test_a_record_that_is_simply_extra_or_absent_is_still_reported_as_such(self):
+        def change(out):
+            (out / "terraform/lxc/flows/to/egress-2.yaml").unlink()
+            here = out / "terraform/lxc/flows/to/step-ca-2.yaml"
+            doc = yaml.safe_load(here.read_text())
+            doc["flows"].append({**doc["flows"][0], "id": "x", "from": "nobody", "service": "tcp/9"})
+            here.write_text(yaml.safe_dump(doc))
+        text = "\n".join(self.flows_after(change))
+        self.assertIn("flow record missing: step-ca-2 -> egress-2", text)
+        self.assertIn("flow record not in the spec: nobody -> step-ca-2", text)
+        self.assertNotIn("misfiled", text)
+
+    def test_the_packet_shows_how_to_add_a_record_to_another_guests_file(self):
+        text = packet.packet(1)
+        self.assertIn("### Adding a record to another guest's file", text)
+        self.assertIn("destination: <other hostname>", text)
+
     def test_writing_a_forbidden_name_as_a_key_is_not_reading_it(self):
         play = "terraform/lxc/ansible/playbooks/deploy-step-ca-2.yml"
 

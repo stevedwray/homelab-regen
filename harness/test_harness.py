@@ -94,6 +94,21 @@ class DryRun(unittest.TestCase):
         self.assertIn("Mistakes to avoid", str(server.seen[0]))
 
 
+    def test_each_rounds_output_is_kept(self):
+        if not TOOLS["claude"].binary.is_file():
+            self.skipTest("claude not installed")
+        server = standin.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with tempfile.TemporaryDirectory() as tmp:
+            args = argparse.Namespace(temperature=0.2, reply_cap=1000, limit=180, guide=None)
+            result = run.one_run(Path(tmp) / "r1", "standin", TOOLS["claude"], 12,
+                                 f"http://127.0.0.1:{server.server_port}", "dry-run-key", args)
+            kept = sorted(p.name for p in (Path(tmp) / "r1").glob("output-*"))
+            self.assertEqual(kept, [f"output-{n}" for n in range(1, len(result["rounds"]) + 1)])
+            first = Path(tmp) / "r1" / "output-1"
+            self.assertTrue(any(first.rglob("*.*")), "the first attempt's files are not in the copy")
+
     def test_loop_guard_reaches_the_model(self):
         if not TOOLS["claude"].binary.is_file():
             self.skipTest("claude not installed")

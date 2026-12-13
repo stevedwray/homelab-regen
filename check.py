@@ -217,6 +217,29 @@ def guests_entry(path: Path, value: dict) -> list[str]:
             for key, expected in want.items() if entry.get(key) != expected]
 
 
+def flow_documents(output: Path, hosts: set[str]):
+    """(destination, records) for every group of flow records in the output.
+
+    An addition to another guest's file is often written as a bare list, or without `destination:`; in `flows/to/` the
+    file name says which guest it is for, so those are read too.
+    """
+    for f in files(output):
+        if f.suffix not in (".yml", ".yaml"):
+            continue
+        doc = load_yaml(f)
+        guest_name = f.name.split(".")[0]
+        if f.parent.name == "to" and f.parent.parent.name == "flows" and guest_name in hosts:
+            if isinstance(doc, list) and any(isinstance(r, dict) and "from" in r for r in doc):
+                yield guest_name, doc
+                continue
+            if isinstance(doc, dict) and "destination" not in doc and isinstance(doc.get("flows"), list):
+                yield guest_name, doc["flows"]
+                continue
+        for mapping in walk(doc):
+            if "destination" in mapping and isinstance(mapping.get("flows"), list):
+                yield mapping["destination"], mapping["flows"]
+
+
 def flows(output: Path, service: str, host: str) -> list[str]:
     """Records into this guest, and records this guest causes in other guests' files, must be exactly flow_in/4."""
     ports = {(d, name): f"{proto}/{port}" for d, name, port, proto in
@@ -226,26 +249,33 @@ def flows(output: Path, service: str, host: str) -> list[str]:
     def key(destination, source, service_name):
         return destination, source, ports.get((destination, service_name), service_name)
 
-    expected = {key(hosts[d], source, name) for d, source, name in
+    # key -> the service name as written, for matching a record that was filed in the wrong place
+    expected = {key(hosts[d], source, name): name for d, source, name in
                 query("[D, F, N]", f"flow_in(D, F, N, _), (D == {service} ; F == '{host}')")}
-    got, ids, found = set(), [], []
-    for f in files(output):
-        if f.suffix not in (".yml", ".yaml"):
-            continue
-        for mapping in walk(load_yaml(f)):
-            if "destination" not in mapping or not isinstance(mapping.get("flows"), list):
-                continue
-            for record in (r for r in mapping["flows"] if isinstance(r, dict)):
-                name = record.get("service") or f"{record.get('protocol')}/{record.get('port')}"
-                got.add(key(mapping["destination"], record.get("from"), name))
-                ids.append(record.get("id"))
-                missing = [k for k in ("id", "why", "status", "trigger", "evidence") if not record.get(k)]
-                if missing:
-                    found.append(f"flow record {record.get('id')}: missing {', '.join(missing)}")
-                if record.get("status") not in (None, "proposed"):
-                    found.append(f"flow record {record.get('id')}: status must be proposed, got {record.get('status')}")
-    found += [f"flow record missing: {s} -> {d} {p}" for d, s, p in sorted(expected - got, key=str)]
-    found += [f"flow record not in the spec: {s} -> {d} {p}" for d, s, p in sorted(got - expected, key=str)]
+    got, ids, found = {}, [], []
+    for destination, records in flow_documents(output, set(hosts.values())):
+        for record in (r for r in records if isinstance(r, dict)):
+            name = record.get("service") or f"{record.get('protocol')}/{record.get('port')}"
+            got[key(destination, record.get("from"), name)] = name
+            ids.append(record.get("id"))
+            missing = [k for k in ("id", "why", "status", "trigger", "evidence") if not record.get(k)]
+            if missing:
+                found.append(f"flow record {record.get('id')}: missing {', '.join(missing)}")
+            if record.get("status") not in (None, "proposed"):
+                found.append(f"flow record {record.get('id')}: status must be proposed, got {record.get('status')}")
+    absent = sorted(expected.keys() - got.keys(), key=str)
+    extra = sorted(got.keys() - expected.keys(), key=str)
+    for wanted in list(absent):
+        d, s, p = wanted
+        # one mistake, not two: the right connection, under another guest or with its two ends swapped
+        match = next((e for e in extra if (got[e] == expected[wanted] or e[2] == p)
+                      and ((e[1] == s and e[0] != d) or (e[0] == s and e[1] == d))), None)
+        if match:
+            absent.remove(wanted)
+            extra.remove(match)
+            found.append(f"flow record misfiled: {s} -> {d} {p} (found as {match[1]} -> {match[0]} {match[2]})")
+    found += [f"flow record missing: {s} -> {d} {p}" for d, s, p in absent]
+    found += [f"flow record not in the spec: {s} -> {d} {p}" for d, s, p in extra]
     found += [f"flow record id used twice: {i}" for i in sorted({i for i in ids if i and ids.count(i) > 1})]
     return found
 
