@@ -123,6 +123,24 @@ class DryRun(unittest.TestCase):
         self.assertEqual(result["ended_turns"], 2, result)
         self.assertEqual([r["requests"] for r in result["rounds"]], [6, 6], result)
 
+    def test_fresh_recovery_starts_a_new_session_after_the_guard_ends_a_turn(self):
+        if not TOOLS["claude"].binary.is_file():
+            self.skipTest("claude not installed")
+        server = standin.start()
+        server.repeat = "ignore"
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with tempfile.TemporaryDirectory() as tmp:
+            args = argparse.Namespace(temperature=0.2, reply_cap=1000, limit=180, guide=None, loop_guard=True,
+                                      fresh_recovery=True)
+            result = run.one_run(Path(tmp) / "r1", "standin", TOOLS["claude"], 12,
+                                 f"http://127.0.0.1:{server.server_port}", "dry-run-key", args)
+        self.assertEqual([r["kind"] for r in result["rounds"]], ["first", "recovery", "recovery"], result)
+        self.assertEqual([r["ended_by_guard"] for r in result["rounds"]], [True, True, True], result)
+        opening = [r["messages"] for r in server.seen if "earlier attempt" in str(r["messages"])
+                   and not any(m["role"] == "assistant" for m in r["messages"])]
+        self.assertTrue(opening, "no recovery request without history")
+
 
 class LoopGuard(unittest.TestCase):
     def setUp(self):
