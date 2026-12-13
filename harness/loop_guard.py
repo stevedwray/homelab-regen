@@ -1,34 +1,84 @@
 #!/usr/bin/env python3
-"""Claude Code PreToolUse hook: refuse a tool call that has already run several times with no new file change.
+"""Claude Code hook that gets a stuck local model out of a loop.
 
-Local models can get stuck repeating one command until the time limit, and sampling settings do not get them out
-(docs/model-testing.md). Exit code 2 blocks the call and gives the model the text on stderr.
+Two kinds were seen (docs/model-testing.md): one command repeated exactly, and hundreds of slightly different probes
+with nothing written. A refusal alone does not always work (one run ignored it 560 times), so after a warning the
+hook ends the turn. Register it for PreToolUse and UserPromptSubmit; a new prompt starts the counts again.
 """
+import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
 ALLOWED = 3          # identical calls let through before the next one is refused
-MESSAGE = ("Blocked: you have already run this exact command several times and the result is the same every time. "
-           "Do not run it again. Use what you already have and do the next step of the task.")
+REFUSALS = 3         # refused repeats before the turn is ended
+WARN, STOP = 45, 70  # calls with no change to the output folder; successful runs mostly stayed under 40
+
+REPEATED = ("Blocked: you have already run this exact command several times and the result is the same every time. "
+            "Do not run it again. Use what you already have and do the next step of the task.")
+STALLED = (f"Blocked: {WARN} tool calls have passed without any change to the files in output/. Stop investigating. "
+           "Write what you have now, and record anything you are unsure of in GAPS.md.")
+ENDED = "The loop guard ended this turn: the same work was being repeated with no progress."
+
+
+def output_signature():
+    """A hash of the output folder's contents, or None where there is no such folder (the stall rule is then off)."""
+    folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".") / "output"
+    if not folder.is_dir():
+        return None
+    digest = hashlib.sha256()
+    for path in sorted(folder.rglob("*")):
+        if path.is_file() and not path.is_symlink():
+            digest.update(f"{path.relative_to(folder)}\0".encode() + hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def end_turn(state: dict):
+    state["stops"] += 1
+    print(json.dumps({"continue": False, "stopReason": ENDED, "hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": ENDED}}))
 
 
 def main() -> int:
     call = json.load(sys.stdin)
-    given = dict(call.get("tool_input") or {})
-    given.pop("description", None)          # different wording does not make it a different call
-    key = call.get("tool_name", "") + json.dumps(given, sort_keys=True)
     path = Path(__file__).with_name("loop-guard.json")
-    state = json.loads(path.read_text()) if path.is_file() else {"counts": {}, "blocked": 0}
+    state = json.loads(path.read_text()) if path.is_file() else {"blocked": 0, "stops": 0}
+    fresh = {"counts": {}, "since": 0, "refusals": 0, "signature": output_signature()}
+    if call.get("hook_event_name") == "UserPromptSubmit" or "counts" not in state:
+        state.update(fresh)
+        if call.get("hook_event_name") == "UserPromptSubmit":
+            path.write_text(json.dumps(state))
+            return 0
+    elif fresh["signature"] != state["signature"]:
+        state.update(fresh)                      # the output changed: that is progress
+
+    given = dict(call.get("tool_input") or {})
+    given.pop("description", None)               # different wording does not make it a different call
+    key = call.get("tool_name", "") + json.dumps(given, sort_keys=True)
     if call.get("tool_name") in ("Write", "Edit") and key not in state["counts"]:
-        state["counts"] = {}                # a new file change: running the same check again is reasonable
+        state["counts"] = {}                     # a new file change: running the same check again is reasonable
     state["counts"][key] = state["counts"].get(key, 0) + 1
-    refuse = state["counts"][key] > ALLOWED
-    state["blocked"] += refuse
+    state["since"] += 1
+    stalled = state["signature"] is not None
+
+    code = 0
+    if state["counts"][key] > ALLOWED:
+        state["blocked"] += 1
+        state["refusals"] += 1
+        if state["refusals"] >= REFUSALS:
+            end_turn(state)
+        else:
+            print(REPEATED, file=sys.stderr)
+            code = 2
+    elif stalled and state["since"] >= STOP:
+        end_turn(state)
+    elif stalled and state["since"] == WARN:
+        state["blocked"] += 1
+        print(STALLED, file=sys.stderr)
+        code = 2
     path.write_text(json.dumps(state))
-    if refuse:
-        print(MESSAGE, file=sys.stderr)
-    return 2 if refuse else 0
+    return code
 
 
 if __name__ == "__main__":

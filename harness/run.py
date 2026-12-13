@@ -70,8 +70,10 @@ def add_loop_guard(home: Path):
     shutil.copyfile(REPO / "harness/loop_guard.py", folder / "loop_guard.py")
     path = folder / "settings.json"
     settings_ = json.loads(path.read_text()) if path.is_file() else {}
-    settings_.setdefault("hooks", {})["PreToolUse"] = [{"matcher": "*", "hooks": [
-        {"type": "command", "command": f"python3 {sandbox.HOME}/.claude/loop_guard.py"}]}]
+    command = {"type": "command", "command": f"python3 {sandbox.HOME}/.claude/loop_guard.py"}
+    hooks = settings_.setdefault("hooks", {})
+    hooks["PreToolUse"] = [{"matcher": "*", "hooks": [command]}]
+    hooks["UserPromptSubmit"] = [{"hooks": [command]}]
     path.write_text(json.dumps(settings_))
 
 
@@ -184,7 +186,8 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
     result["stray"] = stray(workspace, task)
     if guard:
         state = run_dir / "home/.claude/loop-guard.json"
-        result["blocked_calls"] = json.loads(state.read_text())["blocked"] if state.is_file() else 0
+        counted = json.loads(state.read_text()) if state.is_file() else {}
+        result["blocked_calls"], result["ended_turns"] = counted.get("blocked", 0), counted.get("stops", 0)
     result["gaps_file"] = (output / "GAPS.md").is_file()
     result["files"] = sum(f.is_file() for f in output.rglob("*"))
     partial = run_dir / "result.json.part"

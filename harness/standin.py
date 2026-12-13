@@ -26,7 +26,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         answered = any(m["role"] == "assistant" for m in messages[start:])
         call = "Write" in tools and not answered
         if getattr(self.server, "repeat", False) and "Bash" in tools:
-            return self.reply(request, None if "Blocked:" in json.dumps(messages) or len(self.server.seen) > 30 else
+            return self.reply(request, None if (self.server.repeat != "ignore" and "Blocked:" in json.dumps(messages)) or len(self.server.seen) > 30 else
                               {"type": "tool_use", "id": f"toolu_r{len(self.server.seen)}", "name": "Bash", "input": {"command": "echo again"}})
         block = ({"type": "tool_use", "id": "toolu_1", "name": "Write", "input": {"file_path": path, "content": "stand-in\n"}}
                  if call else {"type": "text", "text": "done"})

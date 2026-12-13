@@ -641,3 +641,19 @@ next step" gave exact or near-exact repeats on the next step of 6 of 56 after th
 effect on whole runs.
 
 **The builder-guide sweep was stopped** at 6 of 18 runs: no consistent gain on first attempts in those six.
+
+### Loop guard, first version (stopped at 8 of 18 runs)
+
+Blocking a repeated call was not enough. Task 9 r2 was refused 560 times and sent the same `grep` every time: the
+one-step replay above overstated the effect. Three other runs timed out in loops the guard could not see, hundreds of
+slightly different probe files with the output untouched.
+
+The guard now ends the turn after three refused repeats, and watches the contents of `output/`: a warning after 45 calls
+with no change and the end of the turn after 70. Among 27 earlier Qwen4 runs that finished, 24 never went more than 39
+calls without writing output; the other three went 155, 392 and 844. All 8 that timed out went at least 170 (counted
+from Write/Edit calls in the transcripts, which is close to but not the same as what the guard sees). Not yet tried on
+the model: whether the fix round recovers after an ended turn.
+
+**Checker format problem.** Some "flow record missing" failures are records the model wrote as a bare list, without
+`destination:` and `flows:`, which `check.py` ignores. On first attempts 91 records were reported missing; 20 of them are
+in the final files in that form. The packet does not say what an addition to another guest's file must look like.

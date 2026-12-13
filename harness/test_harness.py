@@ -108,22 +108,62 @@ class DryRun(unittest.TestCase):
         self.assertGreaterEqual(result["blocked_calls"], 1, result)
         self.assertIn("Blocked: you have already run", str(server.seen[-1]["messages"]))
 
+    def test_loop_guard_ends_a_turn_that_ignores_it_and_the_fix_round_still_runs(self):
+        if not TOOLS["claude"].binary.is_file():
+            self.skipTest("claude not installed")
+        server = standin.start()
+        server.repeat = "ignore"
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with tempfile.TemporaryDirectory() as tmp:
+            args = argparse.Namespace(temperature=0.2, reply_cap=1000, limit=180, guide=None, loop_guard=True)
+            result = run.one_run(Path(tmp) / "r1", "standin", TOOLS["claude"], 12,
+                                 f"http://127.0.0.1:{server.server_port}", "dry-run-key", args)
+        self.assertEqual(result["status"], "done", result)
+        self.assertEqual(result["ended_turns"], 2, result)
+        self.assertEqual([r["requests"] for r in result["rounds"]], [6, 6], result)
+
 
 class LoopGuard(unittest.TestCase):
-    def test_refuses_the_fourth_identical_call_until_a_file_changes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            script = shutil.copy(Path(__file__).resolve().parent / "loop_guard.py", tmp)
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.script = shutil.copy(Path(__file__).resolve().parent / "loop_guard.py", self.tmp.name)
+        self.project = Path(self.tmp.name) / "project"
+        self.project.mkdir()
 
-            def code(name, **given):
-                return subprocess.run([sys.executable, script], input=json.dumps({"tool_name": name, "tool_input": given}),
-                                      capture_output=True, text=True).returncode
+    def hook(self, event="PreToolUse", tool="Bash", **given):
+        run_ = subprocess.run([sys.executable, self.script], capture_output=True, text=True,
+                              input=json.dumps({"hook_event_name": event, "tool_name": tool, "tool_input": given}),
+                              env={"CLAUDE_PROJECT_DIR": str(self.project), "PATH": "/usr/bin"})
+        if '"continue": false' in run_.stdout:
+            return "end"
+        return {0: "run", 2: "block"}[run_.returncode]
 
-            self.assertEqual([code("Bash", command="ls", description=str(n)) for n in range(4)], [0, 0, 0, 2])
-            self.assertEqual(code("Bash", command="ls -l"), 0)
-            self.assertEqual(code("Write", file_path="a", content="1"), 0)
-            self.assertEqual(code("Bash", command="ls"), 0)
-            # writing the same content again is not a change, and is itself refused in the end
-            self.assertEqual([code("Write", file_path="a", content="1") for n in range(3)], [0, 0, 2])
+    def test_identical_calls_are_blocked_then_the_turn_is_ended(self):
+        got = [self.hook(command="ls", description=str(n)) for n in range(6)]
+        self.assertEqual(got, ["run", "run", "run", "block", "block", "end"])
+        self.assertEqual(self.hook(command="ls -l"), "run")
+        self.assertEqual(self.hook("UserPromptSubmit"), "run")
+        self.assertEqual(self.hook(command="ls"), "run")
+
+    def test_a_new_file_change_allows_the_same_check_again(self):
+        for n in range(3):
+            self.hook(command="ls")
+        self.assertEqual(self.hook(tool="Write", file_path="a", content="1"), "run")
+        self.assertEqual(self.hook(command="ls"), "run")
+
+    def test_varied_calls_with_no_output_change_are_warned_then_ended(self):
+        (self.project / "output").mkdir()
+        got = [self.hook(command=f"probe {n}") for n in range(70)]
+        self.assertEqual((got[:44], got[44], got[45:69], got[69]), (["run"] * 44, "block", ["run"] * 24, "end"))
+
+    def test_a_change_to_the_output_restarts_the_stall_count(self):
+        (self.project / "output").mkdir()
+        for n in range(44):
+            self.hook(command=f"probe {n}")
+        (self.project / "output" / "a").write_text("1")
+        self.assertEqual({self.hook(command=f"more {n}") for n in range(40)}, {"run"})
 
 
 class Baseline(unittest.TestCase):
