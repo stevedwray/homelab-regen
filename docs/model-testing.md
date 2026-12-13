@@ -677,3 +677,32 @@ Five of six runs ended with no FAIL lines and none timed out (no hook: 12 of 18 
 to call that a difference, and the guard acted in only two of them. Task 3 shows that a run can finish cleanly after the
 guard has ended a turn. First attempts are no better with the guard, as expected: it stops loops, it does not improve the
 answer. The `+2` on task 1 are extra checks that the older runs did not have.
+
+## Flash-Next on Gufo, harder tasks (overnight 2026-12-13/14)
+
+Qwen 3.8 Flash Next Q4 on Gufo, Claude Code, thinking off, tasks 3, 5, 9, 13 three times each, with the loop guard and
+fresh-session recovery available. Neither was ever needed: no call was blocked, no turn ended, no timeouts.
+Results in `~/homelab-model-tests/night/`.
+
+FAIL lines after the fix round, per run (a `T` is a run that hit the time limit):
+
+| Task | Flash Next Q4, Gufo (this run) | Coder-Next Q8 (earlier) | Qwen4 Q8 (earlier) |
+|---|---|---|---|
+| 3 | 0, 0, 8 | 0, 7, 7 | 8, 0, 8 |
+| 5 | 0, 5, 0 | 2, 0, 0 | 8T, 17T, 0 |
+| 9 | 4, 0, 4 | 11, 9, 3 | 0, 0, 1 |
+| 13 | 0, 0, 0 | 0, 0, 0 | 1T, 0, 1T |
+| Runs with no FAIL | 8 of 12 | 6 of 12 | 5 of 12 |
+| Total FAIL lines | 21 | 39 | 44 |
+| Timeouts | 0 | 0 | 4 |
+| Minutes per run | 8-27 | 6-39 | 10-71 |
+
+The earlier columns are from other days, with no guard and llama.cpp without the presence penalty, so this is not a
+controlled comparison. Task 13 r3 also has 2 findings from the extra checks (two variables the packet never names).
+
+Remaining failures looked at:
+
+- Task 9 r1: all four "missing" records are in the files, written as a bare list (the checker format problem above).
+- Task 9 r3: the same four records really are missing.
+- Task 3 r3: records filed under the new guest as destination instead of the guests it connects to.
+- Task 5 r2: reads variables the packet forbids.
