@@ -203,6 +203,8 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
                     result["status"] = "error"
                 else:
                     result["status"] = "done"
+                if number >= getattr(args, "max_rounds", number + 1):
+                    break
                 if result["status"] == "error" or not info["fail"] or (result["status"] == "timeout" and not fresh_recovery):
                     break
                 fails = "\n".join(f"FAIL {line}" for line in info["fail"])

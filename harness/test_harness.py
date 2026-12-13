@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import repair
 import run
 import sandbox
 import standin
@@ -108,6 +109,27 @@ class DryRun(unittest.TestCase):
             self.assertEqual(kept, [f"output-{n}" for n in range(1, len(result["rounds"]) + 1)])
             first = Path(tmp) / "r1" / "output-1"
             self.assertTrue(any(first.rglob("*.*")), "the first attempt's files are not in the copy")
+
+    def test_a_first_attempt_is_built_and_then_repaired_from_an_identical_copy(self):
+        if not TOOLS["claude"].binary.is_file():
+            self.skipTest("claude not installed")
+        server = standin.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}"
+        with tempfile.TemporaryDirectory() as tmp:
+            args = argparse.Namespace(temperature=0.2, reply_cap=1000, limit=180, guide=None, max_rounds=1)
+            draft = Path(tmp) / "drafts" / "standin" / "task-12-r1"
+            built = run.one_run(draft, "standin", TOOLS["claude"], 12, url, "dry-run-key", args)
+            self.assertEqual(len(built["rounds"]), 1, "a draft gets no fix round")
+            kept = repair.hashes(draft / "ws" / "output")
+            done = repair.repair(draft, Path(tmp) / "repairs" / "standin" / "standin" / draft.name, "standin", url,
+                                 "dry-run-key", {"temperature": 0.2, "max_tokens": 1000}, 180)
+            self.assertEqual(repair.hashes(draft / "ws" / "output"), kept, "the draft was changed")
+            self.assertEqual(done["before"], built["rounds"][0]["fail"])
+            self.assertGreater(done["round"]["requests"], 0)
+            self.assertIn("| standin | all drafts | 1 |", repair.report(Path(tmp)))
+        self.assertTrue(any("Another builder wrote" in str(r["messages"]) for r in server.seen))
 
     def test_loop_guard_reaches_the_model(self):
         if not TOOLS["claude"].binary.is_file():
