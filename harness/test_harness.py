@@ -123,6 +123,24 @@ class DryRun(unittest.TestCase):
         self.assertEqual(result["ended_turns"], 2, result)
         self.assertEqual([r["requests"] for r in result["rounds"]], [6, 6], result)
 
+    def test_fresh_recovery_starts_a_new_session_after_the_guard_ends_a_turn(self):
+        if not TOOLS["claude"].binary.is_file():
+            self.skipTest("claude not installed")
+        server = standin.start()
+        server.repeat = "ignore"
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with tempfile.TemporaryDirectory() as tmp:
+            args = argparse.Namespace(temperature=0.2, reply_cap=1000, limit=180, guide=None, loop_guard=True,
+                                      fresh_recovery=True)
+            result = run.one_run(Path(tmp) / "r1", "standin", TOOLS["claude"], 12,
+                                 f"http://127.0.0.1:{server.server_port}", "dry-run-key", args)
+        self.assertEqual([r["kind"] for r in result["rounds"]], ["first", "recovery", "recovery"], result)
+        self.assertEqual([r["ended_by_guard"] for r in result["rounds"]], [True, True, True], result)
+        opening = [r["messages"] for r in server.seen if "earlier attempt" in str(r["messages"])
+                   and not any(m["role"] == "assistant" for m in r["messages"])]
+        self.assertTrue(opening, "no recovery request without history")
+
 
 class LoopGuard(unittest.TestCase):
     def setUp(self):
@@ -157,6 +175,28 @@ class LoopGuard(unittest.TestCase):
         (self.project / "output").mkdir()
         got = [self.hook(command=f"probe {n}") for n in range(70)]
         self.assertEqual((got[:44], got[44], got[45:69], got[69]), (["run"] * 44, "block", ["run"] * 24, "end"))
+
+    def test_calls_made_at_the_same_time_do_not_garble_the_counts(self):
+        (self.project / "output").mkdir()
+        (self.project / "output" / "big").write_bytes(b"x" * 3_000_000)   # widens the gap between read and write
+        env = {"CLAUDE_PROJECT_DIR": str(self.project), "PATH": "/usr/bin"}
+        running = []
+        for n in range(30):
+            process = subprocess.Popen([sys.executable, self.script], stdin=subprocess.PIPE, env=env, text=True,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            process.stdin.write(json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
+                                            "tool_input": {"command": f"probe {n}"}}))
+            running.append(process)
+        for process in running:
+            process.stdin.close()
+        self.assertEqual({process.wait() for process in running}, {0})
+        state = json.loads((Path(self.tmp.name) / "loop-guard.json").read_text())
+        self.assertEqual((state["since"], len(state["counts"])), (30, 30))
+
+    def test_a_garbled_state_file_does_not_switch_the_guard_off(self):
+        (Path(self.tmp.name) / "loop-guard.json").write_text('{"blocked": 0}tail')
+        got = [self.hook(command="ls") for _ in range(4)]
+        self.assertEqual(got, ["run", "run", "run", "block"])
 
     def test_a_change_to_the_output_restarts_the_stall_count(self):
         (self.project / "output").mkdir()

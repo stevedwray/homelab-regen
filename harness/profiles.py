@@ -17,6 +17,13 @@ PROFILES = {
         "max_tokens": 32768,
         "chat_template_kwargs": {"enable_thinking": False, "reasoning_effort": "off"},
     },
+    # "qwen4-nothink" with the settings llama.cpp's /v1/messages route drops also sent in extra_params, which it merges in
+    # (checked on the build of 2026-12-06 by reading /slots).
+    "qwen4-nothink-sent": {
+        "temperature": 0.7, "top_p": 0.8, "top_k": 20, "max_tokens": 32768,
+        "chat_template_kwargs": {"enable_thinking": False, "reasoning_effort": "off"},
+        "extra_params": {"presence_penalty": 1.5, "min_p": 0.0, "repeat_penalty": 1.0},
+    },
     # Qwen3.8-Flash-Next, sampling presets from the model card (as mirrored on interfaze.ai; the official card was not
     # reachable). It thinks by default; enable_thinking false turns thinking off (checked on the Framework server, upstream
     # build, 2026-12-11). reasoning_effort "off" is rejected by this model's template, so it is not sent.

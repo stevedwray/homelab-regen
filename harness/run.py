@@ -134,6 +134,21 @@ def invoke(tool, run_dir: Path, socket_dir: Path, model: str, prompt: str, again
     return {"exit": status, "seconds": round(time.monotonic() - started)}
 
 
+def guard_counts(home: Path) -> dict:
+    state = home / ".claude/loop-guard.json"
+    try:
+        return json.loads(state.read_text())
+    except (OSError, ValueError):                # a damaged count file must not end a sweep
+        return {}
+
+
+def recovery_prompt(task: int, fails: str) -> str:
+    return (f"Read PACKET.md. An earlier attempt at this task was stopped before it finished. Its files are in "
+            f"output/task-{task:02d}/: keep what is right, finish what is missing, and record anything you are unsure of "
+            f"in GAPS.md. Write only inside output/task-{task:02d}/."
+            + (f"\n\nA check of those files reported:\n{fails}" if fails else ""))
+
+
 def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, args) -> dict:
     run_dir.mkdir(parents=True)
     workspace = run_dir / "ws"
@@ -164,29 +179,43 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
         proxy = Proxy(f"{socket_dir}/model.sock", server, key, sampling).start()
         try:
             prompt = f"Read PACKET.md and do the task. Write only inside output/task-{task:02d}/."
-            for number in (1, 2):
+            fresh_recovery = getattr(args, "fresh_recovery", False) and tool.name == "claude"
+            kind, limit_rounds, stops = "first", 2, 0
+            number = 0
+            while number < limit_rounds:
+                number += 1
                 before = dict(proxy.stats)
-                info = invoke(tool, run_dir, Path(socket_dir), model, prompt, number == 2, args.limit,
+                info = invoke(tool, run_dir, Path(socket_dir), model, prompt, kind == "fix", args.limit,
                               run_dir / f"tool-{number}.log")
                 info.update({k: proxy.stats[k] - before[k] for k in before})
                 result["removed"] += sanitise(workspace)
                 info.update(check(output, task, run_dir / f"check-{number}.txt", packet, getattr(args, "target", None)))
+                now = guard_counts(run_dir / "home") if guard else {}
+                info["kind"], info["ended_by_guard"] = kind, now.get("stops", 0) > stops
+                stops = now.get("stops", 0)
                 result["rounds"].append(info)
+                looped = info["ended_by_guard"] or info["exit"] is None
                 if info["exit"] is None:
                     result["status"] = "timeout"
                 elif info["exit"] != 0 or info["requests"] == 0 or info["errors"] >= info["requests"]:
                     result["status"] = "error"
-                if result["status"] != "done" or not info["fail"]:
+                else:
+                    result["status"] = "done"
+                if result["status"] == "error" or not info["fail"] or (result["status"] == "timeout" and not fresh_recovery):
                     break
-                prompt = (f"The check of output/task-{task:02d}/ reported these failures. Fix them. Write only inside "
-                          f"output/task-{task:02d}/.\n\n" + "\n".join(f"FAIL {line}" for line in info["fail"]))
+                fails = "\n".join(f"FAIL {line}" for line in info["fail"])
+                if fresh_recovery and looped:
+                    # a new session: the loop history stays behind, the files carry the work over
+                    kind, limit_rounds, prompt = "recovery", 3, recovery_prompt(task, fails)
+                else:
+                    kind, prompt = "fix", (f"The check of output/task-{task:02d}/ reported these failures. Fix them. "
+                                           f"Write only inside output/task-{task:02d}/.\n\n" + fails)
         finally:
             proxy.shutdown()
             proxy.server_close()
     result["stray"] = stray(workspace, task)
     if guard:
-        state = run_dir / "home/.claude/loop-guard.json"
-        counted = json.loads(state.read_text()) if state.is_file() else {}
+        counted = guard_counts(run_dir / "home")
         result["blocked_calls"], result["ended_turns"] = counted.get("blocked", 0), counted.get("stops", 0)
     result["gaps_file"] = (output / "GAPS.md").is_file()
     result["files"] = sum(f.is_file() for f in output.rglob("*"))
@@ -261,6 +290,8 @@ def main() -> int:
     parser.add_argument("--guide", type=Path, help="put this file in the workspace as CLAUDE.md (kept as a separate result set)")
     parser.add_argument("--loop-guard", action="store_true",
                         help="Claude Code only: refuse a call repeated too often (kept as a separate result set)")
+    parser.add_argument("--fresh-recovery", action="store_true",
+                        help="Claude Code only: after a loop (guard ended the turn, or time limit) continue in a new session")
     parser.add_argument("--retry-failed", action="store_true", help="redo runs recorded as error or timeout")
     args = parser.parse_args()
     results = args.results.expanduser().resolve()
@@ -283,7 +314,8 @@ def main() -> int:
                 for task in args.tasks:
                     run_dir = results / "runs" / re.sub(r"[^\w.-]", "_", model + (f"__{args.profile}" if args.profile else "")
                                                             + (f"__{args.guide.stem}" if args.guide else "")
-                                                            + ("__guard" if args.loop_guard else "")) / tool / f"task-{task:02d}" / f"r{repeat}"
+                                                            + ("__guard" if args.loop_guard else "")
+                                                            + ("__fresh" if args.fresh_recovery else "")) / tool / f"task-{task:02d}" / f"r{repeat}"
                     done = run_dir / "result.json"
                     if done.is_file() and not (args.retry_failed and json.loads(done.read_text())["status"] != "done"):
                         continue
