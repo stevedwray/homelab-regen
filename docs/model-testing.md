@@ -657,3 +657,23 @@ the model: whether the fix round recovers after an ended turn.
 **Checker format problem.** Some "flow record missing" failures are records the model wrote as a bare list, without
 `destination:` and `flows:`, which `check.py` ignores. On first attempts 91 records were reported missing; 20 of them are
 in the final files in that form. The packet does not say what an addition to another guest's file must look like.
+
+### Loop guard, second version: one round (2026-12-13)
+
+Qwen4, Claude Code, thinking off, tasks 1, 7, 9, 3, 5, 12 once each, first attempt plus one fix round (`--continue`).
+Results in `~/homelab-model-tests/guard2/`. As in all earlier Claude Code runs on llama.cpp, the presence penalty was
+not reaching the server.
+
+| Task | First attempt | After fix round | Minutes | Guard | No hook, three runs, after fix round |
+|---|---|---|---|---|---|
+| 1 | 8 (+2) | 4 (+2) | 29 | none | 2, 0, 0 |
+| 3 | 6 | 0 | 29 | 6 calls blocked, turn ended twice | 8, 0, 8 |
+| 5 | 2 | 0 | 28 | none | 8 (timeout), 17 (timeout), 0 |
+| 7 | 2 | 0 | 21 | none | 0, 0, 0 |
+| 9 | 9 | 0 | 28 | none | 0, 0, 1 |
+| 12 | 1 | 0 | 20 | 1 call blocked | 0, 0, 0 |
+
+Five of six runs ended with no FAIL lines and none timed out (no hook: 12 of 18 clean, 2 timeouts). Six runs are too few
+to call that a difference, and the guard acted in only two of them. Task 3 shows that a run can finish cleanly after the
+guard has ended a turn. First attempts are no better with the guard, as expected: it stops loops, it does not improve the
+answer. The `+2` on task 1 are extra checks that the older runs did not have.
