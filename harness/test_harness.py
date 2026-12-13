@@ -176,6 +176,28 @@ class LoopGuard(unittest.TestCase):
         got = [self.hook(command=f"probe {n}") for n in range(70)]
         self.assertEqual((got[:44], got[44], got[45:69], got[69]), (["run"] * 44, "block", ["run"] * 24, "end"))
 
+    def test_calls_made_at_the_same_time_do_not_garble_the_counts(self):
+        (self.project / "output").mkdir()
+        (self.project / "output" / "big").write_bytes(b"x" * 3_000_000)   # widens the gap between read and write
+        env = {"CLAUDE_PROJECT_DIR": str(self.project), "PATH": "/usr/bin"}
+        running = []
+        for n in range(30):
+            process = subprocess.Popen([sys.executable, self.script], stdin=subprocess.PIPE, env=env, text=True,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            process.stdin.write(json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash",
+                                            "tool_input": {"command": f"probe {n}"}}))
+            running.append(process)
+        for process in running:
+            process.stdin.close()
+        self.assertEqual({process.wait() for process in running}, {0})
+        state = json.loads((Path(self.tmp.name) / "loop-guard.json").read_text())
+        self.assertEqual((state["since"], len(state["counts"])), (30, 30))
+
+    def test_a_garbled_state_file_does_not_switch_the_guard_off(self):
+        (Path(self.tmp.name) / "loop-guard.json").write_text('{"blocked": 0}tail')
+        got = [self.hook(command="ls") for _ in range(4)]
+        self.assertEqual(got, ["run", "run", "run", "block"])
+
     def test_a_change_to_the_output_restarts_the_stall_count(self):
         (self.project / "output").mkdir()
         for n in range(44):

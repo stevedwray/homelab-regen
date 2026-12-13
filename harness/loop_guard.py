@@ -5,6 +5,7 @@ Two kinds were seen (docs/model-testing.md): one command repeated exactly, and h
 with nothing written. A refusal alone does not always work (one run ignored it 560 times), so after a warning the
 hook ends the turn. Register it for PreToolUse and UserPromptSubmit; a new prompt starts the counts again.
 """
+import fcntl
 import hashlib
 import json
 import os
@@ -40,10 +41,23 @@ def end_turn(state: dict):
         "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": ENDED}}))
 
 
+def load(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):                # none yet, or damaged: count again rather than fail every call
+        return {"blocked": 0, "stops": 0}
+
+
 def main() -> int:
     call = json.load(sys.stdin)
     path = Path(__file__).with_name("loop-guard.json")
-    state = json.loads(path.read_text()) if path.is_file() else {"blocked": 0, "stops": 0}
+    with path.with_suffix(".lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)         # tool calls made together run this hook at the same time
+        return judge(call, path)
+
+
+def judge(call: dict, path: Path) -> int:
+    state = load(path)
     fresh = {"counts": {}, "since": 0, "refusals": 0, "signature": output_signature()}
     if call.get("hook_event_name") == "UserPromptSubmit" or "counts" not in state:
         state.update(fresh)

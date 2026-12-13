@@ -136,7 +136,10 @@ def invoke(tool, run_dir: Path, socket_dir: Path, model: str, prompt: str, again
 
 def guard_counts(home: Path) -> dict:
     state = home / ".claude/loop-guard.json"
-    return json.loads(state.read_text()) if state.is_file() else {}
+    try:
+        return json.loads(state.read_text())
+    except (OSError, ValueError):                # a damaged count file must not end a sweep
+        return {}
 
 
 def recovery_prompt(task: int, fails: str) -> str:
