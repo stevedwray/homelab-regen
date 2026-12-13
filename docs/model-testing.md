@@ -706,3 +706,21 @@ Remaining failures looked at:
 - Task 9 r3: the same four records really are missing.
 - Task 3 r3: records filed under the new guest as destination instead of the guests it connects to.
 - Task 5 r2: reads variables the packet forbids.
+
+## Fresh-session recovery of unfinished runs (overnight 2026-12-14)
+
+Four earlier Qwen4 runs that had hit the time limit, each given one new Claude Code session over its unfinished files,
+with the checker's FAIL lines, the loop guard, and the corrected sampling (`qwen4-nothink-sent`, confirmed by reading
+`/slots` on the server: presence penalty 1.5, min-p 0). `harness/recover.py`, results in
+`~/homelab-model-tests/night/recover/`.
+
+| Run that timed out | FAIL before | FAIL after | Files before / after | Minutes |
+|---|---|---|---|---|
+| Task 1 r2 (guard v1) | 7 | 2 | 18 / 18 | 9 |
+| Task 5 r1 (guard v1) | 5 | 0 | 11 / 24 | 23 |
+| Task 5 r1 (no guard) | 8 | 9 | 18 / 18 | 7 |
+| Task 3 r1 (guard v1) | 21 | 7 | 0 / 16 | 8 |
+
+All four sessions ended normally, with no blocked call or ended turn. Three improved and one got slightly worse. A new
+session is not held by the loop that stopped the old one. Four trials say nothing about how often, and both the sampling
+and the session changed at once, so their effects are not separated.
