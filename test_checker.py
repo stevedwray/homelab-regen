@@ -65,6 +65,13 @@ class Authentik(unittest.TestCase):
         report = assess(9, authentik(ENV, SERVER, "POSTGRES_PASSWORD: ${AUTHENTIK_2_POSTGRES_PASSWORD}"))
         self.assertIn("AUTHENTIK_2_POSTGRES_PASSWORD", " ".join(found(report, "compose variables")))
 
+    def test_a_compose_template_with_a_long_comment_is_still_read(self):   # Qwen4, first task 9 draft
+        compose = ("{# a template comment\n   over: [two lines #}\nservices:\n  server:\n"
+                   "    image: ghcr.io/goauthentik/server:2026.8.5\n    environment:\n"
+                   + "".join(f"      {l}\n" for l in SERVER.split("\n")))
+        files = {"terraform/lxc/ansible/playbooks/docker-compose.yml.j2": compose}
+        self.assertNotEqual(assess(9, files).checks["container settings"]["status"], "untested")   # it was read
+
     def test_a_name_assembled_from_parts_is_read_as_the_name(self):
         head = "    key: \"{{ 'AUTHENTIK_' ~ 'SECRET_KEY' }}\"\n"
         server = SERVER.replace("AUTHENTIK_SECRET_KEY: ", "{{ key }}: ")

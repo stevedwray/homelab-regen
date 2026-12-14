@@ -188,7 +188,9 @@ def compose_files(artifacts) -> list[tuple[str, str, dict | None]]:
     for where, _, content in artifacts:
         if not re.search(r"^services:\s*$", content, re.M):
             continue
-        plain = "\n".join(l for l in content.splitlines() if not l.strip().startswith("{%"))
+        # template comments can span lines and statement lines are not YAML
+        plain = "\n".join(l for l in re.sub(r"\{#.*?#\}", "", content, flags=re.S).splitlines()
+                          if not l.strip().startswith("{%"))
         try:
             doc = yaml.safe_load(re.sub(r"\{\{.*?\}\}", "JINJA", plain))
         except yaml.YAMLError:
