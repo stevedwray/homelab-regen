@@ -35,7 +35,9 @@ DEFAULT_RESULTS = Path.home() / "homelab-model-tests"
 # ---------------- model server ----------------
 
 def ssh(host: str, script: str, timeout: int) -> str:
-    run = subprocess.run(["ssh", host, script], capture_output=True, text=True, timeout=timeout)
+    """Run script on the model host. Host "local": the harness is on that machine, so no ssh."""
+    argv = ["bash", "-c", script] if host == "local" else ["ssh", host, script]
+    run = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
     if run.returncode:
         raise SystemExit(f"ssh to the model host failed: {run.stderr.strip()[:300]}")
     return run.stdout

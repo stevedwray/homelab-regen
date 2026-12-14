@@ -14,7 +14,7 @@ def command(workspace: Path, home: Path, socket_dir: Path, argv: list[str], extr
     cmd = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
            "--ro-bind", "/usr", "/usr",
            "--symlink", "usr/bin", "/bin", "--symlink", "usr/bin", "/sbin",
-           "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib", "/lib64"]
+           "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64"]
     for path in ("/etc/ssl", "/etc/ca-certificates", "/etc/ld.so.cache", "/etc/alternatives"):
         cmd += ["--ro-bind-try", path, path]
     cmd += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",

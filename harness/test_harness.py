@@ -19,6 +19,11 @@ from tools import TOOLS
 
 
 @unittest.skipUnless(shutil.which("bwrap"), "bwrap not installed")
+class ModelHost(unittest.TestCase):
+    def test_local_host_runs_without_ssh(self):
+        self.assertEqual(run.ssh("local", "echo $((2 + 3))", 10), "5\n")
+
+
 class Sandbox(unittest.TestCase):
     def inside(self, script: str) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as tmp:
