@@ -33,7 +33,7 @@ Version 1 of the checker and packet stays on `task/scoring-2026-12-14`; recorded
    nothing. Both are now findings.
 4. **Part of this is the packet's fault.** Version 1 gave the proxy and no_proxy values as literal addresses and
    named no variable for them, and gave service tasks no "never write these literals" line.
-5. **Playbooks are 50-80% of a model's output and are the part nothing verifies.** The checker establishes that names
+5. **Playbooks are 40-85% of a model's output and are the part nothing verifies.** The checker establishes that names
    are present and connected, not that a step is done, in order, or correctly.
 
 ## Model comparison
@@ -47,11 +47,11 @@ connection records and made-up variables), on samples too small to call that a p
 
 `generate.py` writes guest definition, node binding, inventory and flow records, network tables, env additions,
 additions to existing files, policies and literal configuration, for all ten guests. For tasks 5 and 9 that is 22 and
-15 files, about 180 lines, against 800-1400 lines from a model: 15-20% by volume.
+15 files, about 180 lines, against 800-1400 lines from a model: 13-22% by volume.
 
 - It passes every structural and specification check. This is weak evidence: generator and checker read the same facts.
 - Its guest definitions and flow records match the baselines written by hand for tasks 1, 7 and 12.
-- It removes the categories behind about half of the draft findings counted once per draft and check (flow records,
+- It removes the categories behind 10 of the 23 draft findings counted once per draft and check (flow records,
   stack.yaml, misplaced files).
 - Playbooks, smoke tests, seed scripts and contracts cannot be generated: the spec states them as prose (`step/3`).
   Going further means structured step facts, which is a larger design question than this prototype.
