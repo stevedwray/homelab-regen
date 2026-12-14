@@ -126,6 +126,16 @@ class FalseNegatives(unittest.TestCase):
         report = assess(3, {"a.yml": "url: \"{{ lookup('env', 'LAB_PROXY_URL') }}\"\n"})
         self.assertIn("LAB_PROXY_URL", " ".join(found(report, "variables are set")))
 
+    def test_the_proxy_name_the_packet_mentions_is_still_set_by_nothing(self):   # Flash-Next task 9, after review
+        play = "- hosts: all\n  vars:\n    p: \"{{ lookup('env', 'http_proxy') | mandatory('x') }}\"\n  tasks: []\n"
+        self.assertIn("http_proxy", " ".join(found(assess(9, {PLAY: play}), "variables are set")))
+
+    def test_an_address_written_in_place_of_its_variable_fails(self):   # reviews replacing a read with a literal
+        play = "- hosts: all\n  vars:\n    p: http://192.168.30.19:3128\n  tasks: []\n"
+        self.assertIn("LAB_IP_EGRESS_2", " ".join(found(assess(9, {PLAY: play}), "addresses from variables")))
+        env = {".env.pve-lab": "export LAB_IP_EGRESS_2='192.168.30.19'\n"}
+        self.assertEqual(found(assess(9, env), "addresses from variables"), [])
+
     def test_task_13_with_only_a_gap_list_fails(self):
         report = assess(13, {"GAPS.md": "none\n"})
         self.assertTrue(found(report, "forwarding role") and found(report, "log sources") and found(report, "flow records"))

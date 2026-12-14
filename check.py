@@ -471,6 +471,20 @@ def syntax_check(output: Path, path: Path, target: Path | None, notes: list[str]
 
 # ---------------- run ----------------
 
+def literal_addresses(output: Path) -> list[str]:
+    """A guest's address written into code, where conventions and network.pl ask for the variable that carries it."""
+    spec = {address: variable for address, variable in query("[A, V]", "value(S, address, A), value(S, address_variable, V)")}
+    found = {}
+    for f in code_files(output):
+        if f.name.startswith(".env") or analyse.only_assignments(text(f)):   # an env file is where the value belongs
+            continue
+        for address, variable in spec.items():
+            if re.search(rf"(?<![\d.]){re.escape(address)}(?![\d.])", analyse.code(text(f))):
+                found.setdefault(address, f"address {address} is written out: read {variable.upper()} "
+                                          f"({f.relative_to(output)})")
+    return [found[a] for a in sorted(found)]
+
+
 def unset(output: Path, task: int | None, inputs: dict[str, str]) -> list[str]:
     """A variable that is read, that neither the spec, the packet nor the output itself sets."""
     if task is None:
@@ -482,7 +496,9 @@ def unset(output: Path, task: int | None, inputs: dict[str, str]) -> list[str]:
     return [f"reads {name}, which nothing sets: not in the packet or the spec, and not defined by the output ({where})"
             for name, where in sorted(inputs.items())
             if name not in {"HOME", "PATH", "USER", "PWD"} | optional and name.upper() not in known | {f"TF_VAR_{k}" for k in known}
-            and not re.search(rf"\b{name}\b", said, re.IGNORECASE)
+            # the packet names http_proxy as a key a task sets; that sets nothing in the deploy's environment
+            and (name.lower() in ("http_proxy", "https_proxy", "no_proxy")
+                 or not re.search(rf"\b{name}\b", said, re.IGNORECASE))
             and not re.search(rf"^\s*(export\s+)?{name}=", everything, re.M)]
 
 
@@ -498,6 +514,7 @@ def assess(output: Path, task: str, target: Path | None = None) -> tuple[Report,
     report.add("L1", "secrets", secrets(output, notes))
     report.add("L1", "stray writes", stray_writes(output, notes))
     report.add("L3", "variables are set", unset(output, number, inputs))
+    report.add("L2", "addresses from variables", literal_addresses(output))
     if service:
         guest(output, service, report, inputs)
     else:

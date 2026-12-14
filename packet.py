@@ -133,7 +133,8 @@ def resolved(task: int, service) -> str:
                      f"- proxy URL: `http://` + the value of {everyone['egress']['read']} + `:3128`\n"
                      "- no_proxy: `127.0.0.1`, `localhost`, `.` + the value of LAB_PUBLIC_DOMAIN_2, and the value of "
                      "every guest's address variable: " + ", ".join(g["read"] for g in everyone.values()) + "\n"
-                     "- There is no variable that holds the finished proxy URL or the finished no_proxy list.")
+                     "- There is no variable that holds the finished proxy URL or the finished no_proxy list.\n"
+                     "- Never write a guest's address out in code: the addresses in the proxy facts below are for reading.")
     if service:
         out += names(service, everyone)
         roles = column("R", f"runs_role({service}, R)")
