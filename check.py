@@ -3,7 +3,12 @@
 python3 check.py <output-dir> <task number or service> [--target <target repository>]
 
 --target lets ansible-playbook --syntax-check find the carried roles; without it that check is reported as not run.
-Exit status: 0 nothing failed, 1 something failed, 2 wrong usage. The report lists what was NOT checked.
+Exit status: 0 nothing failed, 1 something failed, 2 wrong usage. The report lists every check as passed, failed,
+untested or inapplicable, at one of three levels, and what was NOT checked at all:
+  L1 structure      files parse, sit where they belong and are what they claim to be
+  L2 specification  values, records and settings the spec states
+  L3 static         the pieces connect: what is read is set, what is interpolated is defined, containers get their settings
+Behaviour (L4) is never checked here. CHECKER_VERSION tells result sets apart.
 """
 import argparse
 import os
@@ -16,9 +21,37 @@ from pathlib import Path
 
 import yaml
 
+import analyse
 from speclib import HERE, TASKS, column, one, query
+import packet  # noqa: E402
 
 DOCUMENTS = {".md"}
+CHECKER_VERSION = 2
+LEVELS = ("L1", "L2", "L3")
+SERVICE_NAMES = {"goauthentik/server": ("server", "worker"), "postgres": ("postgresql", "postgres", "db")}
+
+
+class Report:
+    """Findings per check. A check that could not run is "untested", never silently passed."""
+
+    def __init__(self):
+        self.checks: dict[str, dict] = {}
+
+    def add(self, level: str, name: str, found=(), status: str | None = None):
+        entry = self.checks.setdefault(name, {"level": level, "found": [], "status": None})
+        entry["found"] += list(found)
+        if entry["found"]:
+            entry["status"] = "failed"
+        elif status:
+            entry["status"] = status
+        elif entry["status"] is None:
+            entry["status"] = "passed"
+
+    def failures(self) -> list[str]:
+        return [line for entry in self.checks.values() for line in entry["found"]]
+
+    def statuses(self) -> list[str]:
+        return [f"{e['level']} {name}: {e['status']}" for name, e in sorted(self.checks.items(), key=lambda i: (i[1]["level"], i[0]))]
 
 
 # ---------------- stack.yaml against the spec ----------------
@@ -89,10 +122,20 @@ def walk(node):
 # ---------------- checks that apply to every task ----------------
 
 def borrowed(output: Path) -> list[str]:
+    """Names of the existing lab anywhere outside comments and documents: they have no other legitimate meaning."""
     names = column("N", "existing_lab(N)")
-    pattern = re.compile(r"\b(" + "|".join(names) + r")\b", re.IGNORECASE)
+    pattern = re.compile(r"\b((?:TF_VAR_)?(?:" + "|".join(names) + r"))\b", re.IGNORECASE)
     return [f"borrowed from the existing lab: {f.relative_to(output)}: {m}"
-            for f in code_files(output) for m in sorted(set(pattern.findall(text(f))))]
+            for f in code_files(output) for m in sorted(set(pattern.findall(analyse.code(text(f)))))]
+
+
+def forbidden(output: Path, service: str, inputs: dict[str, str]) -> list[str]:
+    """Another guest's variables. Any use outside comments counts, except `NAME=value` written into a file, and except
+    a name the software itself requires (software_setting/2), which counts only when the deploy reads it."""
+    software = set(column("N", f"software_setting({service}, N)"))
+    code = "\n".join(analyse.code(text(f)) for f in code_files(output))
+    return [f"reads a forbidden variable: {name}" for name in column("V", f"forbidden_variable({service}, V)")
+            if (name in inputs if name in software else re.search(rf"\b{name}\b(?!\s*=)", code))]
 
 
 def parses(output: Path) -> list[str]:
@@ -114,7 +157,9 @@ def parses(output: Path) -> list[str]:
             if run.returncode:
                 found.append(f"does not parse: {name}: {run.stderr.strip().splitlines()[0]}")
             elif shutil.which("shellcheck"):
-                run = subprocess.run(["shellcheck", "--norc", "-S", "error", "-f", "gcc", str(f)],
+                # a file of assignments that is sourced, not run, has no shebang: tell shellcheck which shell
+                shell = ["-s", "bash"] if analyse.only_assignments(text(f)) else []
+                run = subprocess.run(["shellcheck", "--norc", *shell, "-S", "error", "-f", "gcc", str(f)],
                                      capture_output=True, text=True, timeout=60)
                 found += [f"shellcheck: {line.replace(str(f), str(name))}" for line in run.stdout.splitlines()]
     return found
@@ -158,7 +203,7 @@ def stray_writes(output: Path, notes: list[str]) -> list[str]:
 
 # ---------------- checks for a task that builds one guest ----------------
 
-def guest(output: Path, service: str, notes: list[str], target: Path | None) -> list[str]:
+def guest(output: Path, service: str, report: Report, inputs: dict[str, str]):
     value = {k: v for k, v in query("[K, V]", f"value({service}, K, V)")}
     stack, host, node, play = value["stack"], value["hostname"], value["node"], value["playbook"]
     lxc = output / "terraform/lxc"
@@ -172,37 +217,119 @@ def guest(output: Path, service: str, notes: list[str], target: Path | None) -> 
         "guests.yaml": lxc / "flows/guests.yaml",
         "gap list": output / "GAPS.md",
     }
-    found = [f"missing file ({what}): {path.relative_to(output)}" for what, path in required.items() if not path.is_file()]
+    report.add("L1", "files", [f"missing file ({what}): {path.relative_to(output)}"
+                               for what, path in required.items() if not path.is_file()])
 
-    if required["stack.yaml"].is_file() and isinstance(load_yaml(required["stack.yaml"]), dict):
-        found += [f"stack.yaml: {line}" for line in mismatches(required["stack.yaml"], service).splitlines()]
-        doc = load_yaml(required["stack.yaml"])
+    stack_file = required["stack.yaml"]
+    if stack_file.is_file() and isinstance(load_yaml(stack_file), dict):
+        found = [f"stack.yaml: {line}" for line in mismatches(stack_file, service).splitlines()]
+        doc = load_yaml(stack_file)
         gateway = "${%s}" % value.get("gateway_variable")
         for key, want in (("ip_address", "${%s}/24" % value["address_variable"]), ("gateway", gateway), ("dns_server", gateway)):
             if doc.get(key) != want:
                 found.append(f"stack.yaml: {key} must be \"{want}\", got {doc.get(key)!r}")
-    if required["smoke test"].is_file() and not os.access(required["smoke test"], os.X_OK):
-        found.append("smoke test is not executable")
+        report.add("L2", "stack.yaml", found)
+    else:
+        report.add("L2", "stack.yaml", status="untested")
+    if required["smoke test"].is_file():
+        report.add("L1", "smoke test", [] if os.access(required["smoke test"], os.X_OK) else ["smoke test is not executable"])
 
-    found += guests_entry(required["guests.yaml"], value)
-    found += flows(output, service, host)
+    report.add("L2", "guests.yaml", guests_entry(required["guests.yaml"], value),
+               None if required["guests.yaml"].is_file() else "untested")
+    report.add("L2", "flow records", flows(output, service, host))
 
     variable = value["address_variable"]
     everything = "\n".join(text(f) for f in files(output))
-    for name in (variable.upper(), f"TF_VAR_{variable}"):
-        if not re.search(rf"\b{name}=", everything):
-            found.append(f"env additions: {name} is not set anywhere")
+    report.add("L2", "env additions", [f"env additions: {name} is not set anywhere"
+                                       for name in (variable.upper(), f"TF_VAR_{variable}")
+                                       if not re.search(rf"\b{name}=", everything)])
+    report.add("L3", "forbidden inputs", forbidden(output, service, inputs))
 
-    code = "\n".join(text(f) for f in code_files(output))
-    for name in column("V", f"forbidden_variable({service}, V)"):
-        # NAME=value is the name written into a file for the container to read, which the spec asks for; any other use reads it
-        if re.search(rf"\b{name}\b(?!\s*=)", code):
-            found.append(f"reads a forbidden variable: {name}")
+    plays = analyse.playbooks(output)
+    named = [p for p in plays if p.name == f"{play}.yml"]
+    if named:                  # judged wherever it was put: a wrong place is already a "files" failure
+        report.add("L2", "playbook content", playbook(named[0], service, analyse.constants(plays)))
+    else:
+        report.add("L2", "playbook content", status="untested")
+    literal(output, service, report)
+    containers(output, service, report)
 
-    if required["playbook"].is_file():
-        found += playbook(required["playbook"], service)
-        found += syntax_check(output, required["playbook"], target, notes)
-    return found
+
+def literal(output: Path, service: str, report: Report):
+    """Policies and fixed configuration text the spec gives word for word must appear as given."""
+    squash = lambda t: re.sub(r"\s+", "", t).replace('\\"', '"')
+    body = squash("\n".join(text(f) for f in code_files(output)))
+    found, any_ = [], False
+    for name, wanted in query("[N, T]", f"policy({service}, N, T)"):
+        any_ = True
+        if not all(squash(line) in body for line in wanted.splitlines() if line.strip()):
+            found.append(f"policy {name} is not written as the spec gives it")
+    for path, wanted in query("[P, T]", f"file_content({service}, P, T)"):
+        any_ = True
+        lines = [l for l in wanted.splitlines() if l.strip() and "<" not in l]
+        missing = [l for l in lines if squash(l) not in body]
+        if missing:
+            found.append(f"{path}: {len(missing)} of the spec's {len(lines)} fixed lines are absent")
+    report.add("L2", "literal spec text", found, None if any_ else "inapplicable")
+
+
+def containers(output: Path, service: str, report: Report):
+    """Compose interpolations are defined, and each container receives the settings its software requires."""
+    artifacts = analyse.written(output)
+    composes = analyse.compose_files(artifacts)
+    runs_compose = bool(column("S", f"runs_as({service}, docker_compose), S = yes"))
+    if not composes:
+        for name in ("compose variables", "container settings"):
+            report.add("L3", name, status="untested" if runs_compose else "inapplicable")
+        return
+    envs = analyse.env_files(artifacts)
+    defined = set().union(*envs.values()) if envs else set()
+    report.add("L3", "compose variables",
+               [f"{where}: ${{{name}}} is interpolated but no environment file the output writes defines it"
+                for where, raw, _ in composes for name in analyse.undefined_interpolations(raw, defined)])
+    wanted = query("[I, N]", f"container_setting({service}, I, N)")
+    parsed = [(where, doc) for where, _, doc in composes if doc]
+    if not wanted or not parsed:
+        report.add("L3", "container settings", status="inapplicable" if not wanted else "untested")
+        return
+    found, seen = [], set()
+    for where, doc in parsed:
+        for key, spec in doc["services"].items():
+            if not isinstance(spec, dict):
+                continue
+            image = str(spec.get("image", ""))
+            for part, name in wanted:
+                # an image given as a variable that cannot be resolved is matched on the service name instead
+                if part in image or ("JINJA" in image and key in SERVICE_NAMES.get(part, ())):
+                    seen.add((part, name))
+                    have = analyse.container_variables(spec, envs)
+                    if name not in have and f"{name}__FILE" not in have:
+                        found.append(f"{where}: container {key} never receives {name}")
+    missed = sorted({p for p, n in wanted} - {p for p, n in seen})
+    report.add("L3", "container settings", found + [f"no container runs {p}" for p in missed])
+
+
+def logging(output: Path, report: Report, inputs: dict[str, str]):
+    """Task 13: what can be read from files about the log sources and their connections."""
+    body = "\n".join(analyse.code(text(f)) for f in code_files(output))
+    sources = query("[S, K]", "log_source(S, K, _)")
+    hosts = {s: h for s, h in query("[S, H]", "value(S, hostname, H)")}
+    report.add("L2", "forwarding role", [] if "rsyslog_forward" in body else ["rsyslog_forward is not used"])
+    target = one("V", "value(graylog, address_variable, V)").upper()
+    report.add("L3", "forwarding target", [] if target in inputs else [f"the log server address is never taken from {target}"])
+    markers = {("openbao", "file"): ["/var/log/openbao/audit.log", "imfile"], ("harbor", "file"): ["/var/log/harbor", "imfile"],
+               ("egress", "file"): ["local5"], ("pve-lab", "file"): ["/var/log/pve-firewall.log", "imfile"]}
+    found = [f"log source {source} ({kind}): {word} does not appear" for source, kind in sources
+             for word in markers.get((source, kind), []) if word not in body]
+    if any(kind == "container" for _, kind in sources) and "docker_base_log_driver" not in body:
+        found.append("log source containers: docker_base_log_driver does not appear")
+    report.add("L2", "log sources", found)
+    wanted = {(hosts["graylog"], source) for source, in query("[F]", "flow_in(graylog, F, 'graylog-syslog-tcp', _)")}
+    got = {(d, r.get("from")) for d, records in flow_documents(output, set(hosts.values()))
+           for r in records if isinstance(r, dict) and r.get("service") == "graylog-syslog-tcp"}
+    report.add("L2", "flow records", [f"flow record missing: {s} -> {d} graylog-syslog-tcp" for d, s in sorted(wanted - got, key=str)]
+               + [f"flow record not in the spec: {s} -> {d} graylog-syslog-tcp" for d, s in sorted(got - wanted, key=str)])
+    report.add("L2", "every guest reached by a play", status="untested")
 
 
 def guests_entry(path: Path, value: dict) -> list[str]:
@@ -280,7 +407,7 @@ def flows(output: Path, service: str, host: str) -> list[str]:
     return found
 
 
-def playbook(path: Path, service: str) -> list[str]:
+def playbook(path: Path, service: str, names: dict[str, str] | None = None) -> list[str]:
     """Presence only: that a name appears says nothing about whether it is used correctly."""
     body = "\n".join(line for line in text(path).splitlines() if not line.lstrip().startswith("#"))
     mappings = list(walk(load_yaml(path)))
@@ -289,7 +416,8 @@ def playbook(path: Path, service: str) -> list[str]:
         if not re.search(rf"\b{role}\b", body):
             found.append(f"playbook: role {role} is not used")
     for name, wanted in query("[N, V]", f"setting({service}, N, V)"):
-        values = [m[name] for m in mappings if name in m]
+        values = [analyse.resolve(str(m[name]), names or {}) if isinstance(m[name], str) else m[name]
+                  for m in mappings if name in m]
         if not values:
             found.append(f"playbook: setting {name} is not set")
         elif (wanted in ("true", "false") or isinstance(wanted, int)) and \
@@ -335,22 +463,62 @@ def syntax_check(output: Path, path: Path, target: Path | None, notes: list[str]
 
 # ---------------- run ----------------
 
-def check(output: Path, task: str, target: Path | None = None) -> tuple[list[str], list[str]]:
+def unset(output: Path, task: int | None, inputs: dict[str, str]) -> list[str]:
+    """A variable that is read, that neither the spec, the packet nor the output itself sets."""
+    if task is None:
+        return []
+    said = packet.packet(task)
+    known = {v.upper() for v in column("V", "value(_, address_variable, V) ; value(_, gateway_variable, V)")}
+    everything = "\n".join(text(f) for f in files(output))
+    return [f"reads {name}, which nothing sets: not in the packet or the spec, and not defined by the output ({where})"
+            for name, where in sorted(inputs.items())
+            if name not in {"HOME", "PATH", "USER", "PWD"} and name.upper() not in known | {f"TF_VAR_{k}" for k in known}
+            and not re.search(rf"\b{name}\b", said, re.IGNORECASE)
+            and not re.search(rf"^\s*(export\s+)?{name}=", everything, re.M)]
+
+
+def assess(output: Path, task: str, target: Path | None = None) -> tuple[Report, list[str]]:
     output = output.resolve()
     number = int(task) if task.isdigit() else None
     service = TASKS[number][0] if number else task
-    notes = ["behaviour: whether each step is done, in order and correctly (read the playbook and scripts)",
+    notes = ["behaviour (L4): whether each step is done, in order and correctly (read the playbook and scripts)",
              "outbound and router rule tables, documents, and anything the output would do when run"]
-    found = parses(output) + borrowed(output) + secrets(output, notes) + stray_writes(output, notes)
+    report, inputs = Report(), analyse.deployment_inputs(output)
+    report.add("L1", "parses", parses(output))
+    report.add("L2", "existing lab", borrowed(output))
+    report.add("L1", "secrets", secrets(output, notes))
+    report.add("L1", "stray writes", stray_writes(output, notes))
+    report.add("L3", "variables are set", unset(output, number, inputs))
     if service:
-        found += guest(output, service, notes, target)
+        guest(output, service, report, inputs)
     else:
-        if not (output / "GAPS.md").is_file():
-            found.append("missing file (gap list): GAPS.md")
+        report.add("L1", "files", [] if (output / "GAPS.md").is_file() else ["missing file (gap list): GAPS.md"])
         if number == 6:
-            found += [f"missing node file: {f}" for f in column("F", "node_file(F, _)") if not (output / f).is_file()]
-        notes.append(f"task {task} builds no guest: only parsing, secrets, borrowed names and stray writes are checked")
-    return found, notes
+            report.add("L2", "node files", [f"missing node file: {f}" for f in column("F", "node_file(F, _)")
+                                            if not (output / f).is_file()])
+        if number == 13:
+            logging(output, report, inputs)
+        else:
+            report.add("L2", "task content", status="untested")
+    syntax_report(output, report, target, notes)
+    return report, notes
+
+
+def syntax_report(output: Path, report: Report, target: Path | None, notes: list[str]):
+    plays = analyse.playbooks(output)
+    if not plays:
+        report.add("L1", "ansible syntax", status="inapplicable")
+        return
+    found, before = [], len(notes)
+    for play in plays:
+        found += [f"{play.relative_to(output)}: {line}" for line in syntax_check(output, play, target, notes)]
+    del notes[before + 1:]
+    report.add("L1", "ansible syntax", found, "untested" if len(notes) > before else None)
+
+
+def check(output: Path, task: str, target: Path | None = None) -> tuple[list[str], list[str]]:
+    report, notes = assess(output, task, target)
+    return report.failures(), notes
 
 
 def main() -> int:
@@ -363,8 +531,10 @@ def main() -> int:
     if not known or not args.output.is_dir():
         print(__doc__)
         return 2
-    found, notes = check(args.output, args.task, args.target)
+    report, notes = assess(args.output, args.task, args.target)
+    found = report.failures()
     print("\n".join(f"FAIL {line}" for line in found) or "nothing failed")
+    print("\n" + "\n".join(f"CHECK {line}" for line in report.statuses()))
     print("\n" + "\n".join(f"NOT CHECKED {line}" for line in notes))
     print(f"\n{len(found)} failure(s)")
     return 1 if found else 0

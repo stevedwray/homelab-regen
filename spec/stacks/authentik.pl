@@ -76,3 +76,16 @@ caution(authentik, 'bootstrap password and token apply only to an empty database
 caution(authentik, 'an upgrade migrates the database and cannot be undone without the dump').
 caution(authentik, 'a broken sign-on blocks the logins of everything attached to it: keep the local administrators').
 
+% container_setting(Service, ImagePart, Name): the containers whose image holds ImagePart must receive Name. These are
+% the SOFTWARE'S OWN setting names (upstream's compose file and docs), fed from this guest's secret_variable/3 values.
+% They are not deployment inputs: forbidden_variable/2 is about what a deploy reads from its environment.
+container_setting(authentik, 'goauthentik/server', 'AUTHENTIK_SECRET_KEY').
+container_setting(authentik, 'goauthentik/server', 'AUTHENTIK_POSTGRESQL__PASSWORD').
+container_setting(authentik, postgres, 'POSTGRES_PASSWORD').
+
+% software_setting(Service, Name): names the software or step 6 requires in the files the guest reads. Writing them is
+% correct; taking them from the DEPLOY environment is not (forbidden_variable/2 lists the existing lab's same names).
+software_setting(authentik, N) :- container_setting(authentik, _, N).
+software_setting(authentik, 'AUTHENTIK_POSTGRES_PASSWORD').     % step 6
+software_setting(authentik, 'AUTHENTIK_BOOTSTRAP_PASSWORD').    % step 6
+software_setting(authentik, 'AUTHENTIK_BOOTSTRAP_TOKEN').       % step 6

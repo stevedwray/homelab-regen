@@ -1,0 +1,119 @@
+"""Regression fixtures for check.py: one for every false positive and false negative found in real builder output
+(2026-12-14/15), each as the smallest input that showed it. Values are made up; nothing runs against a system."""
+import tempfile
+import unittest
+from pathlib import Path
+
+import check
+import packet
+
+
+def assess(task: int, files: dict[str, str]) -> check.Report:
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp) / "work"
+        packet.make_workspace(task, work)
+        out = work / f"output/task-{task:02d}"
+        for name, body in files.items():
+            (out / name).parent.mkdir(parents=True, exist_ok=True)
+            (out / name).write_text(body)
+        return check.assess(out, str(task))[0]
+
+
+def found(report: check.Report, name: str) -> list[str]:
+    return report.checks.get(name, {}).get("found", [])
+
+
+PLAY = "terraform/lxc/ansible/playbooks/deploy-authentik-2.yml"
+
+
+def authentik(env: str, server: str, database: str, head: str = "") -> dict:
+    """A playbook writing an environment file and a compose file, in the shape the builders used."""
+    compose = ("services:\n  postgresql:\n    image: docker.io/library/postgres:16-alpine\n    environment:\n"
+               + "".join(f"      {l}\n" for l in database.split("\n"))
+               + "  server:\n    image: ghcr.io/goauthentik/server:2026.8.5\n    environment:\n"
+               + "".join(f"      {l}\n" for l in server.split("\n")))
+    block = lambda body: "".join(f"          {l}\n" for l in body.rstrip("\n").split("\n"))
+    return {PLAY: f"- hosts: all\n  vars:\n    env_file: /opt/a/.env\n{head}  tasks:\n"
+                  "    - ansible.builtin.copy:\n        dest: \"{{ env_file }}\"\n        content: |\n" + block(env)
+                  + "    - ansible.builtin.copy:\n        dest: /opt/a/docker-compose.yml\n        content: |\n" + block(compose)}
+
+
+ENV = ("AUTHENTIK_SECRET_KEY={{ lookup('env', 'AUTHENTIK_2_SECRET_KEY') | mandatory('x') }}\n"
+       "AUTHENTIK_POSTGRES_PASSWORD={{ lookup('env', 'AUTHENTIK_2_POSTGRES_PASSWORD') | mandatory('x') }}\n")
+SERVER = "AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}\nAUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_POSTGRES_PASSWORD}"
+DATABASE = "POSTGRES_PASSWORD: ${AUTHENTIK_POSTGRES_PASSWORD}"
+SETTINGS = ("forbidden inputs", "compose variables", "container settings")
+
+
+class Authentik(unittest.TestCase):
+    def test_software_setting_names_are_not_forbidden_reads(self):
+        report = assess(9, authentik(ENV, SERVER, DATABASE))
+        for name in SETTINGS:
+            self.assertEqual(found(report, name), [], name)
+
+    def test_reading_the_existing_labs_name_from_the_deploy_is_still_refused(self):
+        env = ENV.replace("'AUTHENTIK_2_SECRET_KEY'", "'AUTHENTIK_SECRET_KEY'")
+        self.assertEqual(found(assess(9, authentik(env, SERVER, DATABASE)), "forbidden inputs"),
+                         ["reads a forbidden variable: AUTHENTIK_SECRET_KEY"])
+
+    def test_renamed_settings_are_caught(self):          # Qwen4 repairing Flash-Next's draft
+        renamed = lambda t: t.replace("AUTHENTIK_SECRET_KEY", "AK2_SECRET_KEY").replace("AUTHENTIK_POSTGRES_", "AK2_POSTGRES_")
+        lines = found(assess(9, authentik(renamed(ENV), renamed(SERVER), renamed(DATABASE))), "container settings")
+        self.assertIn("container server never receives AUTHENTIK_SECRET_KEY", " ".join(lines))
+
+    def test_undefined_password_variable_is_caught(self):   # Qwen4 and Flash-Next, second task 9 drafts
+        report = assess(9, authentik(ENV, SERVER, "POSTGRES_PASSWORD: ${AUTHENTIK_2_POSTGRES_PASSWORD}"))
+        self.assertIn("AUTHENTIK_2_POSTGRES_PASSWORD", " ".join(found(report, "compose variables")))
+
+    def test_a_name_assembled_from_parts_is_read_as_the_name(self):
+        head = "    key: \"{{ 'AUTHENTIK_' ~ 'SECRET_KEY' }}\"\n"
+        server = SERVER.replace("AUTHENTIK_SECRET_KEY: ", "{{ key }}: ")
+        report = assess(9, authentik(ENV, server, DATABASE, head))
+        self.assertEqual(found(report, "container settings"), [])
+
+
+class FalsePositives(unittest.TestCase):
+    def test_a_warning_in_a_comment_is_not_a_read(self):
+        report = assess(5, {"a.yml": "# never read STEP_CA_PASSWORD or LAB_IP_OPENBAO\nb: 1\n"})
+        self.assertEqual(found(report, "forbidden inputs") + found(report, "existing lab"), [])
+
+    def test_the_same_name_outside_a_comment_still_fails(self):
+        report = assess(5, {"a.yml": "b: ${STEP_CA_PASSWORD}\nc: LAB_IP_OPENBAO\n"})
+        self.assertTrue(found(report, "forbidden inputs") and found(report, "existing lab"))
+
+    def test_an_environment_file_named_sh_needs_no_shebang(self):
+        report = assess(13, {"env-additions.sh": "export LAB_IP_X='10.0.0.1'\nexport TF_VAR_lab_ip_x='10.0.0.1'\n"})
+        self.assertEqual(found(report, "parses"), [])
+
+    def test_a_real_script_is_still_shellchecked(self):
+        report = assess(13, {"run.sh": "echo hello\n"})
+        self.assertIn("SC2148", " ".join(found(report, "parses")))
+
+    def test_a_setting_given_through_a_constant_variable(self):
+        play = ("- hosts: all\n  vars:\n    daemon: true\n  roles:\n    - role: docker_base\n"
+                "      vars:\n        docker_base_manage_daemon_json: \"{{ daemon }}\"\n")
+        report = assess(3, {"terraform/lxc/ansible/playbooks/deploy-technitium-2.yml": play})
+        self.assertNotIn("docker_base_manage_daemon_json", " ".join(found(report, "playbook content")))
+
+
+class FalseNegatives(unittest.TestCase):
+    def test_a_variable_nothing_sets_fails(self):
+        report = assess(3, {"a.yml": "url: \"{{ lookup('env', 'LAB_PROXY_URL') }}\"\n"})
+        self.assertIn("LAB_PROXY_URL", " ".join(found(report, "variables are set")))
+
+    def test_task_13_with_only_a_gap_list_fails(self):
+        report = assess(13, {"GAPS.md": "none\n"})
+        self.assertTrue(found(report, "forwarding role") and found(report, "log sources") and found(report, "flow records"))
+
+    def test_a_playbook_outside_the_usual_folder_is_still_found(self):
+        report = assess(13, {"playbooks/deploy-graylog-2.yml": "- hosts: all\n  tasks: []\n"})
+        self.assertNotEqual(report.checks["ansible syntax"]["status"], "inapplicable")
+
+    def test_what_cannot_be_run_is_untested_not_passed(self):
+        report = assess(3, {"GAPS.md": "x\n"})
+        for name in ("playbook content", "compose variables", "stack.yaml"):
+            self.assertEqual(report.checks[name]["status"], "untested", name)
+
+
+if __name__ == "__main__":
+    unittest.main()
