@@ -12,6 +12,8 @@ value(authentik, conntrack_zone, 18).
 value(authentik, gateway_variable, 'lab_gw_mgmt').
 value(authentik, template_name, 'debian-13.1-2-docker-template.tar.gz').
 value(authentik, operator_username, operator).
+% the LDAP provider's base: the one the log server binds and searches under (stacks/graylog.pl step 13)
+value(authentik, ldap_base_dn, 'dc=ldap,dc=goauthentik,dc=io').
 
 secret_variable(authentik, secret_key, 'AUTHENTIK_2_SECRET_KEY').
 secret_variable(authentik, db_password, 'AUTHENTIK_2_POSTGRES_PASSWORD').
