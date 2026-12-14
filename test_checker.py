@@ -96,6 +96,24 @@ class FalsePositives(unittest.TestCase):
         self.assertNotIn("docker_base_manage_daemon_json", " ".join(found(report, "playbook content")))
 
 
+    def test_a_read_with_a_fallback_needs_nothing_to_set_it(self):
+        report = assess(3, {"a.py": 'import os\nROOT = os.environ.get("ROOT_CERT", "certs/a.crt")\n',
+                            "b.yml": "k: \"{{ lookup('env', 'SEAL_ID') | default('x-1', true) }}\"\n"})
+        self.assertEqual(found(report, "variables are set"), [])
+
+    def test_an_empty_fallback_is_no_fallback(self):
+        report = assess(3, {"b.yml": "k: \"{{ lookup('env', 'SEAL_ID') | default('') }}\"\n"})
+        self.assertTrue(found(report, "variables are set"))
+
+    def test_a_port_given_for_a_service_is_the_same_flow(self):
+        record = ("destination: graylog-2\nflows:\n- {from: openbao-2, protocol: tcp, port: 514}\n"
+                  "- {from: proxy-2, service: tcp/514}\n")
+        lines = " ".join(found(assess(13, {"terraform/lxc/flows/to/graylog-2.yaml": record}), "flow records"))
+        self.assertNotIn("openbao-2 ->", lines)
+        self.assertNotIn("proxy-2 ->", lines)
+        self.assertIn("harbor-2 ->", lines)
+
+
 class FalseNegatives(unittest.TestCase):
     def test_a_variable_nothing_sets_fails(self):
         report = assess(3, {"a.yml": "url: \"{{ lookup('env', 'LAB_PROXY_URL') }}\"\n"})

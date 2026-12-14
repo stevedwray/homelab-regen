@@ -324,11 +324,18 @@ def logging(output: Path, report: Report, inputs: dict[str, str]):
     if any(kind == "container" for _, kind in sources) and "docker_base_log_driver" not in body:
         found.append("log source containers: docker_base_log_driver does not appear")
     report.add("L2", "log sources", found)
+    # a record may name the service or give the protocol and port: the same connection either way
+    ports = {name: f"{protocol}/{port}" for name, port, protocol in query("[N, P, Pr]", "provides(graylog, N, P, Pr)")}
+    meant = ports["graylog-syslog-tcp"]
     wanted = {(hosts["graylog"], source) for source, in query("[F]", "flow_in(graylog, F, 'graylog-syslog-tcp', _)")}
-    got = {(d, r.get("from")) for d, records in flow_documents(output, set(hosts.values()))
-           for r in records if isinstance(r, dict) and r.get("service") == "graylog-syslog-tcp"}
-    report.add("L2", "flow records", [f"flow record missing: {s} -> {d} graylog-syslog-tcp" for d, s in sorted(wanted - got, key=str)]
-               + [f"flow record not in the spec: {s} -> {d} graylog-syslog-tcp" for d, s in sorted(got - wanted, key=str)])
+    got = set()
+    for destination, records in flow_documents(output, set(hosts.values())):
+        for r in (r for r in records if isinstance(r, dict)):
+            name = str(r.get("service") or f"{r.get('protocol')}/{r.get('port')}")
+            if ports.get(name, name) == meant:
+                got.add((str(destination), str(r.get("from"))))
+    report.add("L2", "flow records", [f"flow record missing: {s} -> {d} {meant}" for d, s in sorted(wanted - got)]
+               + [f"flow record not in the spec: {s} -> {d} {meant}" for d, s in sorted(got - wanted)])
     report.add("L2", "every guest reached by a play", status="untested")
 
 
@@ -382,9 +389,10 @@ def flows(output: Path, service: str, host: str) -> list[str]:
     got, ids, found = {}, [], []
     for destination, records in flow_documents(output, set(hosts.values())):
         for record in (r for r in records if isinstance(r, dict)):
-            name = record.get("service") or f"{record.get('protocol')}/{record.get('port')}"
-            got[key(destination, record.get("from"), name)] = name
-            ids.append(record.get("id"))
+            # a builder can write a mapping or a list where a name belongs: keep it as text, so it is reported, not fatal
+            name = str(record.get("service") or f"{record.get('protocol')}/{record.get('port')}")
+            got[key(str(destination), str(record.get("from")), name)] = name
+            ids.append(str(record.get("id")) if record.get("id") else None)
             missing = [k for k in ("id", "why", "status", "trigger", "evidence") if not record.get(k)]
             if missing:
                 found.append(f"flow record {record.get('id')}: missing {', '.join(missing)}")
@@ -470,9 +478,10 @@ def unset(output: Path, task: int | None, inputs: dict[str, str]) -> list[str]:
     said = packet.packet(task)
     known = {v.upper() for v in column("V", "value(_, address_variable, V) ; value(_, gateway_variable, V)")}
     everything = "\n".join(text(f) for f in files(output))
+    optional = analyse.with_fallback(output)
     return [f"reads {name}, which nothing sets: not in the packet or the spec, and not defined by the output ({where})"
             for name, where in sorted(inputs.items())
-            if name not in {"HOME", "PATH", "USER", "PWD"} and name.upper() not in known | {f"TF_VAR_{k}" for k in known}
+            if name not in {"HOME", "PATH", "USER", "PWD"} | optional and name.upper() not in known | {f"TF_VAR_{k}" for k in known}
             and not re.search(rf"\b{name}\b", said, re.IGNORECASE)
             and not re.search(rf"^\s*(export\s+)?{name}=", everything, re.M)]
 

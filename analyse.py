@@ -73,6 +73,24 @@ def deployment_inputs(output: Path) -> dict[str, str]:
     return found
 
 
+FALLBACK = r"""(?:['"]\s*\)\s*\|\s*default\(\s*(?!['"]['"])|['"]\s*,\s*(?!['"]['"]))"""
+
+
+def with_fallback(output: Path) -> set[str]:
+    """Inputs whose every read supplies a non-empty value when the variable is unset."""
+    bare, covered = set(), set()
+    for path in files(output):
+        if path.suffix in DOCUMENTS:
+            continue
+        body = code(text(path))
+        for match in ENV_LOOKUP.finditer(body):
+            name = next(g for g in match.groups() if g)
+            (covered if re.match(FALLBACK, body[match.end(match.lastindex):]) else bare).add(name)
+        for name, rule in re.findall(r"\$\{([A-Z][A-Z0-9_]+)(:?-[^}]+)?", body):
+            (covered if rule else bare).add(name)
+    return covered - bare
+
+
 # ---------------- what the output writes ----------------
 
 def walk(node):
