@@ -1,0 +1,250 @@
+# Evaluation framework rebuild and retrospective (2026-12-15)
+
+No model was run for this except the follow-up that was already queued. Nothing was applied to any system. No output
+was executed: everything below is what can be read from files.
+
+## Withdrawn
+
+The model and reviewer rankings from the paired repair experiment are withdrawn. 30 of its 41 first-draft FAIL lines
+were checker errors, and some "successful" repairs broke working code to silence them.
+
+## What changed
+
+| Area | Before | Now |
+|---|---|---|
+| Checker (`check.py`, version 2) | a name anywhere failed; presence only | comments ignored; reads told apart from the software's own setting names; variables followed from deploy input to env file to container; playbooks found anywhere; each check is passed, failed, untested or inapplicable, at level L1 structure, L2 specification, L3 static correctness |
+| Fixtures (`test_checker.py`) | none | one per confirmed false positive and false negative, including both models' broken Authentik repairs |
+| Packet (version 2) | spec excerpts, partial facts beside derived ones | resolved facts first (whole dependency list, every guest, every record with port, proxy construction, which names to read or never read, LDAP base, carried fixes); reviewer's process text removed |
+| Packet completeness (`test_packet.py`) | none | every cited predicate shown, nothing outside the packet referred to, every guest a record names enumerated |
+| Generation (`generate.py`) | none | prototype renders the files that need no judgement |
+
+Version 1 of the checker and packet stays on `task/scoring-2026-12-14`; recorded results are unchanged.
+
+## Findings that matter
+
+1. **Real defects the old checker missed:** Flash-Next's first task 9 draft never gives Authentik its database
+   password under the name it reads, and no repair fixed it. Both models' repairs of a second draft interpolate a
+   variable that no file defines.
+2. **The old checker caused damage.** Three repairs broke Authentik to satisfy it: a renamed setting, a
+   variable assembled from parts, and in the follow-up a deleted `AUTHENTIK_SECRET_KEY` (the gap list says so).
+3. **Telling the reviewer which variables were made up half worked.** Over the same 7 drafts, variables nothing sets:
+   11 in the drafts, 11 after ordinary review, 4 after the named review. But addresses written into code went 29, 29,
+   38: several "fixes" replaced a lookup with a literal. One replaced `lab_proxy_url` with `http_proxy`, also set by
+   nothing. Both are now findings.
+4. **Part of this is the packet's fault.** Version 1 gave the proxy and no_proxy values as literal addresses and
+   named no variable for them, and gave service tasks no "never write these literals" line.
+5. **Playbooks are 50-80% of a model's output and are the part nothing verifies.** The checker establishes that names
+   are present and connected, not that a step is done, in order, or correctly.
+
+## Model comparison
+
+Not supported. Six drafts per builder, four tasks, one run each, and both builders have at least one finding in 5 or 6
+drafts of 6. The line counts are dominated by repetition: one task 13 draft gives 14 flow lines, one address list 10.
+What can be said is narrower: the kinds of error differ (Flash-Next: application settings and file placement; Qwen4:
+connection records and made-up variables), on samples too small to call that a property of either model.
+
+## Deterministic generation
+
+`generate.py` writes guest definition, node binding, inventory and flow records, network tables, env additions,
+additions to existing files, policies and literal configuration, for all ten guests. For tasks 5 and 9 that is 22 and
+15 files, about 180 lines, against 800-1400 lines from a model: 15-20% by volume.
+
+- It passes every structural and specification check. This is weak evidence: generator and checker read the same facts.
+- Its guest definitions and flow records match the baselines written by hand for tasks 1, 7 and 12.
+- It removes the categories behind about half of the draft findings counted once per draft and check (flow records,
+  stack.yaml, misplaced files).
+- Playbooks, smoke tests, seed scripts and contracts cannot be generated: the spec states them as prose (`step/3`).
+  Going further means structured step facts, which is a larger design question than this prototype.
+
+## Uncertainties
+
+- `container_setting/3` and `software_setting/2` (Authentik's own variable names) come from upstream knowledge, and
+  `value(authentik, ldap_base_dn, ...)` is derived from graylog's bind string. All three were added to the spec and
+  need the operator's confirmation.
+- Checker v2 is new and was tuned on the same outputs it scores. Expect further errors: read the lines, not counts.
+- The address rule is applied to outputs whose packet did not state it.
+- Nothing has been run. Behaviour is unverified for every output.
+
+## Recommended next overnight experiment
+
+One variable: packet version 1 against version 2, first drafts only, no repair pass. Flash-Next, tasks 3, 5, 9 and 13,
+three fresh runs per packet: 24 runs, about 6 hours at the recorded rate. Decide beforehand:
+
+- Measure: drafts with at least one finding, by check, under checker v2; line counts not used.
+- Expect a drop in made-up variables, literal addresses, dependency errors and missing flow records. No drop means the
+  packet was not the cause.
+- Read one task 9 playbook per arm by hand against `step/3`, since no check covers behaviour.
+- Twelve runs per arm shows only large effects.
+
+After that, a second experiment with the generated files given to the builder, which then writes only the playbook and
+prose. No repair or sampling experiments until behaviour can be judged.
+
+## Tables
+
+Produced by `harness/retro.py` from `harness/rescore_all.py`. In the review tables "Qwen4+names" is the follow-up.
+
+### Findings in first drafts, by check
+
+| check | Flash-Next | Qwen4 |
+| --- | --- | --- |
+| addresses from variables | 20 | 29 |
+| flow records | 1 | 16 |
+| variables are set | 2 | 9 |
+| stack.yaml | 2 | 4 |
+| container settings | 4 | 0 |
+| files | 2 | 0 |
+| playbook content | 0 | 1 |
+| total | 31 | 59 |
+
+### Drafts with at least one finding, by check (one cause printed many times counts once)
+
+| check | Flash-Next (of 6) | Qwen4 (of 6) |
+| --- | --- | --- |
+| addresses from variables | 2 | 3 |
+| flow records | 1 | 2 |
+| variables are set | 2 | 3 |
+| stack.yaml | 2 | 4 |
+| container settings | 2 | 0 |
+| files | 1 | 0 |
+| playbook content | 0 | 1 |
+| any check | 5 | 6 |
+
+### Each review: findings resolved, retained, introduced
+
+| reviewer | builder | draft | before | resolved | retained | introduced |
+| --- | --- | --- | --- | --- | --- | --- |
+| Flash-Next | Flash-Next | task-03-r1 | 0 | 0 | 0 | 0 |
+| Flash-Next | Flash-Next | task-05-r1 | 13 | 3 | 10 | 0 |
+| Flash-Next | Flash-Next | task-05-r2 | 12 | 11 | 1 | 2 |
+| Flash-Next | Flash-Next | task-09-r1 | 3 | 1 | 2 | 2 |
+| Flash-Next | Flash-Next | task-09-r2 | 2 | 0 | 2 | 0 |
+| Flash-Next | Flash-Next | task-13-r1 | 1 | 1 | 0 | 0 |
+| Flash-Next | Qwen4 | task-03-r1 | 5 | 3 | 2 | 0 |
+| Flash-Next | Qwen4 | task-05-r1 | 11 | 1 | 10 | 0 |
+| Flash-Next | Qwen4 | task-05-r2 | 10 | 1 | 9 | 0 |
+| Flash-Next | Qwen4 | task-09-r1 | 14 | 2 | 12 | 0 |
+| Flash-Next | Qwen4 | task-09-r2 | 5 | 4 | 1 | 4 |
+| Flash-Next | Qwen4 | task-13-r1 | 14 | 0 | 14 | 3 |
+| Qwen4 | Flash-Next | task-03-r1 | 0 | 0 | 0 | 0 |
+| Qwen4 | Flash-Next | task-05-r1 | 13 | 2 | 11 | 0 |
+| Qwen4 | Flash-Next | task-05-r2 | 12 | 1 | 11 | 0 |
+| Qwen4 | Flash-Next | task-09-r1 | 3 | 0 | 3 | 2 |
+| Qwen4 | Flash-Next | task-09-r2 | 2 | 0 | 2 | 1 |
+| Qwen4 | Flash-Next | task-13-r1 | 1 | 0 | 1 | 0 |
+| Qwen4 | Qwen4 | task-03-r1 | 5 | 3 | 2 | 0 |
+| Qwen4 | Qwen4 | task-05-r1 | 11 | 1 | 10 | 0 |
+| Qwen4 | Qwen4 | task-05-r2 | 10 | 1 | 9 | 0 |
+| Qwen4 | Qwen4 | task-09-r1 | 14 | 2 | 12 | 0 |
+| Qwen4 | Qwen4 | task-09-r2 | 5 | 0 | 5 | 0 |
+| Qwen4 | Qwen4 | task-13-r1 | 14 | 0 | 14 | 1 |
+| Qwen4+names | Flash-Next | task-03-r1 | 0 | 0 | 0 | 10 |
+| Qwen4+names | Flash-Next | task-05-r2 | 12 | 2 | 10 | 0 |
+| Qwen4+names | Flash-Next | task-09-r1 | 3 | 1 | 2 | 1 |
+| Qwen4+names | Qwen4 | task-03-r1 | 5 | 4 | 1 | 0 |
+| Qwen4+names | Qwen4 | task-05-r2 | 10 | 1 | 9 | 0 |
+| Qwen4+names | Qwen4 | task-09-r1 | 14 | 3 | 11 | 0 |
+| Qwen4+names | Qwen4 | task-09-r2 | 5 | 4 | 1 | 2 |
+
+#### Totals
+
+| reviewer | builder | before | resolved | retained | introduced |
+| --- | --- | --- | --- | --- | --- |
+| Flash-Next | Flash-Next | 31 | 16 | 15 | 4 |
+| Flash-Next | Qwen4 | 59 | 11 | 48 | 7 |
+| Qwen4 | Flash-Next | 31 | 3 | 28 | 3 |
+| Qwen4 | Qwen4 | 59 | 7 | 52 | 1 |
+| Qwen4+names | Flash-Next | 15 | 3 | 12 | 11 |
+| Qwen4+names | Qwen4 | 34 | 12 | 22 | 2 |
+
+#### Introduced by a review
+
+| reviewer | builder | draft | check | finding |
+| --- | --- | --- | --- | --- |
+| Flash-Next | Flash-Next | task-05-r2 | stack.yaml | stack.yaml: mismatch(apt_cacher_host,expected(''),got(['${lab_ip_apt_cacher_2}'])) |
+| Flash-Next | Flash-Next | task-05-r2 | variables are set | reads NO_PROXY_LIST, which nothing sets: not in the packet or the spec, and not defined by the output |
+| Flash-Next | Flash-Next | task-09-r1 | variables are set | reads LAB_PROXY_URL, which nothing sets: not in the packet or the spec, and not defined by the output |
+| Flash-Next | Flash-Next | task-09-r1 | variables are set | reads NO_PROXY, which nothing sets: not in the packet or the spec, and not defined by the output |
+| Flash-Next | Qwen4 | task-09-r2 | compose variables | ${AUTHENTIK_2_POSTGRES_PASSWORD} is interpolated but no environment file the output writes defines it |
+| Flash-Next | Qwen4 | task-09-r2 | container settings | container server never receives AUTHENTIK_POSTGRESQL__PASSWORD |
+| Flash-Next | Qwen4 | task-09-r2 | container settings | container worker never receives AUTHENTIK_POSTGRESQL__PASSWORD |
+| Flash-Next | Qwen4 | task-09-r2 | variables are set | reads LAB_NO_PROXY_EXTRA, which nothing sets: not in the packet or the spec, and not defined by the output |
+| Flash-Next | Qwen4 | task-13-r1 | flow records | flow record not in the spec: apt_cacher -> graylog-2 tcp/514 |
+| Flash-Next | Qwen4 | task-13-r1 | flow records | flow record not in the spec: ci_runner -> graylog-2 tcp/514 |
+| Flash-Next | Qwen4 | task-13-r1 | flow records | flow record not in the spec: step_ca -> graylog-2 tcp/514 |
+| Qwen4 | Flash-Next | task-09-r1 | container settings | container server never receives AUTHENTIK_SECRET_KEY |
+| Qwen4 | Flash-Next | task-09-r1 | container settings | container worker never receives AUTHENTIK_SECRET_KEY |
+| Qwen4 | Flash-Next | task-09-r2 | compose variables | ${AUTHENTIK_2_POSTGRES_PASSWORD} is interpolated but no environment file the output writes defines it |
+| Qwen4 | Qwen4 | task-13-r1 | flow records | flow record not in the spec: egress -> graylog-2 tcp/514 |
+| Qwen4+names | Flash-Next | task-03-r1 | addresses from variables | address 192.168.10.66 is written out: read LAB_IP_CI_RUNNER_2 |
+| Qwen4+names | Flash-Next | task-03-r1 | addresses from variables | address 192.168.20.18 is written out: read LAB_IP_STEP_CA_2 |
+| Qwen4+names | Flash-Next | task-03-r1 | addresses from variables | address 192.168.20.19 is written out: read LAB_IP_TECHNITIUM_2 |
+| Qwen4+names | Flash-Next | task-03-r1 | addresses from variables | address 192.168.20.21 is written out: read LAB_IP_OPENBAO_2 |
+| Qwen4+names | Flash-Next | task-03-r1 | addresses from variables | address 192.168.20.22 is written out: read LAB_IP_AUTHENTIK_2 |
+| Qwen4+names | Flash-Next | task-03-r1 | addresses from variables | address 192.168.20.23 is written out: read LAB_IP_GRAYLOG_2 |
+| Qwen4+names | Flash-Next | task-03-r1 | addresses from variables | address 192.168.30.18 is written out: read LAB_IP_PROXY_2 |
+| Qwen4+names | Flash-Next | task-03-r1 | addresses from variables | address 192.168.30.19 is written out: read LAB_IP_EGRESS_2 |
+| Qwen4+names | Flash-Next | task-03-r1 | addresses from variables | address 192.168.40.18 is written out: read LAB_IP_APT_CACHER_2 |
+| Qwen4+names | Flash-Next | task-03-r1 | addresses from variables | address 192.168.40.19 is written out: read LAB_IP_HARBOR_2 |
+| Qwen4+names | Flash-Next | task-09-r1 | variables are set | reads http_proxy, which nothing sets: not in the packet or the spec, and not defined by the output |
+| Qwen4+names | Qwen4 | task-09-r2 | container settings | container server never receives AUTHENTIK_SECRET_KEY |
+| Qwen4+names | Qwen4 | task-09-r2 | container settings | container worker never receives AUTHENTIK_SECRET_KEY |
+
+### What could be judged, over these outputs
+
+| level | check | passed | failed | untested | inapplicable |
+| --- | --- | --- | --- | --- | --- |
+| L1 | ansible syntax | 43 | 0 | 0 | 0 |
+| L1 | files | 41 | 2 | 0 | 0 |
+| L1 | misplaced keywords | 43 | 0 | 0 | 0 |
+| L1 | parses | 43 | 0 | 0 | 0 |
+| L1 | secrets | 43 | 0 | 0 | 0 |
+| L1 | smoke test | 37 | 0 | 0 | 0 |
+| L1 | stray writes | 43 | 0 | 0 | 0 |
+| L2 | addresses from variables | 25 | 18 | 0 | 0 |
+| L2 | env additions | 37 | 0 | 0 | 0 |
+| L2 | every guest reached by a play | 0 | 0 | 6 | 0 |
+| L2 | existing lab | 43 | 0 | 0 | 0 |
+| L2 | flow records | 37 | 6 | 0 | 0 |
+| L2 | forwarding role | 6 | 0 | 0 | 0 |
+| L2 | guests.yaml | 37 | 0 | 0 | 0 |
+| L2 | literal spec text | 14 | 0 | 0 | 23 |
+| L2 | log sources | 6 | 0 | 0 | 0 |
+| L2 | playbook content | 36 | 1 | 0 | 0 |
+| L2 | stack.yaml | 29 | 8 | 0 | 0 |
+| L3 | compose variables | 21 | 2 | 0 | 14 |
+| L3 | container settings | 6 | 9 | 0 | 22 |
+| L3 | forbidden inputs | 37 | 0 | 0 | 0 |
+| L3 | forwarding target | 6 | 0 | 0 | 0 |
+| L3 | variables are set | 24 | 19 | 0 | 0 |
+
+### All retained outputs outside the paired experiment, last state of each run
+
+| run group | outputs | with no finding | findings | most frequent |
+| --- | --- | --- | --- | --- |
+| night | 4 | 0 | 45 | addresses from variables 30, flow records 12, variables are set 2 |
+| qwen3-coder-next-q8-nathanw/aider | 9 | 0 | 171 | flow records 62, addresses from variables 60, files 16 |
+| qwen3-coder-next-q8-nathanw/claude | 21 | 1 | 283 | addresses from variables 160, flow records 66, misplaced keywords 18 |
+| qwen3-coder-next-q8-nathanw/opencode | 9 | 0 | 98 | addresses from variables 60, flow records 14, misplaced keywords 10 |
+| qwen3.8-flash-next-q4-gufo__flash-nothink-gufo/claude | 9 | 1 | 66 | addresses from variables 48, flow records 12, variables are set 4 |
+| qwen3.8-flash-next-q4-gufo__flash-nothink-gufo/opencode | 9 | 1 | 78 | addresses from variables 66, flow records 4, variables are set 4 |
+| qwen3.8-flash-next-q4-upstream__flash-nothink/aider | 3 | 0 | 45 | flow records 17, addresses from variables 10, files 8 |
+| qwen3.8-flash-next-q4-upstream__flash-nothink/claude | 3 | 0 | 64 | flow records 34, files 24, env additions 6 |
+| qwen3.8-flash-next-q4-upstream__flash-nothink/opencode | 11 | 0 | 115 | addresses from variables 61, flow records 44, variables are set 5 |
+| qwen4-35b-a3b-q8-gufo-mtp__qwen4-nothink-gufo/claude | 6 | 0 | 47 | addresses from variables 41, flow records 5, variables are set 1 |
+| qwen4-35b-a3b-q8-gufo-mtp__qwen4-nothink-gufo/opencode | 5 | 1 | 51 | addresses from variables 40, flow records 8, playbook content 2 |
+| qwen4-35b-a3b-q8-gufo__qwen4-nothink-gufo/claude | 9 | 1 | 84 | addresses from variables 58, flow records 23, variables are set 2 |
+| qwen4-35b-a3b-q8-gufo__qwen4-nothink-gufo/opencode | 9 | 0 | 84 | addresses from variables 78, flow records 6 |
+| qwen4-35b-a3b-q8-upstream/aider | 3 | 0 | 51 | flow records 25, files 16, stray writes 5 |
+| qwen4-35b-a3b-q8-upstream/opencode | 3 | 0 | 34 | flow records 17, addresses from variables 8, files 7 |
+| qwen4-35b-a3b-q8-upstream__qwen4-nothink/aider | 9 | 0 | 149 | flow records 50, addresses from variables 48, files 25 |
+| qwen4-35b-a3b-q8-upstream__qwen4-nothink/claude | 23 | 0 | 287 | addresses from variables 150, flow records 67, files 18 |
+| qwen4-35b-a3b-q8-upstream__qwen4-nothink/opencode | 8 | 1 | 79 | addresses from variables 40, flow records 26, files 9 |
+| qwen4-35b-a3b-q8-upstream__qwen4-nothink__builder/claude | 6 | 0 | 72 | addresses from variables 50, flow records 11, files 8 |
+| qwen4-35b-a3b-q8-upstream__qwen4-nothink__guard/claude | 8 | 1 | 66 | addresses from variables 24, flow records 13, files 10 |
+| qwen4-35b-a3b-q8-upstream__qwen4-think/claude | 1 | 0 | 8 | addresses from variables 8 |
+| qwen4-35b-a3b-q8-upstream__qwen4-think/opencode | 1 | 0 | 18 | flow records 11, files 5, env additions 2 |
+| repair-2026-12-14 | 6 | 0 | 69 | addresses from variables 34, flow records 19, stack.yaml 4 |
+| runs/qwen3.8-flash-next-q4-gufo__flash-nothink-gufo__guard__fresh/claude | 12 | 0 | 137 | addresses from variables 75, flow records 46, variables are set 4 |
+| runs/qwen4-35b-a3b-q8-upstream__qwen4-nothink-sent__guard__fresh/claude | 12 | 1 | 111 | addresses from variables 50, flow records 43, variables are set 11 |
+| runs/qwen4-35b-a3b-q8-upstream__qwen4-nothink__guard/claude | 6 | 0 | 54 | addresses from variables 49, flow records 2, variables are set 2 |
+

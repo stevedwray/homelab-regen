@@ -781,36 +781,12 @@ Changes:
 Flash Next stays ahead, by less. No earlier group changed order in clean runs on these tasks. Fix rounds in future runs
 see the new packet and the new misfiled line, so their results are not directly comparable with those above.
 
-## Paired repair experiment (2026-12-14)
+## Paired repair experiment (2026-12-14): conclusions withdrawn
 
-Question: given the same first attempt, which model repairs it better? `harness/repair.py`. Each of Qwen4
-(llama.cpp) and Flash-Next (Gufo) built six drafts in one pass (tasks 3, 5 x2, 9 x2, 13, loop guard on). Each
-model then repaired all twelve in a fresh Claude Code session, given the packet, the files and check.py's FAIL
-lines: 24 repair sessions, one round each. All on the Framework itself (no SSH tunnel), with swipl 9.2.9, ansible
-core 2.20.1 and shellcheck 0.11.0; the checker gave the same FAIL lines there as on the workstation on six drafts.
-Results: `~/homelab-model-tests/framework-repair-2026-12-14/` (copy of the Framework run folder).
+Six first attempts each from Qwen4 (llama.cpp) and Flash-Next (Gufo), tasks 3, 5 x2, 9 x2, 13, then both models
+repaired all twelve: 24 sessions, run on the Framework, followed by 7 repairs told the made-up variable names.
 
-First attempts (the same six packets):
-
-| Builder | FAIL lines | Drafts with none | Minutes |
-|---|---|---|---|
-| Qwen4 | 15 | 1 of 6 | 155 |
-| Flash-Next | 26 | 1 of 6 | 90 |
-
-Repairs (FAIL lines before -> after):
-
-| Reviewer | On Qwen4's drafts | On Flash-Next's drafts | All 12 | No FAIL after | Introduced | Minutes |
-|---|---|---|---|---|---|---|
-| Qwen4 | 15 -> 2 | 26 -> 2 | 41 -> 4 | 9 of 12 | 0 | 176 |
-| Flash-Next | 15 -> 5 | 26 -> 11 | 41 -> 16 | 7 of 12 | 3 | 130 |
-
-- Qwen4 was the better reviewer here, on both builders' drafts. 15 of Flash-Next's 16 remaining FAILs are
-  environment variables the output must not read; Qwen4 left 3 of those and one missing playbook.
-- Neither reviewer changes what it is not told about: findings of invented environment variables (extra checks)
-  went 16 -> 16 (Qwen4) and 16 -> 13 (Flash-Next). "No FAIL" is not "correct".
-- Ansible syntax check, run afterwards on the workstation: no findings on the 28 outputs that have a playbook.
-  The other 8 have none (task 13 has no playbook; Flash-Next's first task 5 draft lacked its playbook, and Qwen4's
-  repair of it did not add it).
-- Qwen4 as reviewer had 24 repeated calls refused by the loop guard, and 5 turns ended; Flash-Next had none.
-- Limits: four tasks, one repair per pair, presence-only checker, one reviewer prompt. Different engines and
-  different build times, so this compares the two whole setups, not the two models alone.
+The first write-up of this section ranked Qwen4 ahead as builder and reviewer. **That was wrong and is withdrawn:**
+most of the FAIL lines it counted were checker errors, and some repairs broke code to satisfy them. See
+[evaluation-2026-12-15.md](evaluation-2026-12-15.md) for the rebuilt checker, the rescored results and what they
+support. Raw results: `~/homelab-model-tests/framework-repair-2026-12-14/`.
