@@ -24,6 +24,15 @@ class ModelHost(unittest.TestCase):
         self.assertEqual(run.ssh("local", "echo $((2 + 3))", 10), "5\n")
 
 
+class ReviewPrompt(unittest.TestCase):
+    def test_invented_variables_are_only_shown_when_fed_back(self):
+        line = "reads LAB_IP_X, which the packet never names (a.yml)"
+        self.assertNotIn("LAB_IP_X", repair.review_prompt(3, []))
+        fed = repair.review_prompt(3, ["flow record missing"], [line])
+        self.assertIn(line, fed)
+        self.assertIn("FAIL flow record missing", fed)
+
+
 class Sandbox(unittest.TestCase):
     def inside(self, script: str) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as tmp:

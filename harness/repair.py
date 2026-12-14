@@ -6,7 +6,9 @@
     python3 harness/repair.py report --results <folder>
 
 build makes one first attempt per task:number, with no fix round. repair gives every draft, unchanged, to the model in
-a new session with the packet and the checker's FAIL lines. The extra checks are never shown to it. Both stages use the
+a new session with the packet and the checker's FAIL lines. The extra checks are not shown to it, except with
+--feed-invented: that adds the invented environment variables, repairs only the drafts that have some and records them
+as reviewer <model>+invented. Both stages use the
 loop guard and skip work already recorded. Uses <results>/server.json; --external and --server as in run.py.
 """
 import argparse
@@ -25,13 +27,15 @@ from proxy import Proxy  # noqa: E402
 from tools import TOOLS  # noqa: E402
 
 
-def review_prompt(task: int, fails: list[str]) -> str:
+def review_prompt(task: int, fails: list[str], invented: list[str] = ()) -> str:
     check = ("An automated check reported these failures:\n" + "\n".join(f"FAIL {line}" for line in fails)) if fails else \
         "An automated check reported no failures. It only tests that required facts are present."
     return (f"Read PACKET.md. Another builder wrote the files in output/task-{task:02d}/ for this task. Review and "
             f"repair them: check the whole implementation against PACKET.md yourself, including parts the check below "
             f"does not mention, and fix what is wrong or missing. Do not rewrite what is already right. Record anything "
-            f"you are unsure of in GAPS.md. Write only inside output/task-{task:02d}/.\n\n{check}")
+            f"you are unsure of in GAPS.md. Write only inside output/task-{task:02d}/.\n\n{check}"
+            + ("\n\nThe files also read these environment variables, which PACKET.md never names, so nothing will set "
+               "them:\n" + "\n".join(invented) if invented else ""))
 
 
 def hashes(folder: Path) -> dict:
@@ -44,7 +48,7 @@ def held_out(round_: dict) -> list[str]:
 
 
 def repair(draft: Path, run_dir: Path, model: str, server: str, key: str, sampling: dict, limit: int,
-           target: Path | None = None) -> dict:
+           target: Path | None = None, feed_invented: bool = False) -> dict:
     task = json.loads((draft / "result.json").read_text())["task"]
     shutil.rmtree(run_dir, ignore_errors=True)
     (run_dir / "home").mkdir(parents=True)
@@ -62,7 +66,8 @@ def repair(draft: Path, run_dir: Path, model: str, server: str, key: str, sampli
     with tempfile.TemporaryDirectory(prefix="hl-") as socket_dir:
         proxy = Proxy(f"{socket_dir}/model.sock", server, key, sampling).start()
         try:
-            info = run.invoke(tool, run_dir, Path(socket_dir), model, review_prompt(task, before["fail"]), False,
+            info = run.invoke(tool, run_dir, Path(socket_dir), model, review_prompt(task, before["fail"],
+                              before["invented_env"] if feed_invented else []), False,
                               limit, run_dir / "tool-1.log")
             info.update(proxy.stats)
         finally:
@@ -72,7 +77,7 @@ def repair(draft: Path, run_dir: Path, model: str, server: str, key: str, sampli
     after = run.check(output, task, run_dir / "check-1.txt", packet, target)
     left = hashes(output)
     counted = run.guard_counts(run_dir / "home")
-    result = {"draft": draft.name, "builder": draft.parent.name, "reviewer": model, "task": task,
+    result = {"draft": draft.name, "builder": draft.parent.name, "reviewer": model + ("+invented" if feed_invented else ""), "task": task,
               "before": before["fail"], "after": after["fail"],
               "resolved": sorted(set(before["fail"]) - set(after["fail"])),
               "introduced": sorted(set(after["fail"]) - set(before["fail"])),
@@ -122,6 +127,7 @@ def main() -> int:
     parser.add_argument("--server")
     parser.add_argument("--ssh")
     parser.add_argument("--external", action="store_true")
+    parser.add_argument("--feed-invented", action="store_true")
     args = parser.parse_args()
     results = args.results.expanduser().resolve()
     if args.stage == "report":
@@ -142,7 +148,10 @@ def main() -> int:
             jobs.append((results / "drafts" / name / f"task-{task:02d}-r{number}", task))
     else:
         drafts = sorted(p.parent for p in results.glob("drafts/*/*/result.json") if ".old-" not in p.parent.name)
-        jobs = [(results / "repairs" / name / d.parent.name / d.name, d) for d in drafts]
+        if args.feed_invented:
+            drafts = [d for d in drafts if json.loads((d / "result.json").read_text())["rounds"][0]["invented_env"]]
+        label = name + ("+invented" if args.feed_invented else "")
+        jobs = [(results / "repairs" / label / d.parent.name / d.name, d) for d in drafts]
 
     for run_dir, job in jobs:
         if (run_dir / "result.json").is_file():
@@ -160,7 +169,7 @@ def main() -> int:
             fails, requests = len(r["rounds"][0]["fail"]), r["rounds"][0]["requests"]
             line = f"{r['status']}: {fails} FAIL"
         else:
-            r = repair(job, run_dir, name, server, key, sampling, args.limit, target)
+            r = repair(job, run_dir, name, server, key, sampling, args.limit, target, args.feed_invented)
             requests = r["round"]["requests"]
             line = f"{len(r['before'])} -> {len(r['after'])} FAIL, {len(r['introduced'])} introduced"
         if not args.external and run.loaded(host) != [name]:
