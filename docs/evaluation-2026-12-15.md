@@ -79,6 +79,20 @@ three fresh runs per packet: 24 runs, about 6 hours at the recorded rate. Decide
 After that, a second experiment with the generated files given to the builder, which then writes only the playbook and
 prose. No repair or sampling experiments until behaviour can be judged.
 
+## Experiment 2: packet version 1 against version 2 (plan, written before any result)
+
+Approved by the operator 2026-12-15. Flash-Next Q4 on Gufo, thinking off, Claude Code with the loop guard, one first
+draft per run, no repair. Tasks 3, 5, 9, 13, three runs each per packet: 24 runs, the two packets alternating so that
+both see the same conditions. Packet v1 is built at b50de44, packet v2 at f660090; the harness is identical. All 24
+are scored by the checker at f660090.
+
+- Primary measure: drafts with at least one finding, by check. Line counts are not compared.
+- Expected to fall with v2: variables that nothing sets, addresses written out, dependency errors (stack.yaml),
+  missing connection records. If they do not fall, the packet was not the cause.
+- Also reported: finished or timed out, minutes, and a hand reading of one task 9 playbook per packet against step/3.
+- Limit: 12 runs per packet shows only large effects. Some checks can favour v2 by construction (it states the
+  records and names that are then checked); that is the change being tested, not evidence of better behaviour.
+
 ## Tables
 
 Produced by `harness/retro.py` from `harness/rescore_all.py`. In the review tables "Qwen4+names" is the follow-up.
