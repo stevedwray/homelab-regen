@@ -7,6 +7,7 @@ them never reaches the model.
 python3 harness/docsproxy.py <url> [--ca FILE]    check that the server can serve a run
 """
 import json
+import re
 import ssl
 import sys
 import threading
@@ -124,8 +125,8 @@ def refused(name: str, arguments: dict) -> tuple[dict, str | None]:
 class VendorDocs:
     """Answers the MCP messages of one run. `log` gets one JSON line per tool call, with the returned text."""
 
-    def __init__(self, upstream, log: Path):
-        self.upstream, self.log, self.lock = upstream, log, threading.Lock()
+    def __init__(self, upstream, log: Path, suggest: bool = False):
+        self.upstream, self.log, self.lock, self.suggest = upstream, log, threading.Lock(), suggest
 
     def handle(self, message: dict) -> dict | None:
         method, ident = message.get("method"), message.get("id")
@@ -170,6 +171,9 @@ class VendorDocs:
             content.append({"type": "text", "text": text})
         text = "\n".join(part["text"] for part in content)
         error = bool(result.get("isError")) or text.startswith("ERROR:")
+        if self.suggest and name == "get_document" and error and "no such file" in text and not why:
+            text += self.nearest(arguments.get("file_path", ""))       # prototype: off in every arm run so far
+            content = [{"type": "text", "text": text}]
         record.update(seconds=round(time.monotonic() - started, 3), error=error, dropped=dropped,
                       chars=len(text), tokens_estimate=len(text) // 4, content=text)
         if name == "search_vendor_docs" and not error:
@@ -179,6 +183,23 @@ class VendorDocs:
         with self.log.open("a") as out:
             out.write(json.dumps(record) + "\n")
         return {"content": content or [{"type": "text", "text": "[]"}], "isError": error}
+
+
+def nearest(self, path: str) -> str:
+    """Existing pages whose search matches the words of a path that does not exist."""
+    parts = path.split("/")
+    query = " ".join(re.findall(r"[A-Za-z0-9]+", "/".join(parts[-2:]).rsplit(".", 1)[0].replace("_", " ")))
+    arguments = {"query": query, "k": 5, **({"component": parts[1]} if len(parts) > 2 and parts[0] == "vendor" else {})}
+    try:
+        found = self.upstream.request("tools/call", {"name": "search_vendor_docs", "arguments": arguments})
+    except (OSError, ValueError, KeyError):
+        return ""
+    paths = list(dict.fromkeys(o["file_path"] for c in found.get("content") or [] for o in objects(c.get("text", ""))
+                               if "file_path" in o and vendor_path(o["file_path"])))
+    return ("\nDid you mean one of these? Open one with get_document, or search again:\n" + "\n".join(paths)) if paths else ""
+
+
+VendorDocs.nearest = nearest
 
 
 def ready(upstream) -> str | None:

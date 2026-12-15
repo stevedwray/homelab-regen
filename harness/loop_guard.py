@@ -15,11 +15,15 @@ from pathlib import Path
 ALLOWED = 3          # identical calls let through before the next one is refused
 REFUSALS = 3         # refused repeats before the turn is ended
 WARN, STOP = 45, 70  # calls with no change to the output folder; successful runs mostly stayed under 40
+RESEARCH = "mcp__vendor-docs__"   # documentation lookups: not counted as work without output, limited on their own
+RESEARCH_LIMIT = 60               # lookups in one turn; the 12 runs that used the library made 8 to 43
 
 REPEATED = ("Blocked: you have already run this exact command several times and the result is the same every time. "
             "Do not run it again. Use what you already have and do the next step of the task.")
 STALLED = (f"Blocked: {WARN} tool calls have passed without any change to the files in output/. Stop investigating. "
            "Write what you have now, and record anything you are unsure of in GAPS.md.")
+ENOUGH = (f"Blocked: {RESEARCH_LIMIT} documentation lookups have been made in this turn. Stop researching. Write the output "
+          "with what you have found, and record anything still unknown in GAPS.md.")
 ENDED = "The loop guard ended this turn: the same work was being repeated with no progress."
 
 
@@ -59,6 +63,7 @@ def main() -> int:
 def judge(call: dict, path: Path) -> int:
     state = load(path)
     fresh = {"counts": {}, "since": 0, "refusals": 0, "signature": output_signature()}
+    fresh["research"] = 0
     if call.get("hook_event_name") == "UserPromptSubmit" or "counts" not in state:
         state.update(fresh)
         if call.get("hook_event_name") == "UserPromptSubmit":
@@ -73,7 +78,11 @@ def judge(call: dict, path: Path) -> int:
     if call.get("tool_name") in ("Write", "Edit") and key not in state["counts"]:
         state["counts"] = {}                     # a new file change: running the same check again is reasonable
     state["counts"][key] = state["counts"].get(key, 0) + 1
-    state["since"] += 1
+    research = str(call.get("tool_name", "")).startswith(RESEARCH)
+    if research:                                 # looking things up is not a stall; it has its own limit
+        state["research"] = state.get("research", 0) + 1
+    else:
+        state["since"] += 1
     stalled = state["signature"] is not None
 
     code = 0
@@ -85,6 +94,16 @@ def judge(call: dict, path: Path) -> int:
         else:
             print(REPEATED, file=sys.stderr)
             code = 2
+    elif research and state["research"] > RESEARCH_LIMIT:
+        state["blocked"] += 1
+        state["refusals"] += 1
+        if state["refusals"] >= REFUSALS:
+            end_turn(state)
+        else:
+            print(ENOUGH, file=sys.stderr)
+            code = 2
+    elif research:
+        pass
     elif stalled and state["since"] >= STOP:
         end_turn(state)
     elif stalled and state["since"] == WARN:

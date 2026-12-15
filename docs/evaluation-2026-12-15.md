@@ -555,3 +555,114 @@ seen the arm scores earlier.
 - Equal conditions: the baseline ran before the memory limit (8 GiB per run) was added.
 - n = 6 per arm, one model, one task, one sample setting.
 - The second blind read and a repeat with the evaluation fixes are the next steps if you want a firmer answer.
+
+## Next phase: evaluation fixes and readiness (2026-12-16)
+
+Written for the operator. No inference was run in this phase: everything below is offline work on the finished runs and
+on the harness. The batch for arms D and E is **not started** and waits for approval (see the end).
+
+### Phase 1: evaluation fixes, and what they change
+
+New `apiscan.py` (the old `apidocs.py` is unchanged, so every earlier number can still be reproduced). It adds:
+
+- calls inside Python, shell, heredocs and any text a draft ships (a route in a URL context, with the HTTP method taken
+  from a method word on the line or within three lines, from `-X`, or from a helper named for it such as `post "/core/groups/"`);
+- authentik blueprints, read as the create calls they stand for, with their fields checked against the REST body of the same
+  object (the corpus holds no blueprint schema, so this is a stated proxy);
+- four outcomes for each required operation: **correct, incorrect, unevaluable** (the route is there but its method cannot
+  be found, or a blueprint exists for an object whose action, such as setting a password, cannot be shown), **omitted**;
+- the old reader's results are kept for tasks and `curl` lines: every draft that had no script calls scores the same in both.
+
+Tested by `test_apiscan.py` (7 cases: multi-line curl, method helper, wrong method and field, unevaluable, blueprint right
+and wrong, file names and comments are not calls). I also read B5's 19 script calls against its file; each is a real call.
+The method pairing is a heuristic: a method word near the wrong route could mispair, so a script-derived count is an
+estimate, and the table below keeps both readings.
+
+The loop guard now keeps documentation lookups out of its inactivity count and gives them their own limit (60 per turn,
+after which it refuses three times and ends the turn, the same as repeated calls). Identical repeated lookups are still
+blocked after three. Tests added. Existing results used the old guard (the run records now carry `loop_guard_sha`).
+Arms A, B and C are not rerun.
+
+**All 21 drafts re-scored** (`harness/arms/summarise.py`, per-draft output in `~/homelab-model-tests/vendor-docs-run/summary-v2.json`):
+
+| | n | v1 operations (of 17) | v1 invalid | v2 correct | v2 incorrect | v2 unevaluable | v2 omitted | v2 calls judged | v2 invalid |
+|---|---|---|---|---|---|---|---|---|---|
+| Baseline v2 | 3 | 2.7 | 56.8% | 2.7 | 7.7 | 0.0 | 6.7 | 33 | 60.6% |
+| A reference in packet | 6 | 11.2 | 3.7% | 12.8 | 1.7 | 0.5 | 2.0 | 109 | 4.6% |
+| B library, autonomous | 6 | 1.3 | 39.4% | 5.3 | 6.2 | 0.0 | 5.5 | 95 | 43.2% |
+| C library + instruction | 6 | 8.3 | 22.0% | 9.3 | 5.8 | 0.2 | 1.7 | 146 | 28.1% |
+
+**Changed conclusions** (the first report stands where not listed):
+
+1. **Arm B was understated: 1.3 became 5.3.** Four of its six drafts built their calls in scripts, which the first scorer
+   could not read. B5 does 10 of 17 operations with `curl`, and never used the library. The statement "B scored 0 to 1" was an
+   evaluation defect, not a finding. What stands: five of six B runs never consulted the library, and the one that did
+   (B4) scored 12, so use of the library still goes with the best results, but unused it was not as poor as reported.
+2. **The gap between C and B narrows from 7 operations to 4**, and between C and A from 3 to 3.5. Order is unchanged:
+   A, then C, then B, then baseline. Invalid-call shares: A 4.6%, C 28.1%, B 43.2%, baseline 60.6%.
+3. **A6 (5 became 15) and C6 (0 became 6)** were not weak drafts; their calls were in scripts.
+4. **Unevaluable operations are rare once scripts and blueprints are read** (0 to 0.5 a draft), so most of what the first
+   report called unevaluable was evaluable.
+5. **B4's blueprint approach is now scored**: its blueprint entries match the required create calls; two of its
+   blueprint entries have fields the REST body does not have (`permissions`, `users` on a role) or lack one (`config` on an
+   outpost), so they count as incorrect. That is a proxy, not proof the blueprint would fail.
+6. The checker's L1-L3 defects and run times are unchanged.
+
+### Phase 2: arms D and E, prepared
+
+- **D, structured research** (`harness/arms/research.md`): arm C's consult instruction unchanged, then a nine-area checklist
+  (authentication, users and groups, membership and permissions, flows/stages/bindings, LDAP providers, applications,
+  outposts and tokens, certificates and keypairs, container settings). It asks for a search before each applicable area,
+  and for a "Research" section in GAPS.md with a line for each area. It was written from spec steps 9 and 10 and names no
+  path, method, field or operation answer; `harness/test_arms.py` fails the build if it does (no "/", no `set_password`,
+  `add_user`, `view_key`, field names and so on).
+- **E, hybrid**: arm A's reference plus arm C's library and instruction, unchanged.
+- `harness/arms/run.sh` now takes arms A to E (default `D E`) and interleaves them. Same model, Gufo, sampling, packet v2,
+  task 9, first drafts, loop guard on (now the version described above), 60 minute limit, no repair, vendor-only
+  library through the harness proxy, memory limit 8 GiB a run. Results go to a new folder so the existing ones stay as they are.
+- The library corpus is **unchanged**; the prototypes below are not in it.
+- Cost: 12 runs. Arms C and A averaged 21 and 15 minutes; expect about 4 to 4.5 hours. Gufo takes the GPU, GLM is unloaded
+  first and restored after, as before.
+
+### Phase 3: library improvements (prototype and offline test; nothing live)
+
+- **Plain-language lines on API pages**: `corpus_api.py --describe` adds one line such as "Create a user" or "Add user
+  to group" to each operation's heading and body. It uses the schema's own description when it has one (60% of the 1,193 operations
+  have only "<Name> Viewset", which is no use) and a verb-and-noun rule otherwise.
+- **Offline test** (`harness/retrieval_offline.py`, keyword ranking, no model, no server): for the 19 Authentik needs of
+  `retrieval_task09.py`, the right passage in the top 8 went from **11 to 15**, and first place from **9 to 12**. For the 68
+  API-related queries the builders themselves wrote, the share of top-3 results that are API pages went from **0.60 to 0.68**.
+  The library ranks by embeddings, so this shows the direction, not the size; the missed needs that did not move
+  are flow bindings by API, the outpost token (twice) and application by API. A real measure needs the changed pages
+  in a scratch index with the embedder (see approvals).
+- **Document identifiers**: search results already carry the exact `file_path` and heading (checked in the logs). The 18
+  failed `get_document` calls were guesses built from headings, so the identifier was not the problem.
+- **Missing-path suggestions**: `docsproxy.VendorDocs(..., suggest=True)` answers a missing path with real vendor
+  pages found by searching the words of the path. Tested with a stand-in server (off by default, off in every arm run).
+- **Not done**: a component guidance note for `list_components` ("API pages are one per area, named
+  api-reference/<area>-<name>.md; search the route as written, `POST /api/v3/<area>/<name>/`"). Recommended; it needs a change
+  to the service's own output, so it waits for approval.
+
+### Phase 4: behavioural validation, design only
+
+`docs/behavioural-validation-design.md`. A disposable guest with no route to the lab, Authentik 2026.8.5 images carried in
+by `docker save`, synthetic credentials, a clean snapshot per candidate, independent acceptance tests (the objects, a
+password flow, an LDAP bind and directory search, the outpost, object counts), then a second run for idempotency. Nothing
+is built. It lists the prerequisites and three decisions for you (where it runs, what a candidate runs, which drafts).
+
+### Readiness report and approvals needed
+
+Ready, offline, and tested: the revised evaluation, the guard change, arms D and E, the library prototypes, the validation
+design. Test suites pass (see the commit).
+
+Needs your approval before anything further:
+
+1. **The inference batch for D and E**: 12 runs, about 4 to 4.5 hours, Gufo on the Framework GPU with GLM unloaded and restored.
+2. **A scratch retrieval test of the described pages** (optional, later): the embedder would embed about 1,200 chunks into an
+   index separate from the live library. Needs a place to hold that index; I would not use the live service's database.
+3. **The `list_components` guidance note and any service change**: they change the live service.
+4. **Phase 4 decisions** and the read-only copy of the Authentik images from the production CT.
+
+The principal question (whether a structured workflow makes a local model deliver correct implementations consistently)
+is for arms D and E to answer. From the existing arms, consistency is the weak point: operations done in C ranged from 5 to
+15 (v2) and in A from 4 to 16 (v1) across six runs of one configuration.

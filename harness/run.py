@@ -199,6 +199,7 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
               "guide_sha": hashlib.sha256(guide.read_bytes()).hexdigest()[:12] if guide else None,
               "reference_sha": hashlib.sha256(reference.read_bytes()).hexdigest()[:12] if reference else None,
               "instruction_sha": hashlib.sha256(instruction.read_bytes()).hexdigest()[:12] if instruction else None,
+              "loop_guard_sha": hashlib.sha256((REPO / "harness/loop_guard.py").read_bytes()).hexdigest()[:12] if guard else None,
               "vendor_docs": docs_url,
               "spec_commit": subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
                                             capture_output=True, text=True).stdout.strip(),

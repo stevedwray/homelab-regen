@@ -1,10 +1,11 @@
 #!/bin/bash
 # Vendor documentation experiment: task 9 first drafts, Flash-Next on Gufo, on the Framework itself.
 # Arm A: the API reference in the packet. Arm B: the documentation library. Arm C: the library and an instruction.
+# Arm D: the library, the instruction and a research checklist. Arm E: arm A's reference plus arm C's library and instruction.
 # The arms are interleaved. Rerunning skips finished drafts. The model that was loaded is restored.
-#   run.sh <results folder>          ARMS="A" or "A B C" (default), REPEATS=6
+#   run.sh <results folder>          ARMS="A" or "D E" (default), REPEATS=6
 set -u
-H=$(cd "$(dirname "$0")/.." && pwd); D=${1:?results folder}; ARMS=${ARMS:-A B C}; REPEATS=${REPEATS:-6}
+H=$(cd "$(dirname "$0")/.." && pwd); D=${1:?results folder}; ARMS=${ARMS:-D E}; REPEATS=${REPEATS:-6}
 FLASH=qwen3.8-flash-next-q4-gufo
 DOCS=https://docs-rag.lab.gibbsgreatly.xyz/mcp
 M=/mnt/nvme2/models-gguf/qwen3.8-flash-next-q4/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf
@@ -14,7 +15,7 @@ exec 9>"$D/lock"; flock -n 9 || { echo "already running"; exit 1; }
 echo $$ > "$D/pid"
 say() { echo "$(date +%H:%M) $*" >> "$LOG"; }
 api() { curl -s -H "Authorization: Bearer $(cat /etc/llamacpp/api-key)" "$@"; }
-library() { case " $ARMS " in *" B "*|*" C "*) python3 "$H/docsproxy.py" $DOCS >> "$LOG" 2>&1 ;; esac; }
+library() { case " $ARMS " in *" B "*|*" C "*|*" D "*|*" E "*) python3 "$H/docsproxy.py" $DOCS >> "$LOG" 2>&1 ;; esac; }
 library || { say "STOP: the documentation library cannot serve a run; nothing was unloaded"; exit 1; }
 pgrep -x gufo >/dev/null && { say "STOP: a gufo is already running"; exit 1; }
 was=$(curl -s localhost:8099/running | python3 -c 'import json,sys; print((json.load(sys.stdin).get("running") or [{}])[0].get("model",""))')
@@ -51,6 +52,8 @@ for rep in $(seq "$REPEATS"); do
       A) options=(--reference "$H/../reference/authentik-2026.8.5-api.txt") ;;
       B) options=(--vendor-docs $DOCS) ;;
       C) options=(--vendor-docs $DOCS --instruction "$H/arms/consult.md") ;;
+      D) options=(--vendor-docs $DOCS --instruction "$H/arms/research.md") ;;
+      E) options=(--reference "$H/../reference/authentik-2026.8.5-api.txt" --vendor-docs $DOCS --instruction "$H/arms/consult.md") ;;
       *) say "STOP: unknown arm $arm"; exit 1 ;;
     esac
     curl -sf localhost:8090/ready >/dev/null 2>&1 || { say "STOP: gufo stopped answering"; exit 1; }

@@ -249,6 +249,20 @@ class LoopGuard(unittest.TestCase):
         got = [self.hook(command="ls") for _ in range(4)]
         self.assertEqual(got, ["run", "run", "run", "block"])
 
+    def test_documentation_lookups_do_not_count_toward_a_stall(self):
+        (self.project / "output").mkdir()
+        got = [self.hook(tool="mcp__vendor-docs__search_vendor_docs", query=f"q{n}") for n in range(59)]
+        self.assertEqual(set(got), {"run"})
+        self.assertEqual([self.hook(command=f"probe {n}") for n in range(44)], ["run"] * 44)
+        self.assertEqual(self.hook(command="probe 44"), "block")      # the stall count started from the first command
+
+    def test_lookups_have_their_own_limit_and_repeats_are_still_blocked(self):
+        got = [self.hook(tool="mcp__vendor-docs__get_document", file_path=f"vendor/a/{n}.md") for n in range(63)]
+        self.assertEqual((got[:60], got[60], got[61], got[62]), (["run"] * 60, "block", "block", "end"))
+        self.assertEqual(self.hook("UserPromptSubmit"), "run")
+        same = [self.hook(tool="mcp__vendor-docs__search_vendor_docs", query="x") for _ in range(4)]
+        self.assertEqual(same, ["run", "run", "run", "block"])
+
     def test_a_change_to_the_output_restarts_the_stall_count(self):
         (self.project / "output").mkdir()
         for n in range(44):

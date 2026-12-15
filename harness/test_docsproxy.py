@@ -41,6 +41,33 @@ def ask(docs, name, arguments):
                         "params": {"name": name, "arguments": arguments}})["result"]
 
 
+class Missing(unittest.TestCase):
+    """A page that does not exist: the builder is told which pages do (a prototype, off unless asked for)."""
+
+    class Server(Fake):
+        def request(self, method, params=None):
+            if params and params["name"] == "get_document":
+                self.asked.append((params["name"], params["arguments"]))
+                return {"content": [{"type": "text", "text": "ERROR: no such file in the vendor corpus: 'x'"}], "isError": True}
+            return super().request(method, params)
+
+    def run_it(self, suggest):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        docs = docsproxy.VendorDocs(self.Server(found=(PAGE, LAB)), Path(folder.name) / "c.jsonl", suggest=suggest)
+        return ask(docs, "get_document", {"file_path": "vendor/authentik/api-reference/flows-execution-flows.md"})
+
+    def test_off_by_default(self):
+        self.assertNotIn("Did you mean", self.run_it(False)["content"][0]["text"])
+
+    def test_names_real_vendor_pages_and_nothing_else(self):
+        got = self.run_it(True)
+        self.assertTrue(got["isError"])
+        self.assertIn("Did you mean", got["content"][0]["text"])
+        self.assertIn(PAGE["file_path"], got["content"][0]["text"])
+        self.assertNotIn(LAB["file_path"], got["content"][0]["text"])
+
+
 class Restrictions(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
