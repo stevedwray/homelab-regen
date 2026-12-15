@@ -121,6 +121,29 @@ class FalsePositives(unittest.TestCase):
         self.assertIn("harbor-2 ->", lines)
 
 
+# one of the spec's policies as a builder wrote it: adjacent Python literals, joined only when Python reads them
+SPLIT = ("POLICY = ('path \"sys/generate-root-token/attempt\" '\n"
+         "          '{ capabilities = [\"create\", \"read\", \"update\", \"delete\", \"sudo\"] }\\n'\n"
+         "          'path \"sys/generate-root-token/update\" '\n"
+         "          '{ capabilities = [\"create\", \"update\", \"sudo\"] }')\n")
+
+
+class PythonAndShell(unittest.TestCase):
+    def missing(self, source: str) -> list[str]:
+        return found(assess(5, {"bootstrap/configure.py": source}), "literal spec text")
+
+    def test_a_policy_split_across_python_literals_is_as_written(self):   # Flash-Next, packet v2, task 5
+        self.assertNotIn("policy breakglass is not written as the spec gives it", self.missing(SPLIT))
+
+    def test_a_split_policy_with_a_capability_removed_still_fails(self):
+        self.assertIn("policy breakglass is not written as the spec gives it",
+                      self.missing(SPLIT.replace('"delete", ', "")))
+
+    def test_a_shell_builtin_is_not_an_unset_variable(self):   # Flash-Next, packet v1, task 5
+        report = assess(5, {"bootstrap/generate.sh": '#!/usr/bin/env bash\nhere="$(dirname "${BASH_SOURCE[0]}")"\n'})
+        self.assertEqual([l for l in found(report, "variables are set") if "BASH_SOURCE" in l], [])
+
+
 class FalseNegatives(unittest.TestCase):
     def test_a_variable_nothing_sets_fails(self):
         report = assess(3, {"a.yml": "url: \"{{ lookup('env', 'LAB_PROXY_URL') }}\"\n"})

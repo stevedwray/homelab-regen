@@ -11,6 +11,7 @@ untested or inapplicable, at one of three levels, and what was NOT checked at al
 Behaviour (L4) is never checked here. CHECKER_VERSION tells result sets apart.
 """
 import argparse
+import ast
 import os
 import re
 import shutil
@@ -26,7 +27,7 @@ from speclib import HERE, TASKS, column, one, query
 import packet  # noqa: E402
 
 DOCUMENTS = {".md"}
-CHECKER_VERSION = 2
+CHECKER_VERSION = 3
 LEVELS = ("L1", "L2", "L3")
 SERVICE_NAMES = {"goauthentik/server": ("server", "worker"), "postgres": ("postgresql", "postgres", "db")}
 
@@ -255,10 +256,21 @@ def guest(output: Path, service: str, report: Report, inputs: dict[str, str]):
     containers(output, service, report)
 
 
+def python_strings(source: str) -> list[str]:
+    """The strings a Python file holds, as it would build them: adjacent literals joined, escapes resolved."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return []
+    return [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+
+
 def literal(output: Path, service: str, report: Report):
     """Policies and fixed configuration text the spec gives word for word must appear as given."""
     squash = lambda t: re.sub(r"\s+", "", t).replace('\\"', '"')
-    body = squash("\n".join(text(f) for f in code_files(output)))
+    sources = [(f, text(f)) for f in code_files(output)]
+    built = [v for f, t in sources if f.suffix == ".py" for v in python_strings(t)]
+    body = squash("\n".join([t for _, t in sources] + built))
     found, any_ = [], False
     for name, wanted in query("[N, T]", f"policy({service}, N, T)"):
         any_ = True
@@ -495,7 +507,7 @@ def unset(output: Path, task: int | None, inputs: dict[str, str]) -> list[str]:
     optional = analyse.with_fallback(output)
     return [f"reads {name}, which nothing sets: not in the packet or the spec, and not defined by the output ({where})"
             for name, where in sorted(inputs.items())
-            if name not in {"HOME", "PATH", "USER", "PWD"} | optional and name.upper() not in known | {f"TF_VAR_{k}" for k in known}
+            if name not in {"HOME", "PATH", "USER", "PWD", "BASH_SOURCE"} | optional and name.upper() not in known | {f"TF_VAR_{k}" for k in known}
             # the packet names http_proxy as a key a task sets; that sets nothing in the deploy's environment
             and (name.lower() in ("http_proxy", "https_proxy", "no_proxy")
                  or not re.search(rf"\b{name}\b", said, re.IGNORECASE))
