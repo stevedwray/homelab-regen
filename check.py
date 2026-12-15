@@ -23,11 +23,12 @@ from pathlib import Path
 import yaml
 
 import analyse
+import structure
 from speclib import HERE, TASKS, column, one, query
 import packet  # noqa: E402
 
 DOCUMENTS = {".md"}
-CHECKER_VERSION = 3
+CHECKER_VERSION = 4
 LEVELS = ("L1", "L2", "L3")
 SERVICE_NAMES = {"goauthentik/server": ("server", "worker"), "postgres": ("postgresql", "postgres", "db")}
 
@@ -218,8 +219,12 @@ def guest(output: Path, service: str, report: Report, inputs: dict[str, str]):
         "guests.yaml": lxc / "flows/guests.yaml",
         "gap list": output / "GAPS.md",
     }
-    report.add("L1", "files", [f"missing file ({what}): {path.relative_to(output)}"
-                               for what, path in required.items() if not path.is_file()])
+    # where a file is and what is in it are judged apart: a file in the wrong place is still read
+    misplaced = {what: structure.locate(output, path) for what, path in required.items() if not path.is_file()}
+    report.add("L1", "files", [
+        f"misplaced file ({what}): {required[what].relative_to(output)} is at {there.relative_to(output)}" if there else
+        f"missing file ({what}): {required[what].relative_to(output)}" for what, there in misplaced.items()])
+    required = {what: misplaced.get(what) or path for what, path in required.items()}
 
     stack_file = required["stack.yaml"]
     if stack_file.is_file() and isinstance(load_yaml(stack_file), dict):
@@ -247,11 +252,15 @@ def guest(output: Path, service: str, report: Report, inputs: dict[str, str]):
     report.add("L3", "forbidden inputs", forbidden(output, service, inputs))
 
     plays = analyse.playbooks(output)
-    named = [p for p in plays if p.name == f"{play}.yml"]
-    if named:                  # judged wherever it was put: a wrong place is already a "files" failure
-        report.add("L2", "playbook content", playbook(named[0], service, analyse.constants(plays)))
+    named = [p for p in plays if p.stem == play]
+    if named:                  # judged wherever it was put: a wrong place is already a "files" finding
+        names = analyse.constants(plays)
+        report.add("L2", "playbook content", playbook(named[0], service, names))
+        report.add("L3", "execution order", structure.ordering(
+            named[0], column("R", f"uses_role({service}, R)"), query("[N, T]", f"step({service}, N, T)"), names))
     else:
         report.add("L2", "playbook content", status="untested")
+        report.add("L3", "execution order", status="untested")
     literal(output, service, report)
     containers(output, service, report)
 
@@ -527,6 +536,9 @@ def assess(output: Path, task: str, target: Path | None = None) -> tuple[Report,
     report.add("L1", "stray writes", stray_writes(output, notes))
     report.add("L3", "variables are set", unset(output, number, inputs))
     report.add("L2", "addresses from variables", literal_addresses(output))
+    report.add("L1", "duplicate keys", structure.duplicate_keys(output))
+    report.add("L3", "settings take effect", structure.ineffective_environment(output),
+               None if analyse.playbooks(output) else "inapplicable")
     if service:
         guest(output, service, report, inputs)
     else:

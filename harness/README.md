@@ -49,8 +49,10 @@ Before the check, links and nested `.git` folders are removed from the workspace
 
 ## Known-good outputs
 
-`harness/baseline/` holds one passing output for tasks 1, 7 and 12; `python3 harness/baseline.py` checks them. They are an
-answer key and must stay out of any builder's folder.
+`harness/baseline/` holds one output that passes the checker for tasks 1, 7 and 12; `python3 harness/baseline.py` checks
+them, with a syntax check against `TARGET_REPOSITORY` (default `~/git/proxmox-homelab`) when it is there. They are
+fixtures for the checker, not proven deployments: nothing has run them. They are an answer key and must stay out of any
+builder's folder.
 
 ## Limits
 

@@ -5,6 +5,7 @@ python3 harness/baseline.py        check every output under harness/baseline/
 An output that fails means either the output or the checker is wrong; a failing line the model also gets
 is then a real mistake.
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 BASELINE = HERE / "baseline"
+# the repository whose roles the playbooks name; without it they are not syntax-checked
+TARGET = Path(os.environ.get("TARGET_REPOSITORY", Path.home() / "git/proxmox-homelab"))
 
 
 def check_baseline(task: int) -> tuple[list[str], list[str]]:
@@ -24,7 +27,8 @@ def check_baseline(task: int) -> tuple[list[str], list[str]]:
         output = workspace / f"output/task-{task:02d}"
         shutil.rmtree(output)
         shutil.copytree(BASELINE / f"task-{task:02d}", output, symlinks=True)
-        run = subprocess.run([sys.executable, str(REPO / "check.py"), str(output), str(task)],
+        target = ["--target", str(TARGET)] if TARGET.is_dir() else []
+        run = subprocess.run([sys.executable, str(REPO / "check.py"), str(output), str(task), *target],
                              capture_output=True, text=True, timeout=600)
     lines = run.stdout.splitlines()
     return ([l for l in lines if l.startswith("FAIL ")], [l for l in lines if l.startswith("NOT CHECKED ")])

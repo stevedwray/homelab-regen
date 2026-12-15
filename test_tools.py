@@ -50,6 +50,7 @@ def sample(root: Path) -> Path:
              "vars": {"monitoring_enabled": False,
                       "words": ["02egress", "https_proxy", "no_proxy", "STEP_CA_2_PASSWORD", "STEP_CA_2_PROVISIONER_PASSWORD",
                                 *CHECKSUMS]},
+             "pre_tasks": [{"ansible.builtin.assert": {"that": ["password | length > 0"]}}],
              "roles": column("R", "uses_role(step_ca, R)")}]
     for name, value in query("[N, V]", "setting(step_ca, N, V)"):
         play[0]["vars"][name] = {"true": True, "false": False}.get(value, value)

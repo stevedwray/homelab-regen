@@ -8,7 +8,7 @@
     # CA configuration
     step_ca_dns_names:
       - step-ca-2
-      - "{{ lab_ip_step_ca_2 }}"
+      - "{{ step_ca_address }}"
     step_ca_listen: ":443"
     step_ca_acme_provisioner: homelab-admin
     step_ca_root_password_var: STEP_CA_2_PASSWORD
@@ -25,24 +25,13 @@
     step_ca_root_password_file: "{{ step_ca_ca_dir }}/password.txt"
     step_ca_provisioner_password_file: "{{ step_ca_ca_dir }}/provisioner-password.txt"
     step_ca_root_cert_output: "certs/homelab-root.pve-lab.crt"
-    step_ca_health_check_url: "https://{{ lab_ip_step_ca_2 }}/health"
+    step_ca_health_check_url: "https://{{ step_ca_address }}/health"
     step_ca_health_check_retries: 30
     step_ca_health_check_delay: 10
-    step_ca_proxy_url: "http://192.168.30.19:3128"
-    step_ca_no_proxy:
-      - "127.0.0.1"
-      - "localhost"
-      - ".lab2.home.arpa"
-      - "192.168.40.18"
-      - "192.168.20.22"
-      - "192.168.10.66"
-      - "192.168.30.19"
-      - "192.168.20.23"
-      - "192.168.40.19"
-      - "192.168.20.21"
-      - "192.168.30.18"
-      - "192.168.20.18"
-      - "192.168.20.19"
+    step_ca_proxy_url: "http://{{ lookup('env', 'LAB_IP_EGRESS_2') | mandatory('LAB_IP_EGRESS_2 is not set') }}:3128"
+    step_ca_no_proxy: "{{ (['127.0.0.1', 'localhost', '.' ~ lookup('env', 'LAB_PUBLIC_DOMAIN_2'), lookup('env', 'LAB_IP_APT_CACHER_2') | mandatory('LAB_IP_APT_CACHER_2 is not set'), lookup('env', 'LAB_IP_AUTHENTIK_2') | mandatory('LAB_IP_AUTHENTIK_2 is not set'), lookup('env', 'LAB_IP_CI_RUNNER_2') | mandatory('LAB_IP_CI_RUNNER_2 is not set'), lookup('env', 'LAB_IP_EGRESS_2') | mandatory('LAB_IP_EGRESS_2 is not set'), lookup('env', 'LAB_IP_GRAYLOG_2') | mandatory('LAB_IP_GRAYLOG_2 is not set'), lookup('env', 'LAB_IP_TECHNITIUM_2') | mandatory('LAB_IP_TECHNITIUM_2 is not set'), lookup('env', 'LAB_IP_HARBOR_2') | mandatory('LAB_IP_HARBOR_2 is not set'), lookup('env', 'LAB_IP_OPENBAO_2') | mandatory('LAB_IP_OPENBAO_2 is not set'), lookup('env', 'LAB_IP_PROXY_2') | mandatory('LAB_IP_PROXY_2 is not set'), lookup('env', 'LAB_IP_STEP_CA_2') | mandatory('LAB_IP_STEP_CA_2 is not set')]) | join(',') }}"
+    step_ca_address: "{{ lookup('env', 'LAB_IP_STEP_CA_2') | mandatory('LAB_IP_STEP_CA_2 is not set') }}"
+    step_ca_gateway: "{{ lookup('env', 'LAB_GW_MGMT') | mandatory('LAB_GW_MGMT is not set') }}"
 
   pre_tasks:
     - name: Wait for the guest to accept a connection
@@ -118,7 +107,7 @@
       environment:
         http_proxy: "{{ step_ca_proxy_url }}"
         https_proxy: "{{ step_ca_proxy_url }}"
-        no_proxy: "{{ step_ca_no_proxy | join(',') }}"
+        no_proxy: "{{ step_ca_no_proxy }}"
 
     - name: Verify step CLI checksum
       ansible.builtin.command: "sha256sum /tmp/step_linux_{{ step_ca_version }}_amd64.tar.gz | awk '{print $1}'"
@@ -168,7 +157,7 @@
       environment:
         http_proxy: "{{ step_ca_proxy_url }}"
         https_proxy: "{{ step_ca_proxy_url }}"
-        no_proxy: "{{ step_ca_no_proxy | join(',') }}"
+        no_proxy: "{{ step_ca_no_proxy }}"
 
     - name: Verify step-ca checksum
       ansible.builtin.command: "sha256sum /tmp/step-ca_linux_{{ step_ca_version }}_amd64.tar.gz | awk '{print $1}'"
@@ -376,10 +365,12 @@
     - name: Assert resolver matches gateway
       ansible.builtin.assert:
         that:
-          - resolv_conf.stdout | search(lab_gw_mgmt)
-        fail_msg: "Resolver does not match gateway {{ lab_gw_mgmt }}"
+          - ('nameserver ' ~ step_ca_gateway) in resolv_conf.stdout
+        fail_msg: "Resolver does not match gateway {{ step_ca_gateway }}"
       when: not ansible_check_mode
 
     # Step 14: Apply unattended_upgrades role
-    - role: unattended_upgrades
+    - name: Apply the unattended_upgrades role
+      ansible.builtin.include_role:
+        name: unattended_upgrades
       when: not ansible_check_mode

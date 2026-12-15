@@ -128,6 +128,87 @@ SPLIT = ("POLICY = ('path \"sys/generate-root-token/attempt\" '\n"
          "          '{ capabilities = [\"create\", \"update\", \"sudo\"] }')\n")
 
 
+PLAYS = "- hosts: all\n"
+CERT = ("  pre_tasks:\n    - ansible.builtin.stat: {path: \"certs/homelab-root.pve-lab.crt\"}\n"
+        "      register: root\n      failed_when: not root.stat.exists\n"
+        "    - ansible.builtin.assert: {that: [secret | length > 0]}\n")
+
+
+class Settings(unittest.TestCase):
+    def settings(self, body: str) -> list[str]:
+        return found(assess(9, {PLAY: PLAYS + body}), "settings take effect")
+
+    def test_environment_under_a_roles_vars_sets_nothing(self):          # Flash-Next, packet v2, task 9
+        self.assertTrue(self.settings("  roles:\n    - role: lxc_tls\n      vars:\n        environment: {https_proxy: x}\n"))
+
+    def test_environment_under_include_role_vars_sets_nothing(self):
+        self.assertTrue(self.settings("  tasks:\n    - ansible.builtin.include_role: {name: lxc_tls}\n"
+                                      "      vars:\n        environment: {https_proxy: x}\n"))
+
+    def test_forms_that_do_take_effect_pass(self):
+        self.assertEqual(self.settings(
+            "  roles:\n    - role: lxc_tls\n      environment: {https_proxy: x}\n  tasks:\n"
+            "    - ansible.builtin.include_role:\n        name: lxc_tls\n        apply:\n          environment: {https_proxy: x}\n"
+            "    - ansible.builtin.import_role: {name: lxc_tls}\n      environment: {https_proxy: x}\n"), [])
+
+    def test_a_second_vars_block_is_reported(self):          # the hand-written task 7 example
+        report = assess(9, {PLAY: PLAYS + "  vars: {a: 1}\n  tasks: []\n  vars: {b: 2}\n"})
+        self.assertIn("duplicate key 'vars'", " ".join(found(report, "duplicate keys")))
+
+
+class Order(unittest.TestCase):
+    def order(self, body: str) -> list[str]:
+        return found(assess(9, {PLAY: PLAYS + body}), "execution order")
+
+    def test_the_spec_order_passes(self):
+        self.assertEqual(self.order(
+            CERT + "  roles:\n    - lxc_base\n    - docker_base\n    - lxc_tls\n  tasks:\n"
+            "    - ansible.builtin.shell: pg_dump x\n    - ansible.builtin.command: docker compose up -d\n"
+            "    - ansible.builtin.include_role: {name: unattended_upgrades}\n"), [])
+
+    def test_updates_listed_under_roles_run_before_the_tasks(self):      # Flash-Next, both packets
+        got = self.order(CERT + "  roles:\n    - lxc_base\n    - unattended_upgrades\n  tasks:\n"
+                         "    - ansible.builtin.command: docker compose up -d\n")
+        self.assertIn("unattended_upgrades must be applied last", " ".join(got))
+
+    def test_checks_placed_after_the_roles_are_too_late(self):
+        got = " ".join(self.order("  roles:\n    - lxc_base\n  tasks:\n"
+                                  "    - ansible.builtin.stat: {path: certs/homelab-root.pve-lab.crt}\n"
+                                  "    - ansible.builtin.assert: {that: [secret]}\n"))
+        self.assertIn("root certificate is not checked before the first role", got)
+        self.assertIn("nothing asserts the secrets", got)
+
+    def test_a_step_that_only_mentions_a_role_does_not_place_it(self):   # task 3: step 1 names the certificate role
+        report = assess(3, {"terraform/lxc/ansible/playbooks/deploy-technitium-2.yml":
+                            PLAYS + CERT + "  roles:\n    - lxc_base\n    - docker_base\n    - portainer_agent_retire\n"
+                                           "    - lxc_tls\n"})
+        self.assertEqual([l for l in found(report, "execution order") if "lxc_tls" in l], [])
+
+    def test_roles_out_of_step_order_and_a_late_dump(self):
+        got = " ".join(self.order(CERT + "  roles:\n    - lxc_tls\n    - lxc_base\n  tasks:\n"
+                                  "    - community.docker.docker_compose_v2: {project_src: /opt/a}\n"
+                                  "    - ansible.builtin.shell: pg_dump x\n"))
+        self.assertIn("role lxc_base (step 3) must run before role lxc_tls (step 5)", got)
+        self.assertIn("started before the database is dumped", got)
+
+
+STACK = "terraform/lxc/stacks/authentik-2-stack/stack.yaml"
+
+
+class Placement(unittest.TestCase):
+    def test_a_file_in_the_wrong_folder_is_misplaced_not_missing(self):  # Flash-Next, both packets
+        report = assess(9, {"stacks/authentik-2-stack/stack.yaml": "hostname: wrong\n"})
+        files = " ".join(found(report, "files"))
+        self.assertIn(f"misplaced file (stack.yaml): {STACK} is at stacks/authentik-2-stack/stack.yaml", files)
+        self.assertIn("missing file (contract)", files)
+        self.assertTrue(found(report, "stack.yaml"), "the misplaced file is still read")
+
+    def test_a_guests_addition_under_another_name_is_found(self):
+        report = assess(9, {"guests.yaml.entry": "- name: authentik-2\n  vmid: 1\n"})
+        self.assertIn("is at guests.yaml.entry", " ".join(found(report, "files")))
+        self.assertTrue(found(report, "guests.yaml"), "its values are judged too")
+
+
 class PythonAndShell(unittest.TestCase):
     def missing(self, source: str) -> list[str]:
         return found(assess(5, {"bootstrap/configure.py": source}), "literal spec text")

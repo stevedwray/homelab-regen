@@ -13,7 +13,26 @@
         gather_subset:
           - min
 
+    - name: Check that the new lab's root certificate is in the repository
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../../certs/homelab-root.{{ pve_env }}.crt"
+      delegate_to: localhost
+      become: false
+      register: root_cert
+      failed_when: not root_cert.stat.exists
+
+    - name: Assert every secret and environment value is non-empty
+      ansible.builtin.assert:
+        that:
+          - cf_dns_api_token | length > 0
+          - technitium_admin_password | length > 0
+          - public_domain | length > 0
+          - acme_directory | length > 0
+          - acme_email | length > 0
+      no_log: true
+
   vars:
+    monitoring_enabled: false
     dns_server: "{{ hostvars['localhost']['LAB_IP_TECHNITIUM_2'] }}"
     apt_cacher_host: "{{ hostvars['localhost']['LAB_IP_APT_CACHER_2'] }}"
     pve_env: "{{ lookup('env', 'PVE_ENV') | mandatory('PVE_ENV is required') }}"
@@ -22,13 +41,13 @@
     acme_email: "{{ lookup('env', 'LAB_ACME_EMAIL_2') | mandatory('LAB_ACME_EMAIL_2 is required') }}"
     cf_dns_api_token: "{{ lookup('env', 'CF_DNS_API_TOKEN_2') | mandatory('CF_DNS_API_TOKEN_2 is required') }}"
     technitium_admin_password: "{{ lookup('env', 'TECHNITIUM_2_ADMIN_PASSWORD') | mandatory('TECHNITIUM_2_ADMIN_PASSWORD is required') }}"
-    proxy_url: "http://192.168.30.19:3128"
-    no_proxy_list: "127.0.0.1,localhost,.{{ public_domain }},192.168.40.18,192.168.20.22,192.168.10.66,192.168.30.19,192.168.20.23,192.168.40.19,192.168.20.21,192.168.30.18,192.168.20.18,192.168.20.19"
-    openbao_address: "192.168.20.21"
-    harbor_address: "192.168.40.19"
-    authentik_address: "192.168.20.22"
-    graylog_address: "192.168.20.23"
-    technitium_address: "192.168.20.19"
+    proxy_url: "http://{{ lookup('env', 'LAB_IP_EGRESS_2') | mandatory('LAB_IP_EGRESS_2 is not set') }}:3128"
+    no_proxy_list: "{{ (['127.0.0.1', 'localhost', '.' ~ public_domain, lookup('env', 'LAB_IP_APT_CACHER_2') | mandatory('LAB_IP_APT_CACHER_2 is not set'), lookup('env', 'LAB_IP_AUTHENTIK_2') | mandatory('LAB_IP_AUTHENTIK_2 is not set'), lookup('env', 'LAB_IP_CI_RUNNER_2') | mandatory('LAB_IP_CI_RUNNER_2 is not set'), lookup('env', 'LAB_IP_EGRESS_2') | mandatory('LAB_IP_EGRESS_2 is not set'), lookup('env', 'LAB_IP_GRAYLOG_2') | mandatory('LAB_IP_GRAYLOG_2 is not set'), lookup('env', 'LAB_IP_TECHNITIUM_2') | mandatory('LAB_IP_TECHNITIUM_2 is not set'), lookup('env', 'LAB_IP_HARBOR_2') | mandatory('LAB_IP_HARBOR_2 is not set'), lookup('env', 'LAB_IP_OPENBAO_2') | mandatory('LAB_IP_OPENBAO_2 is not set'), lookup('env', 'LAB_IP_PROXY_2') | mandatory('LAB_IP_PROXY_2 is not set'), lookup('env', 'LAB_IP_STEP_CA_2') | mandatory('LAB_IP_STEP_CA_2 is not set')]) | join(',') }}"
+    openbao_address: "{{ lookup('env', 'LAB_IP_OPENBAO_2') | mandatory('LAB_IP_OPENBAO_2 is not set') }}"
+    harbor_address: "{{ lookup('env', 'LAB_IP_HARBOR_2') | mandatory('LAB_IP_HARBOR_2 is not set') }}"
+    authentik_address: "{{ lookup('env', 'LAB_IP_AUTHENTIK_2') | mandatory('LAB_IP_AUTHENTIK_2 is not set') }}"
+    graylog_address: "{{ lookup('env', 'LAB_IP_GRAYLOG_2') | mandatory('LAB_IP_GRAYLOG_2 is not set') }}"
+    technitium_address: "{{ lookup('env', 'LAB_IP_TECHNITIUM_2') | mandatory('LAB_IP_TECHNITIUM_2 is not set') }}"
 
   roles:
     - role: lxc_base
@@ -74,8 +93,6 @@
           zone: "lab2.home.arpa"
           ip: "{{ graylog_address }}"
           ptr: false
-
-    - role: unattended_upgrades
 
   post_tasks:
     - name: Create proxy stack directories
@@ -288,5 +305,6 @@
         - { name: "proxy-2", ip: "{{ hostvars['localhost']['LAB_IP_PROXY_2'] }}" }
       when: not ansible_check_mode
 
-  vars:
-    monitoring_enabled: false
+    - name: Apply the unattended_upgrades role
+      ansible.builtin.include_role:
+        name: unattended_upgrades
