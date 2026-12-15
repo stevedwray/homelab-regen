@@ -424,3 +424,19 @@ reports how many bodies, paths and scripts it could not read.
 Still to do once the library is back: the targeted retrieval assessment for task 9 (18 needs, prepared).
 
 Baseline task 9 drafts, required operations correct of 16: 3, 1, 4. Wrong calls 21 of 37.
+
+### Library restored; retrieval assessment (2026-12-15, evening)
+
+With the operator's approval, `mcp-utility-stack` was redeployed from `origin/stable` (74b5e17e) with the original
+corpus plus 140 pages made by `corpus_api.py` from the 2026.8.5 schema (archive sha256
+`03759312b4b0c0d210c34f617e90e1741d32a7a53d0a5a45e54d4702b2c5ce3d`). Deploy: no failed tasks. Ingest: 13,535 files
+embedded, 3 unchanged, none failed. The vendor index had been empty before the ingest, which confirms the loss. The
+post-commit hook that probably caused it is disabled (not executable).
+
+`harness/retrieval_task09.py`, run from the Framework through Traefik: 17 of 22 needs found within 8 results when
+limited to the component, 16 unlimited. Missed: create user by API, flow bindings by API, outpost token, role
+permission by API, application by API. The endpoint pages for these are in the corpus; a query written as the path
+(`POST /api/v3/flows/bindings/`) finds them first, a plain-language one ranks guides or neighbouring pages higher. The
+permission assignment endpoint was not found by its path words either. This is a retrieval limit, left as it is: the
+pages were not reworded after seeing the results. In the failure categories of the plan these are retrieval or query
+failures, not corpus gaps.
