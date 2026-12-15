@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path[:0] = [str(HERE), str(REPO)]
 
+import docsproxy  # noqa: E402
 import extra_checks  # noqa: E402
 import sandbox  # noqa: E402
 from profiles import PROFILES  # noqa: E402
@@ -119,9 +120,22 @@ def stray(workspace: Path, task: int) -> list[str]:
     return [l[3:] for l in run.stdout.splitlines() if not l[3:].startswith(f"output/task-{task:02d}/")]
 
 
+def add_reference(workspace: Path, reference: Path):
+    """Append reference material to the packet and commit it, so that it is not seen as the builder's writing."""
+    with (workspace / "PACKET.md").open("a") as f:
+        f.write("\n---\n\n# Version-matched API reference\n\n" + reference.read_text())
+    git = ["git", "-C", str(workspace), "-c", "user.name=packet", "-c", "user.email=packet@localhost",
+           "-c", "core.hooksPath=/dev/null"]
+    subprocess.run(git + ["commit", "-q", "-m", "reference", "PACKET.md"], check=True)
+
+
 def invoke(tool, run_dir: Path, socket_dir: Path, model: str, prompt: str, again: bool, limit: int, log: Path) -> dict:
     cmd = sandbox.command(run_dir / "ws", run_dir / "home", socket_dir,
                           tool.argv(model, prompt, again), tool.extra_ro())
+    # HARNESS_MEMORY_MAX (e.g. 8G): a builder's own runaway program is killed, not the model server with it.
+    if ceiling := os.environ.get("HARNESS_MEMORY_MAX"):
+        cmd = ["systemd-run", "--user", "--scope", "--quiet", "--collect",
+               "-p", f"MemoryMax={ceiling}", "-p", "MemorySwapMax=0", "--"] + cmd
     started = time.monotonic()
     with log.open("w") as out:
         process = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
@@ -158,7 +172,16 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
     subprocess.run([sys.executable, str(REPO / "packet.py"), str(task), "--workspace", str(workspace)],
                    check=True, capture_output=True)
     sampling = getattr(args, "sampling", None) or {"temperature": args.temperature, "max_tokens": args.reply_cap}
-    tool.setup(run_dir / "home", model, sampling["max_tokens"])
+    reference, instruction = getattr(args, "reference", None), getattr(args, "instruction", None)
+    docs_url = getattr(args, "vendor_docs", None)
+    if docs_url and tool.name != "claude":
+        raise SystemExit("the documentation library is wired up for Claude Code only")
+    if reference:
+        add_reference(workspace, reference)
+    if docs_url:
+        tool.setup(run_dir / "home", model, sampling["max_tokens"], docs=True)
+    else:
+        tool.setup(run_dir / "home", model, sampling["max_tokens"])
     guard = getattr(args, "loop_guard", False) and tool.name == "claude"
     if guard:
         add_loop_guard(run_dir / "home")
@@ -174,13 +197,19 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
               "profile": getattr(args, "profile", None), "sampling": sampling, "loop_guard": guard,
               "guide": guide.stem if guide else None,
               "guide_sha": hashlib.sha256(guide.read_bytes()).hexdigest()[:12] if guide else None,
+              "reference_sha": hashlib.sha256(reference.read_bytes()).hexdigest()[:12] if reference else None,
+              "instruction_sha": hashlib.sha256(instruction.read_bytes()).hexdigest()[:12] if instruction else None,
+              "vendor_docs": docs_url,
               "spec_commit": subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
                                             capture_output=True, text=True).stdout.strip(),
               "started": time.strftime("%Y-%m-%d %H:%M:%S %z"), "rounds": [], "removed": [], "status": "done"}
     with tempfile.TemporaryDirectory(prefix="hl-") as socket_dir:
-        proxy = Proxy(f"{socket_dir}/model.sock", server, key, sampling).start()
+        docs = docsproxy.VendorDocs(docsproxy.Upstream(docs_url), run_dir / "docs-calls.jsonl") if docs_url else None
+        proxy = Proxy(f"{socket_dir}/model.sock", server, key, sampling, docs=docs).start()
         try:
             prompt = f"Read PACKET.md and do the task. Write only inside output/task-{task:02d}/."
+            if instruction:
+                prompt += "\n\n" + instruction.read_text().strip()
             fresh_recovery = getattr(args, "fresh_recovery", False) and tool.name == "claude"
             kind, limit_rounds, stops = "first", 2, 0
             number = 0

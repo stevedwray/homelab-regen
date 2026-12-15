@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import docsproxy  # noqa: E402
 import run  # noqa: E402
 from profiles import PROFILES  # noqa: E402
 from proxy import Proxy  # noqa: E402
@@ -128,6 +129,9 @@ def main() -> int:
     parser.add_argument("--ssh")
     parser.add_argument("--external", action="store_true")
     parser.add_argument("--feed-invented", action="store_true")
+    parser.add_argument("--reference", type=Path, help="build: append this file to the packet")
+    parser.add_argument("--instruction", type=Path, help="build: add this file's text to the builder's prompt")
+    parser.add_argument("--vendor-docs", metavar="URL", help="build: offer the vendor documentation library at URL")
     args = parser.parse_args()
     results = args.results.expanduser().resolve()
     if args.stage == "report":
@@ -140,6 +144,11 @@ def main() -> int:
     key = "none" if args.external else run.ssh(host, "cat /etc/llamacpp/api-key", 60).strip()
     sampling = PROFILES[args.profile]
     name = args.model
+    if args.stage != "build" and (args.reference or args.instruction or args.vendor_docs):
+        raise SystemExit("--reference, --instruction and --vendor-docs are for build")
+    for file in ("reference", "instruction"):
+        if getattr(args, file):
+            setattr(args, file, getattr(args, file).resolve(strict=True))
 
     if args.stage == "build":
         jobs = []
@@ -161,10 +170,13 @@ def main() -> int:
         if not args.external:
             run.load_model(host, name, [name], True)
         print(f"{time.strftime('%H:%M')} {args.stage} {name} {run_dir.parent.name}/{run_dir.name}", flush=True)
+        if args.vendor_docs and (why := docsproxy.ready(docsproxy.Upstream(args.vendor_docs))):
+            raise SystemExit(f"documentation library not usable, run not started: {why}")
         if args.stage == "build":
             build_args = argparse.Namespace(temperature=sampling["temperature"], reply_cap=sampling["max_tokens"],
                                             sampling=sampling, profile=args.profile, limit=args.limit, guide=None,
-                                            loop_guard=True, max_rounds=1, target=target)
+                                            loop_guard=True, max_rounds=1, target=target, reference=args.reference,
+                                            instruction=args.instruction, vendor_docs=args.vendor_docs)
             r = run.one_run(run_dir, name, TOOLS["claude"], job, server, key, build_args)
             fails, requests = len(r["rounds"][0]["fail"]), r["rounds"][0]["requests"]
             line = f"{r['status']}: {fails} FAIL"

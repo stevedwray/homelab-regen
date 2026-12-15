@@ -1,7 +1,8 @@
 """Host side of the sandbox's only way out: a Unix socket that forwards chat requests to the model server.
 
 It adds the API key (which therefore never enters the sandbox), sets the same temperature and reply cap for every
-run, and counts requests, tokens, cap hits and errors.
+run, and counts requests, tokens, cap hits and errors. A run given a documentation library also gets /mcp, answered
+here by docsproxy.py.
 """
 import http.client
 import http.server
@@ -23,10 +24,31 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return "sandbox"
 
     def do_GET(self):
+        if self.path == "/mcp" and self.server.docs:
+            self.send_error(405)             # no server-to-client stream
+            return
         self.forward()
 
     def do_POST(self):
+        if self.path == "/mcp" and self.server.docs:
+            self.mcp()
+            return
         self.forward()
+
+    def mcp(self):
+        try:
+            reply = self.server.docs.handle(json.loads(self.body()))
+        except (ValueError, TypeError, AttributeError):
+            self.send_error(400)
+            return
+        data = b"" if reply is None else json.dumps(reply).encode()
+        self.send_response(202 if reply is None else 200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(data)
+        self.close_connection = True
 
     def body(self) -> bytes:
         if self.headers.get("Transfer-Encoding", "").lower() != "chunked":
@@ -101,8 +123,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 class Proxy(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     daemon_threads = True
 
-    def __init__(self, socket_path: str, upstream: str, key: str, fixed: dict, timeout_s: int = 3600):
+    def __init__(self, socket_path: str, upstream: str, key: str, fixed: dict, timeout_s: int = 3600, docs=None):
         super().__init__(socket_path, Handler)
+        self.docs = docs
         # "strip_reasoning" is not a request field: it makes the proxy drop the tool's own reasoning settings for servers
         # (Gufo) whose messages route takes no chat_template_kwargs, where the server's launch defaults pick the mode.
         fixed = dict(fixed)

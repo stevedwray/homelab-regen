@@ -25,6 +25,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         start = max(i for i, m in enumerate(messages) if prompt(m) or (m["role"] == "user" and isinstance(m["content"], str)))
         answered = any(m["role"] == "assistant" for m in messages[start:])
         call = "Write" in tools and not answered
+        script = getattr(self.server, "script", None)      # tool calls a test wants made before the usual Write
+        if script and script[0]["name"] in tools:
+            return self.reply(request, {"type": "tool_use", "id": f"toolu_s{len(script)}", **script.pop(0)})
         if getattr(self.server, "repeat", False) and "Bash" in tools:
             return self.reply(request, None if (self.server.repeat != "ignore" and "Blocked:" in json.dumps(messages)) or len(self.server.seen) > 30 else
                               {"type": "tool_use", "id": f"toolu_r{len(self.server.seen)}", "name": "Bash", "input": {"command": "echo again"}})

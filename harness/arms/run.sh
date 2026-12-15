@@ -1,0 +1,64 @@
+#!/bin/bash
+# Vendor documentation experiment: task 9 first drafts, Flash-Next on Gufo, on the Framework itself.
+# Arm A: the API reference in the packet. Arm B: the documentation library. Arm C: the library and an instruction.
+# The arms are interleaved. Rerunning skips finished drafts. The model that was loaded is restored.
+#   run.sh <results folder>          ARMS="A" or "A B C" (default), REPEATS=6
+set -u
+H=$(cd "$(dirname "$0")/.." && pwd); D=${1:?results folder}; ARMS=${ARMS:-A B C}; REPEATS=${REPEATS:-6}
+FLASH=qwen3.8-flash-next-q4-gufo
+DOCS=https://docs-rag.lab.gibbsgreatly.xyz/mcp
+M=/mnt/nvme2/models-gguf/qwen3.8-flash-next-q4/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf
+export HARNESS_MEMORY_MAX=${HARNESS_MEMORY_MAX:-8G}
+mkdir -p "$D"; LOG=$D/run.log
+exec 9>"$D/lock"; flock -n 9 || { echo "already running"; exit 1; }
+echo $$ > "$D/pid"
+say() { echo "$(date +%H:%M) $*" >> "$LOG"; }
+api() { curl -s -H "Authorization: Bearer $(cat /etc/llamacpp/api-key)" "$@"; }
+library() { case " $ARMS " in *" B "*|*" C "*) python3 "$H/docsproxy.py" $DOCS >> "$LOG" 2>&1 ;; esac; }
+library || { say "STOP: the documentation library cannot serve a run; nothing was unloaded"; exit 1; }
+pgrep -x gufo >/dev/null && { say "STOP: a gufo is already running"; exit 1; }
+was=$(curl -s localhost:8099/running | python3 -c 'import json,sys; print((json.load(sys.stdin).get("running") or [{}])[0].get("model",""))')
+gufo_pid=""
+restore() {
+  if [ -n "$gufo_pid" ]; then
+    kill "$gufo_pid" 2>/dev/null
+    for _ in $(seq 12); do kill -0 "$gufo_pid" 2>/dev/null || break; sleep 5; done
+    kill -0 "$gufo_pid" 2>/dev/null && { kill -9 "$gufo_pid"; sleep 5; }
+  fi
+  if pgrep -x gufo >/dev/null; then say "STOP: a gufo is still running, $was not restored"; return; fi
+  if [ -n "$was" ]; then
+    say "restoring $was"
+    api -m 1500 -o /dev/null -w "%{http_code}\n" -H "Content-Type: application/json" -d "{\"model\":\"$was\",\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}" localhost:8099/v1/chat/completions >> "$LOG" 2>&1
+  fi
+  say "finished"
+}
+trap restore EXIT
+say "start: arms $ARMS, $REPEATS each (was loaded: $was)"
+api -m 120 localhost:8099/unload >/dev/null 2>&1; sleep 30
+free=$(awk '/^MemAvailable:/ {print int($2/1048576)}' /proc/meminfo)
+[ "$free" -ge 95 ] || { say "STOP: only $free GiB free"; exit 1; }
+cd /storage/gufo || exit 1
+/storage/gufo/install/bin/gufo serve --host 127.0.0.1 --port 8090 --sessions 1 llm --model $M --context 131072 --speculative off --served-model-name $FLASH --cache-ram-bytes 8589934592 --think off --presence-penalty 1.5 --min-p 0 --repeat-penalty 1.0 > "$D/serve.log" 2>&1 9>&- &
+gufo_pid=$!
+ready=0; for _ in $(seq 90); do curl -sf localhost:8090/ready >/dev/null 2>&1 && ready=1 && break; kill -0 $gufo_pid 2>/dev/null || break; sleep 10; done
+[ $ready = 1 ] || { say "STOP: gufo not ready"; exit 1; }
+say "gufo ready"
+order=($ARMS); n=${#order[@]}
+for rep in $(seq "$REPEATS"); do
+  for i in $(seq 0 $((n-1))); do
+    arm=${order[$(((i+rep-1)%n))]}
+    case $arm in
+      A) options=(--reference "$H/../reference/authentik-2026.8.5-api.txt") ;;
+      B) options=(--vendor-docs $DOCS) ;;
+      C) options=(--vendor-docs $DOCS --instruction "$H/arms/consult.md") ;;
+      *) say "STOP: unknown arm $arm"; exit 1 ;;
+    esac
+    curl -sf localhost:8090/ready >/dev/null 2>&1 || { say "STOP: gufo stopped answering"; exit 1; }
+    mkdir -p "$D/results-$arm"
+    echo '{"url": "http://127.0.0.1:8090", "ssh": "local"}' > "$D/results-$arm/server.json"
+    say "run arm $arm r$rep"
+    python3 -u "$H/repair.py" build --model $FLASH --profile flash-nothink-gufo --external \
+      --results "$D/results-$arm" --drafts "9:$rep" "${options[@]}" >> "$LOG" 2>&1 || say "  exit $? for arm $arm r$rep"
+  done
+done
+say "all runs attempted"

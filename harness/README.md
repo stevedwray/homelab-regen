@@ -54,6 +54,29 @@ them, with a syntax check against `TARGET_REPOSITORY` (default `~/git/proxmox-ho
 fixtures for the checker, not proven deployments: nothing has run them. They are an answer key and must stay out of any
 builder's folder.
 
+## Giving the builder documentation
+
+`repair.py build` takes one of three additions to the plain packet, for Claude Code only:
+
+| Option | What the builder gets |
+|---|---|
+| `--reference FILE` | the file appended to `PACKET.md` |
+| `--vendor-docs URL` | the documentation MCP server, through `docsproxy.py` |
+| `--instruction FILE` | the file's text added to the prompt (`arms/consult.md`) |
+
+With `--vendor-docs` the builder sees three tools only: `search_vendor_docs`, `list_components` and `get_document` for
+`vendor/` paths. The proxy answers them from its own tool list, forwards them from outside the sandbox with the
+certificate verified, and writes every call and its returned text to `docs-calls.jsonl` in the run folder. A run does
+not start unless the server offers the tools and finds Authentik pages. Searches count towards the loop guard's
+45 and 70 calls without a change to `output/`.
+
+`arms/run.sh <results folder>` runs the three arms of the vendor documentation experiment on the Framework.
+`ARMS=A` runs one arm. `HARNESS_MEMORY_MAX` limits each builder's memory with a systemd scope.
+
+Score the API work of the drafts, counting what was left out and what could not be read:
+
+    python3 apidocs.py score <schema.yml> reference/authentik-task-09-operations.json <output folder>...
+
 ## Limits
 
 - The tools run differently: OpenCode is an agent and may run commands inside the sandbox; Aider gets `PACKET.md` and

@@ -86,6 +86,7 @@ class ClaudeCode:
     """Claude Code pointed at the local model through the Anthropic-style messages route."""
     name = "claude"
     binary = Path("/opt/claude-code/bin/claude")
+    docs = False
 
     def version(self) -> str:
         return subprocess.run([str(self.binary), "--version"], capture_output=True, text=True,
@@ -94,7 +95,12 @@ class ClaudeCode:
     def extra_ro(self) -> list[Path]:
         return [self.binary.parent.parent]
 
-    def setup(self, home: Path, model: str, reply_cap: int):
+    def setup(self, home: Path, model: str, reply_cap: int, docs: bool = False):
+        if docs:
+            (home / "mcp.json").write_text(json.dumps({"mcpServers": {"vendor-docs": {
+                "type": "http", "url": URL.removesuffix("/v1") + "/mcp",
+                "alwaysLoad": True}}}))       # otherwise the tools are deferred and the model has to go looking
+        self.docs = docs
         # skip first-run onboarding and any login prompt; nothing here leaves the sandbox
         (home / ".claude.json").write_text(json.dumps({"hasCompletedOnboarding": True, "numStartups": 5,
                                                        "bypassPermissionsModeAccepted": True}))
@@ -108,6 +114,7 @@ class ClaudeCode:
                "DISABLE_TELEMETRY": "1", "CLAUDE_CODE_AUTO_COMPACT_WINDOW": str(context_for(model)), "DISABLE_ERROR_REPORTING": "1", "DISABLE_INSTALLATION_CHECKS": "1"}
         return (["/usr/bin/env"] + [f"{k}={v}" for k, v in env.items()]
                 + [str(self.binary), "-p", "--dangerously-skip-permissions", "--model", model]
+                + (["--mcp-config", "/home/builder/mcp.json", "--strict-mcp-config"] if self.docs else [])
                 + (["--continue"] if again else []) + [prompt])
 
 

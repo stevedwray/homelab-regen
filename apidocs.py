@@ -2,11 +2,13 @@
 cut the schema down to the operations a task needs.
 
 python3 apidocs.py check <schema.yml> <output folder>...    each API call: does it exist, are its body fields right
+python3 apidocs.py score <schema.yml> <operations.json> <output folder>...   required operations done, left out, unread
 python3 apidocs.py extract <schema.yml> <path>...           a reference for those paths, for a builder's packet
 
 A prototype. Reads `uri` tasks and `curl` commands written out in YAML; a call assembled by a script at run time is
 not seen, and a pass says nothing about whether the values or the order of calls are right.
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -123,6 +125,47 @@ def check(schema: dict, output: Path) -> tuple[list[str], int]:
     return found, len(every)
 
 
+def routed(route: str, pattern: str) -> bool:
+    """A call's route against one of an operation's paths, where `{}` in the pattern is any one segment."""
+    wanted, given = pattern.strip("/").split("/"), route.strip("/").split("/")
+    return len(wanted) == len(given) and all(w == "{}" or w == g for w, g in zip(wanted, given))
+
+
+def unread(output: Path, every: list) -> dict:
+    """What the check cannot judge: without these counts a draft could hide wrong calls in forms that are not read."""
+    scripts = sorted(str(p.relative_to(output)) for p in output.rglob("*")
+                     if p.is_file() and p.suffix in (".py", ".sh", ".j2") and "api/v3" in p.read_text(errors="replace"))
+    return {"bodies_not_read": sum(m in ("POST", "PUT", "PATCH") and not isinstance(b, dict) for m, _, b, _ in every),
+            "paths_not_read": sum(set(r.strip("/").split("/")[1:]) <= {"{}"} and "{}" in r for _, r, _, _ in every),
+            "scripts_not_read": scripts}
+
+
+def score(schema: dict, operations: list[dict], output: Path) -> dict:
+    """How much of a task's API work a draft does correctly, so that leaving calls out is not an improvement."""
+    every = calls(output)
+    wrong = [(m, r) for m, r, b, _ in every if check_call(schema, m, r, b)]
+    correct, attempted, omitted = [], [], []
+    for operation in operations:
+        def does(method, route, body):
+            for wanted in operation["calls"]:
+                verb, pattern, *field = wanted.split()
+                if method == verb and routed(route, pattern) and (not field or isinstance(body, dict) and field[0] in body):
+                    return True
+            return False
+        if any(does(m, r, b) and not check_call(schema, m, r, b) for m, r, b, _ in every):
+            correct.append(operation["name"])
+        elif any(re.search(operation["attempt"], r) for _, r, _, _ in every):
+            attempted.append(operation["name"])
+        else:
+            omitted.append(operation["name"])
+    return {"calls": len(every), "wrong_calls": len(wrong),
+            "no_such_path": sum(not match_path(schema, r) for _, r in wrong),
+            "wrong_method": sum(bool(match_path(schema, r)) and not any(m.lower() in schema["paths"][p] for p in match_path(schema, r))
+                                for m, r in wrong),
+            "required": len(operations), "correct": correct, "attempted_wrongly": attempted, "omitted": omitted,
+            **unread(output, every)}
+
+
 def kind(schema: dict, node: dict) -> str:
     node = resolve(schema, node)
     if "enum" in node:
@@ -151,12 +194,16 @@ def extract(schema: dict, paths: list[str]) -> str:
 
 
 def main() -> int:
-    if len(sys.argv) < 4 or sys.argv[1] not in ("check", "extract"):
+    if len(sys.argv) < 4 or sys.argv[1] not in ("check", "extract", "score"):
         print(__doc__)
         return 2
     schema = load(Path(sys.argv[2]))
     if sys.argv[1] == "extract":
         print(extract(schema, sys.argv[3:]), end="")
+        return 0
+    if sys.argv[1] == "score":
+        operations = json.loads(Path(sys.argv[3]).read_text())
+        print(json.dumps({folder: score(schema, operations, Path(folder)) for folder in sys.argv[4:]}, indent=1))
         return 0
     for folder in map(Path, sys.argv[3:]):
         found, read = check(schema, folder)

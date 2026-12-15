@@ -34,6 +34,20 @@ class Calls(unittest.TestCase):
             "POST /api/v3/widgets/: no such path",
             "DELETE /api/v3/things/: path exists, but does not accept DELETE"])
 
+    def test_a_draft_that_leaves_work_out_scores_lower_not_higher(self):
+        operations = [{"name": "start", "calls": ["POST /things/{}/start/"], "attempt": "start"},
+                      {"name": "create", "calls": ["POST /things/"], "attempt": "things"},
+                      {"name": "link", "calls": ["POST /things/ name"], "attempt": "things"},
+                      {"name": "delete", "calls": ["DELETE /gone/"], "attempt": "gone"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "deploy.yml").write_text(PLAY)
+            (Path(tmp) / "more.py").write_text("post('/api/v3/things/')")
+            got = apidocs.score(SCHEMA, operations, Path(tmp))
+        self.assertEqual((got["correct"], got["attempted_wrongly"], got["omitted"]),
+                         (["start"], ["create", "link"], ["delete"]))
+        self.assertEqual((got["wrong_calls"], got["no_such_path"], got["wrong_method"]), (3, 1, 1))
+        self.assertEqual(got["scripts_not_read"], ["more.py"])
+
     def test_the_extract_names_required_fields(self):
         self.assertIn("    slug (required): string", apidocs.extract(SCHEMA, ["/things/"]))
 

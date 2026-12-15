@@ -1,0 +1,19 @@
+[
+ {"name": "create user (operator and ldapservice)", "calls": ["POST /core/users/", "POST /core/users/service_account/"], "attempt": "users"},
+ {"name": "set the operator's password", "calls": ["POST /core/users/{}/set_password/"], "attempt": "set_password|password"},
+ {"name": "create group homelab-admins", "calls": ["POST /core/groups/"], "attempt": "groups"},
+ {"name": "put the operator in the group", "calls": ["POST /core/groups/{}/add_user/", "POST /core/groups/ users", "PATCH /core/groups/{}/ users", "POST /core/users/ groups", "PATCH /core/users/{}/ groups"], "attempt": "groups|add_user"},
+ {"name": "find the lab-ldap keypair", "calls": ["GET /crypto/certificatekeypairs/"], "attempt": "certificate|keypair"},
+ {"name": "create the bind flow", "calls": ["POST /flows/instances/"], "attempt": "flows"},
+ {"name": "bind the stages to the flow", "calls": ["POST /flows/bindings/"], "attempt": "bind"},
+ {"name": "identification stage", "calls": ["POST /stages/identification/", "GET /stages/identification/"], "attempt": "identification"},
+ {"name": "password stage", "calls": ["POST /stages/password/", "GET /stages/password/"], "attempt": "stages.*password"},
+ {"name": "user login stage", "calls": ["POST /stages/user_login/", "GET /stages/user_login/"], "attempt": "user_?login"},
+ {"name": "create the LDAP provider", "calls": ["POST /providers/ldap/"], "attempt": "providers|sources/ldap"},
+ {"name": "create its application", "calls": ["POST /core/applications/"], "attempt": "applications"},
+ {"name": "create the search role", "calls": ["POST /rbac/roles/"], "attempt": "roles|search_role"},
+ {"name": "grant full-directory search on the provider", "calls": ["POST /rbac/permissions/assigned_by_roles/{}/assign/"], "attempt": "permissions|search_role"},
+ {"name": "give the role to the service user", "calls": ["POST /rbac/roles/{}/add_user/", "POST /core/users/ roles", "PATCH /core/users/{}/ roles", "POST /core/groups/ roles", "PATCH /core/groups/{}/ roles"], "attempt": "roles|search_role"},
+ {"name": "create the LDAP outpost", "calls": ["POST /outposts/instances/"], "attempt": "outposts"},
+ {"name": "read the outpost token", "calls": ["GET /core/tokens/{}/view_key/"], "attempt": "token"}
+]
