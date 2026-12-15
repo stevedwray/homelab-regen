@@ -93,6 +93,69 @@ are scored by the checker at f660090.
 - Limit: 12 runs per packet shows only large effects. Some checks can favour v2 by construction (it states the
   records and names that are then checked); that is the change being tested, not evidence of better behaviour.
 
+## Experiment 2: results
+
+All 24 drafts finished; none timed out. Mean time per draft: v1 14.5 min, v2 13.6 min. The v2 arm was built at 63e04d9,
+which is f660090 plus the plan above (no code difference). Scored with checker 3: two false failures turned up in these
+drafts and were fixed after the run (a policy split across adjacent Python strings, 3 v2 drafts; `BASH_SOURCE` read as
+an unset variable, 1 v1 draft). Checker 2, as planned, gives the same figures except literal spec text v2 = 3.
+
+Drafts (of 12) with at least one finding:
+
+| check | v1 | v2 |
+|---|---|---|
+| any check | 12 | 10 |
+| variables nothing sets | 7 | 2 |
+| addresses written out | 5 | 0 |
+| connection records missing | 4 | 0 |
+| files not where asked | 6 | 8 |
+| stack.yaml (of drafts where it could be tested) | 3 of 8 | 2 of 5 |
+| playbook content | 2 | 1 |
+| container settings | 1 | 0 |
+| log sources | 1 | 1 |
+| output does not parse | 0 | 1 |
+
+What this supports:
+
+- Packet v1 was a cause of the unset variables, the written-out addresses and the missing connection records. All three
+  fell as predicted. Part of this is by construction: v2 states the names, records and address rule that are checked.
+- No draft in either arm had a depends_on error, so that prediction was not tested. The stack.yaml findings were a
+  missing empty `apt_cacher_host`.
+- "Files not where asked" is mostly misplacement: files written without the `terraform/lxc/` prefix or under
+  `additions/` (v1 13 files in 4 drafts, v2 26 files in 7). Never written at all: `guests.yaml` only (v1 3, v2 2).
+  Task 3 was misplaced in 1 of 3 v1 drafts and 3 of 3 v2 drafts. Both packets give the same path table, so the cause
+  is unknown. Misplaced files also leave some checks untested, mostly in v2.
+- 12 drafts per arm, in groups of 3 by task, shows only large effects.
+
+### Hand reading: task 9, first draft of each packet, against steps 1-11
+
+Judged by reading; nothing was run except the `environment` test below.
+
+| | v1 r1 | v2 r1 |
+|---|---|---|
+| LDAP base DN | `dc=lab,dc=local` (wrong) | as resolved in the packet |
+| Downloads by the certificate role use the proxy | no proxy set | set under the role's `vars:`, which has no effect |
+| unattended_upgrades applied last (step 11) | no, listed under `roles:` | yes |
+| Database dump before the certificate role (4 before 5) | no | no |
+| API steps 9-10 | endpoints and fields that do not look like authentik's | the same, and one task gives an IP address as `ca_path` |
+| nginx on 9443 (step 7) | mapped to 443 | yes |
+
+Neither playbook would complete steps 9-10. The packets name what the API steps must create but give no API
+reference, so this is not a difference between packets. The judgement about authentik's API is from general
+knowledge, not tested.
+
+Two defects the checker does not see, counted over the 18 task 3, 5 and 9 drafts:
+
+| | v1 (of 9) | v2 (of 9) |
+|---|---|---|
+| `environment:` under a role's `vars:` (tested locally: sets nothing) | 1 | 3 |
+| unattended_upgrades in `roles:`, so it runs before the tasks | 3 | 2 |
+
+### Known test failure
+
+`test_each_known_good_output_passes_the_checker` (harness) fails: the hand-written task 1 baseline writes guest
+addresses out, which the address check added in 10e8bd3 rejects. It fails with and without checker 3.
+
 ## Tables
 
 Produced by `harness/retro.py` from `harness/rescore_all.py`. In the review tables "Qwen4+names" is the follow-up.
