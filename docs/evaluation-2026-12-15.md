@@ -395,3 +395,32 @@ Produced by `harness/retro.py` from `harness/rescore_all.py`. In the review tabl
 | runs/qwen4-35b-a3b-q8-upstream__qwen4-nothink-sent__guard__fresh/claude | 12 | 1 | 111 | addresses from variables 50, flow records 43, variables are set 11 |
 | runs/qwen4-35b-a3b-q8-upstream__qwen4-nothink__guard/claude | 6 | 0 | 54 | addresses from variables 49, flow records 2, variables are set 2 |
 
+
+## Vendor documentation experiment: readiness (2026-12-15)
+
+No model runs yet. Arms, on task 9 with Flash-Next first drafts, six each, interleaved: A packet plus the API reference;
+B packet plus the documentation library; C as B plus `harness/arms/consult.md`. Baseline: the three packet v2 drafts
+(same packet and Claude Code version; run before the builder memory limit was added).
+
+Ready: `harness/docsproxy.py` and `harness/arms/run.sh` (the script itself has only been syntax-checked), the
+required-operations score, 72 checker and 35 harness tests passing. On the Framework: Claude Code in the sandbox
+reaches a stand-in library through the proxy; a memory limit kills an over-size process; the documentation server
+answers at `https://docs-rag.lab.gibbsgreatly.xyz/mcp` with a verified certificate, so no firewall change is needed.
+
+Blocked for B and C:
+
+1. The live server is running code without the vendor tools (`search_vendor_docs` and `list_components` are not
+   offered). Very likely cause, not proven: the post-commit deploy of `mcp-utility-stack` ran from a checkout without
+   commit `1e3aefd0`. The old reindex deletes entries that are not in the repository, so the vendor index is probably
+   gone as well (not checked in the database).
+2. The indexed Authentik documentation (424 pages, 2026.8.5) has no API schema. It does not mention
+   `/api/v3/providers/ldap` or `/api/v3/outposts`; it does cover the directory search permission and outpost variables.
+   Without schema-derived pages, B and C cannot retrieve what A is given.
+
+Limits on any result: arm A's 28 operations were chosen by someone who knew the task, so A is an upper bound for what
+supplied knowledge can do; library searches count towards the loop guard; the score reads playbook calls only, and
+reports how many bodies, paths and scripts it could not read.
+
+Still to do once the library is back: the targeted retrieval assessment for task 9 (18 needs, prepared).
+
+Baseline task 9 drafts, required operations correct of 16: 3, 1, 4. Wrong calls 21 of 37.
