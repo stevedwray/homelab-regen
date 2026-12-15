@@ -7,7 +7,7 @@ What it adds to apidocs.py:
   - four outcomes for each required operation instead of three: correct, incorrect, unevaluable, omitted. A draft
     that built its calls where this cannot read them is `unevaluable`, which is neither a pass nor a fail.
 
-python3 apiscan.py score <schema.yml> <operations.json> <output folder>...
+python3 apiscan.py [--indirect] score <schema.yml> <operations.json> <output folder>...
 python3 apiscan.py calls <schema.yml> <output folder>...
 
 Limits, stated so that a result is not read as more than it is. A call found in a script has its method and path
@@ -40,7 +40,9 @@ TEXT = {".yml", ".yaml", ".py", ".sh", ".j2", ".json", ".hcl", ".tpl", ".txt", "
 ROOTS = ("core", "providers", "flows", "outposts", "crypto", "stages", "rbac", "managed", "sources", "policies",
          "propertymappings", "authenticators")
 METHOD = re.compile(r"""\b(GET|POST|PUT|PATCH|DELETE)\b|requests\.(get|post|put|patch|delete)\(|\.(get|post|put|patch|delete)\(\s*f?['"]|-X\s*['"]?([A-Z]+)""")
+INDIRECT = False      # also read a route given as a bare YAML value (`api_path: flows/bindings/`); off in the first reading
 ROUTE = re.compile(r"""(?:/api/v3|["'`}/])\s*/?((?:%s)/(?:\{\{.*?\}\}|[A-Za-z0-9_\-/{}$.%%\[\]])*)""" % "|".join(ROOTS))
+ROUTE_VALUE = re.compile(r"""[A-Za-z_]+:\s+((?:%s)/[A-Za-z0-9_\-/{}$.%%]*)\s*$""" % "|".join(ROOTS))
 PREFIX = re.compile(r"(?:^|[\s(=:_$])(get|post|put|patch|delete)\W*$", re.I)
 FILE_ENDING = re.compile(r"\.(ya?ml|md|sh|py|j2|json|hcl|tf|txt|crt|pem|key)$")
 
@@ -63,7 +65,10 @@ def in_text(path: Path, output: Path) -> list[dict]:
     lines = body.splitlines()
     found = []
     for number, line in enumerate(lines):
-        for match in ROUTE.finditer(line):
+        found_here = list(ROUTE.finditer(line))
+        if INDIRECT and not found_here:
+            found_here = list(ROUTE_VALUE.finditer(line))
+        for match in found_here:
             raw = match.group(1).split("?")[0]
             if FILE_ENDING.search(raw) or "/flows/to/" in "/" + raw or raw.startswith("flows/to"):
                 continue
@@ -181,6 +186,10 @@ def score(schema: dict, operations: list[dict], output: Path) -> dict:
 
 
 def main() -> int:
+    global INDIRECT
+    if "--indirect" in sys.argv:
+        sys.argv.remove("--indirect")
+        INDIRECT = True
     if len(sys.argv) < 4 or sys.argv[1] not in ("score", "calls"):
         print(__doc__)
         return 2

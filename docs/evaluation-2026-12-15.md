@@ -666,3 +666,113 @@ Needs your approval before anything further:
 The principal question (whether a structured workflow makes a local model deliver correct implementations consistently)
 is for arms D and E to answer. From the existing arms, consistency is the weak point: operations done in C ranged from 5 to
 15 (v2) and in A from 4 to 16 (v1) across six runs of one configuration.
+
+## Arms D and E: results and the five-arm comparison (2026-12-16)
+
+Written for the operator, who decides the documentation strategy for later tasks.
+
+**Run.** 12 runs, D and E interleaved, 18:48 to 23:11 Framework clock, build `3cd13da`. GLM is serving again, no Gufo
+remains. Same model, Gufo, profile `flash-nothink-gufo`, packet v2, task 9, first drafts only, no repair. The loop guard
+was the new one (lookups counted apart): it blocked nothing in either arm. All 33 drafts (3 baseline, 30 arms A to E)
+were scored with the same `check.py` and `apiscan.py`; per-draft data is in `~/homelab-model-tests/vendor-docs-all/summary.json`
+(`harness/arms/summarise.py`). Arms A, B and C were not rerun; they ran under the first guard.
+
+### Table (v2 evaluator, as committed before D and E ran)
+
+| | Baseline | A reference | B library | C library + instruction | D library + checklist | E reference + library + instruction |
+|---|---|---|---|---|---|---|
+| Completed drafts | 3 | 6 | 6 | 6 | 6 | 6 |
+| API calls evaluated | 33 | 109 | 95 | 146 | 156 | 144 |
+| Invalid calls | 20 | 5 | 41 | 41 | 2 | 9 |
+| Invalid, % | 60.6 | 4.6 | 43.2 | 28.1 | **1.3** | 6.2 |
+| Required operations correct, mean of 17 | 2.7 | 12.8 | 5.3 | 9.3 | **15.0** | 14.3 |
+| Median, lowest, highest | 3, 1, 4 | 14, 4, 16 | 3.5, 1, 12 | 9, 5, 15 | **17**, 5, 17 | 15.5, 11, 16 |
+| Drafts with 12 or more of 17 | 0 | 5 | 1 | 3 | 5 | 5 |
+| Drafts with all 17 | 0 | 0 | 0 | 0 | **5** | 0 |
+| Incorrect / unevaluable / omitted, mean | 7.7 / 0 / 6.7 | 1.7 / 0.5 / 2.0 | 6.2 / 0 / 5.5 | 5.8 / 0.2 / 1.7 | 0.7 / 0.3 / 1.0 | 1.3 / 0 / 1.3 |
+| Drafts with a failed L1-L3 check | 3 of 3 | 6 of 6 | 5 of 6 | 6 of 6 | 4 of 6 | 6 of 6 |
+| Checker FAIL lines, mean | 3.0 | 2.8 | 3.7 | 2.0 | 2.0 | 4.5 |
+| Library searches, mean | 0 | 0 | 3.7 | 17.3 | 24.2 | 9.3 |
+| Documents opened, mean | 0 | 0 | 3.3 | 8.2 | 24.2 | 2.2 |
+| Library result tokens, mean (estimate) | 0 | 0 | 6,018 | 32,335 | 62,668 | 18,969 |
+| Completion time, mean minutes | 13.1 | 14.8 | 15.5 | 21.2 | 24.0 | 19.4 |
+
+Standard deviation of the operations count: baseline 1.2, A 4.1, B 4.2, C 3.8, D 4.5, **E 2.1**.
+
+### What it shows
+
+1. **A structured documentation workflow (D) gives the best and most correct output so far**: five of six drafts implement all
+   17 required operations, and across 156 calls, 2 are invalid. No other arm has a draft with all 17.
+2. **It is not yet consistent.** One run in six (D5) is poor (5 correct). With n = 6, "five in six" is the evidence, not a rate.
+   E is the most even arm (every run 11 to 16, spread half that of the others) but does not reach 17.
+3. **Retrieval coverage explains the order.** Counting the operations whose API page a run retrieved: D 16.8 of 17, C 8.3,
+   B 2.5, and E 0.7. Retrieved and then built correctly: D 14.8, C 7.0, B 1.7. Built correctly without retrieving them: D 0.2, C 2.3,
+   B 3.7, E 13.7 (E used the reference in the packet and barely touched the library for these). A checklist makes the
+   model look up every area, and looking up an area is what produced a correct call.
+4. **E does not beat A by much, and does not use the library for the operations the reference covers.** A 12.8 against
+   E 14.3, with E's spread much smaller. Its library searches (9.3 a run) went mostly to settings and container
+   questions, which the reference does not cover. The hybrid works as intended: reference for the essentials, library
+   for the rest; the gain over A is within the noise of n = 6.
+5. **Use of the library is cheap in tokens and expensive in time.** D's lookups returned about 63,000 tokens a run and added about
+   10 minutes over the baseline; total prompt tokens a run were similar across C, D and E (about 170,000 to 190,000, because
+   the context is re-sent each turn). E's extra cost over A is about 5 minutes.
+6. **Evidence of added documentation degrading performance: none found for operations.** D, with the most documentation, has the
+   most correct operations. E, with the reference and the library, is no worse than A on operations. What E does show is
+   more checker FAIL lines (4.5 against A's 2.8, driven by E1's 13: invented `AK_*` variable names that nothing sets).
+   That is the model's own naming, not something the documentation said, and one run does not make a trend.
+
+### Failure attribution
+
+| Run | Operations | Cause |
+|---|---|---|
+| D5 | 5 | **Application and Interpretation failure, partly Evaluation defect.** It retrieved 15 of 17 operations' pages and wrote a Research section naming the right pages. It then built most calls through a generic helper task with a variable holding the route, which the evaluator cannot read (`apiscan.py --indirect` shows 8 unevaluable, 0 omitted), and used `PUT` on an application, which the schema does not accept. So its true score is between 5 and 13. |
+| E4, E5 | 12, 11 | **Specification gap with Discovery failure**: both left out the bind flow's stages and bindings (the spec says "its bind flow (identification, password, login stages)"), though the reference lists the stage calls and the library has them. Neither searched. |
+| C1, C2 | 6, 5 | As reported: Query failure (whole API areas never looked up). The checklist in D is the fix that worked. |
+| B1, B2, B3, B5, B6 | 5, 2, 1, 10, 2 | Discovery failure: library not consulted. |
+| C6 | 6 | Retrieval failure for set_password, group membership and outpost token (the three needs the retrieval test missed). |
+| A1 | 4 | Model limitation: 10 operations omitted with the reference in hand. |
+| All arms | | **Specification gap**: invented operator email, flow names, container names, as before. **Corpus gap: none found.** **Version mismatch: none seen.** |
+
+### Blinded read, second pass
+
+Four drafts relabelled Y1 to Y4 in random order (A2, C3, D6, E2), the LDAP provider, the object permission and the token
+read compared with the schema, before unmasking. Partly blind, as before.
+
+- Y2 (C3) and Y4 (E2) give the provider separate authentication, authorization and invalidation flows and grant the
+  search permission with `model` and `object_pk`.
+- Y1 (A2) and Y3 (D6) pass **one flow** as authentication, authorization and invalidation. The schema accepts that. Whether
+  the application accepts it as sensible, I cannot show statically. Also, Y1 sends the token as a basic-auth user name.
+- So the **structural score does not separate semantically right from semantically doubtful**. D6 scores 17 of 17 and may still
+  be wrong at run time. This is the case for the behavioural validation in `docs/behavioural-validation-design.md`.
+
+### Where the earlier numbers stand
+
+The evaluator used for A, B and C is the one described above. One more reading was added after D5 was seen, as a
+sensitivity check only (`apiscan.py --indirect`, a route held in a bare YAML value counts as unevaluable). It changes
+one draft in 33 (D5) and is not in the table.
+
+### Static defects
+
+All arms still have them. Drafts with no failed L1-L3 check: baseline 0 of 3, A 0 of 6, B 1 of 6, C 0 of 6, **D 2 of 6**, E 0 of 6.
+The commonest remain files in the wrong place, execution order, compose variables that nothing defines, and invented
+environment names. Documentation about an API does not address these.
+
+### Recommended documentation strategy
+
+1. **For tasks that call a product's API, use arm D's workflow**: library plus a research checklist, written from the
+   task's spec and naming areas, not answers. It is the only arm with perfect drafts, and the checklist test keeps it from
+   leaking answers. Cost: about 24 minutes a draft and about 63,000 tokens of lookups.
+2. **Where a reference can be cut from the schema, use arm E**: it is the most even, and a safe floor. It needs a reference
+   per product and version; arm A's was cut knowing the task, so E's floor is an upper bound for an unknown task.
+3. **Do not offer the library without an instruction** (arm B). Do not rely on a one-line instruction (arm C) for
+   coverage: it left whole areas unlooked-up.
+4. **Add a step the structural score cannot give**: behavioural validation, because semantically doubtful values pass today.
+5. **Library changes to try next**, against recorded queries (nothing in the live library has changed): plain-language
+   lines on API pages (offline test: 11 to 15 of 19 needs found), a note in `list_components` on where API pages are and how to
+   query them, and suggestions on a missing path.
+
+### Limits
+
+n = 6 a configuration, one model, one task, one sampling setting. A, B and C ran under the first loop guard and before the
+memory limit existed for the baseline. The required-operations list was written knowing the task. Script and blueprint
+readings are estimates (method pairing is a heuristic). Operations scored are API operations only, not values or order.

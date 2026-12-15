@@ -117,5 +117,22 @@ class Reading(unittest.TestCase):
         self.assertEqual(len(got["omitted"]), 5)
 
 
+class Indirect(unittest.TestCase):
+    def test_a_route_held_in_a_variable_is_unevaluable_only_when_asked_for(self):
+        out = draft('''- hosts: all
+  vars: {service: authentik}
+  tasks:
+    - ansible.builtin.include_tasks: call.yml
+      vars:
+        ak_post_path: core/groups/
+''')
+        try:
+            self.assertEqual(apiscan.score(SCHEMA, OPERATIONS, out)["omitted"].count("create group"), 1)
+            apiscan.INDIRECT = True
+            self.assertEqual(apiscan.score(SCHEMA, OPERATIONS, out)["unevaluable"], ["create group"])
+        finally:
+            apiscan.INDIRECT = False
+
+
 if __name__ == "__main__":
     unittest.main()
