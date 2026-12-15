@@ -726,7 +726,7 @@ Standard deviation of the operations count: baseline 1.2, A 4.1, B 4.2, C 3.8, D
 | Run | Operations | Cause |
 |---|---|---|
 | D5 | 5 | **Application and Interpretation failure, partly Evaluation defect.** It retrieved 15 of 17 operations' pages and wrote a Research section naming the right pages. It then built most calls through a generic helper task with a variable holding the route, which the evaluator cannot read (`apiscan.py --indirect` shows 8 unevaluable, 0 omitted), and used `PUT` on an application, which the schema does not accept. So its true score is between 5 and 13. |
-| E4, E5 | 12, 11 | **Specification gap with Discovery failure**: both left out the bind flow's stages and bindings (the spec says "its bind flow (identification, password, login stages)"), though the reference lists the stage calls and the library has them. Neither searched. |
+| E4, E5 | 12, 11 | **Specification gap with Discovery failure**: both left out the bind flow's stages and bindings (the spec says "its bind flow (identification, password, login stages)"), though the reference lists the stage calls and the library has them. E4 retrieved no operation page and E5 one. |
 | C1, C2 | 6, 5 | As reported: Query failure (whole API areas never looked up). The checklist in D is the fix that worked. |
 | B1, B2, B3, B5, B6 | 5, 2, 1, 10, 2 | Discovery failure: library not consulted. |
 | C6 | 6 | Retrieval failure for set_password, group membership and outpost token (the three needs the retrieval test missed). |
