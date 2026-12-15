@@ -440,3 +440,118 @@ permission by API, application by API. The endpoint pages for these are in the c
 permission assignment endpoint was not found by its path words either. This is a retrieval limit, left as it is: the
 pages were not reworded after seeing the results. In the failure categories of the plan these are retrieval or query
 failures, not corpus gaps.
+
+## Vendor documentation experiment: results (2026-12-15/16)
+
+Written for the operator, who decides whether the doc service and the builder workflow change.
+
+**Setup as run.** Flash-Next Q4 on Gufo, Claude Code 2.1.346, thinking off, profile `flash-nothink-gufo`, task 9, packet v2,
+first drafts only, loop guard on, 60 minute limit, harness build `a565d67`. 18 runs, arms interleaved, all completed
+(10:23 Framework clock, about 5 h 10 min). Baseline is the three existing v2 drafts. Every draft, baseline included,
+was rescored with today's `check.py` and `apidocs.py` by `harness/arms/summarise.py` (per-draft output in
+`~/homelab-model-tests/vendor-docs-run/summary.json`). Nothing in the baselines was changed.
+
+### Result table
+
+| | Baseline v2 | A: reference in packet | B: library, autonomous | C: library + instruction |
+|---|---|---|---|---|
+| Completed drafts | 3 | 6 | 6 | 6 |
+| API calls evaluated | 37 | 108 | 33 | 168 |
+| Invalid calls | 21 | 4 | 13 | 37 |
+| Invalid, % | 56.8 | 3.7 | 39.4 | 22.0 |
+| Required operations implemented, mean of 17 (per draft) | 2.7 (3, 1, 4) | 11.2 (4, 16, 13, 13, 16, 5) | 1.3 (1, 0, 1, 5, 0, 1) | 8.3 (6, 5, 12, 12, 15, 0) |
+| Operations the text names at all, mean (upper bound) | 6.3 | 14.2 | 7.3 | 12.0 |
+| Drafts with a failed L1-L3 check | 3 of 3 | 6 of 6 | 5 of 6 | 6 of 6 |
+| Mean checker FAIL lines | 3.0 | 2.8 | 3.7 | 2.0 |
+| Mean library calls (searches / documents) | 0 | 0 | 7.2 (3.7 / 3.2) | 26.3 (17.3 / 8.7) |
+| Mean library result tokens (estimate) | 0 | 0 | 6,018 | 32,335 |
+| Mean completion time, minutes | 13.1 | 14.8 | 15.5 | 21.2 |
+| Loop guard fired | 0 | 0 | 1 | 2 |
+
+"Implemented" counts an operation only when a call that `apidocs.py` can read matches the schema (method, path and a
+required body field), so a draft that makes fewer calls cannot score better. Invalid % is of the calls that could be
+read; it is not comparable across arms where the readable share differs (see Evaluation defects).
+
+### What the numbers say
+
+- **Arm A (reference in the packet) is clearly best on correctness**: 3.7% invalid calls against 56.8% for baseline and
+  up to 16 of 17 operations in two drafts. Its reference was written knowing the task's operations, so it is an upper
+  bound for what handing over the right pages can do.
+- **Arm B (library offered, no instruction) did not change behaviour.** Five of six runs made no library call at all
+  (B1, B2, B3, B5, B6 never touched it) and wrote the API from memory, like the baseline. The one run that used it (B4,
+  22 searches, 20 document reads) is the only one that reached the right mechanism. Offering the tool is not enough for
+  this model.
+- **Arm C (instruction) made every run use the library** (24, 13, 39, 34, 40, 8 calls), and three runs (C3, C4, C5) reached
+  12 to 15 of 17 operations, as high as arm A. The other three did not (6, 5, 0), and C1 and C2 made 15 and 18 invalid
+  calls. Mean result: better than the baseline on operations and invalid share, worse than arm A, slower by 8 minutes.
+- **Variance is large (n = 6 per arm).** The baseline-versus-A gap and the B-versus-C gap in library use are well beyond
+  noise. The difference between C and A, and between runs inside C, is not established.
+- **The checker's generic defects did not move.** Unset environment variables, files in the wrong place and compose
+  variables with nothing to define them appear in every arm. Documentation addressed API correctness, not these.
+
+### Failure attribution (arms B and C, plus the weak arm A drafts)
+
+| Run | Operations | Attribution |
+|---|---|---|
+| B1, B3, B6 | 1, 1, 1 | Discovery failure: library never consulted. B3 made 11 invalid calls from memory (`/flows/definitions/`, `PUT .../set_password/`, `/outposts/ldap/`). |
+| B2, B5 | 0, 0 | Discovery failure, plus Evaluation defect: both wrote a run-time helper script, so the API calls cannot be read. B2's GAPS.md says the endpoint paths and payload fields are guessed. |
+| B4 | 5 | Interpretation succeeded; scored low by an Evaluation defect. It found the blueprint mechanism in the docs, posts a YAML blueprint to `/managed/blueprints/` and applies it. That is documented behaviour, but the scorer only reads REST calls. It also guessed 18 document paths that do not exist (see doc service). |
+| C1 | 6 | Query failure: it searched users, LDAP provider, keypairs and tokens, but never flows, stages or group membership, then called `/flows/manager/...` and `groups/{}/add_user/` with fields that do not exist. Application failure on pages it did read (identification and password stage fields). |
+| C2 | 5 | Query failure: only two of 11 searches were about the API, none about flows, stages, applications or providers. 18 invalid calls from memory. |
+| C3, C4, C5 | 12, 12, 15 | Success. Queries covered each API area and the calls match the schema. C5 and A5 (read blind) look alike. |
+| C6 | 0 | Evaluation defect (helper script) with Retrieval doubt: its GAPS.md says "endpoint shape unverified in the docs indexed here" for set_password, group membership and outpost token. These are among the 5 of 22 needs the earlier retrieval test missed. |
+| A1, A6 | 4, 5 | Evaluation defect: A6's text names 17 of 17 operations and A1 names 7, but the calls are built inside scripts. |
+
+No Corpus gap was found: the 140 schema pages exist and answer every required operation. No Version mismatch was seen. C1
+searched release notes for the 2025.10 Redis change and applied it. Specification gap: the spec does not name the
+operator email, flow names or container names, and every arm invented these.
+
+### Blinded read of four drafts
+
+I relabelled four drafts (one from baseline, A, B and C) as X1 to X4 in random order and read their calls for flows,
+LDAP provider, application and outpost against the schema before unmasking. This is only partly blind, because I had
+seen the arm scores earlier.
+
+- X1 (baseline Z3): flow without `slug`, application without `slug`, outpost at `/outposts/ldap/`, which is not a path. Wrong.
+- X3 (A5): flows, stages, provider, application and `outposts/instances/` with `type`, `providers` and `config`. Right apart
+  from `authentication_flow: ldap-bind-flow` being a slug where a primary key is expected.
+- X4 (C5): same shape as X3 with idempotent lookups. Right.
+- X2 (B4): blueprint-based. Not comparable with the REST arms, plausible, and unproven. No static check can validate it.
+
+### Evaluation defects to fix before a second run
+
+1. `apidocs.py` reads only `uri` tasks and `curl` lines. Calls inside a `copy: content:` script, a heredoc or a `.py` file
+   count as nothing, so three zero-call drafts (B2, B5, C6) and A6 are not evaluable, not failures. The "named" row is a
+   crude cover (route string anywhere in the output), not a score.
+2. Blueprints and other documented non-REST mechanisms are not scored.
+3. The loop guard counted library searches as calls without output change. It fired three times (B4, C3, C5). Library
+   calls should be counted separately or excluded.
+4. Arm A's reference was chosen knowing the task's 28 operations.
+
+### Recommendations
+
+**Builder workflow**
+1. Do not rely on the library being offered. Arm B shows an unprompted model does not look. Use the consult instruction
+   at minimum.
+2. The instruction alone is not enough either: the failures in C1 and C2 are missing whole API areas, not wrong lookups.
+   Next, tell the builder which areas it must look up before writing (derived from the task's spec: users, groups, flows,
+   stages, provider, application, outpost, tokens) and ask for a GAPS.md line per area it could not find. That keeps
+   the model doing the work. Decide first whether deriving the area list from the spec is within "no deterministic
+   generation": it only lists topics, it does not write the output.
+3. Where a reference can be cut from the schema for the operations a task needs, put it in the packet. It gave the best
+   result, with no extra time. The cost is maintaining it per product and version.
+4. Count library calls apart from the loop guard.
+
+**Doc service**
+1. Plain-language queries for API actions often miss (earlier test: 5 of 22). Give each endpoint page a one-line
+   description of what it does ("create a user", "add a user to a group"), so a natural-language search lands on it.
+2. 18 of the 52 `get_document` calls asked for a path that does not exist (guessed from a result's name). Return the
+   nearest real paths with the error.
+3. Give `list_components` a short note on how to find API pages, since builders searched by topic, not by endpoint.
+4. No corpus changes are needed for this task. Hold any rewording of pages until a second run, so this one stays comparable.
+
+### Not done / limits
+
+- Equal conditions: the baseline ran before the memory limit (8 GiB per run) was added.
+- n = 6 per arm, one model, one task, one sample setting.
+- The second blind read and a repeat with the evaluation fixes are the next steps if you want a firmer answer.
