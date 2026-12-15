@@ -156,6 +156,76 @@ Two defects the checker does not see, counted over the 18 task 3, 5 and 9 drafts
 `test_each_known_good_output_passes_the_checker` (harness) fails: the hand-written task 1 baseline writes guest
 addresses out, which the address check added in 10e8bd3 rejects. It fails with and without checker 3.
 
+## Checker 4 (same day, no new drafts)
+
+The v2 results above stay as the comparison baseline: the drafts and the checker 2 and 3 scores are archived read-only
+in `~/homelab-model-tests/baseline-packet-v2/`, and the code is tagged `packet-v1`, `packet-v2`, `checker-v2`,
+`checker-v3`, `checker-v4`.
+
+Added: `environment` settings that set nothing, execution order against the numbered steps, duplicate YAML keys, and
+misplaced files reported apart from missing ones and read for content wherever they are. Which `environment` forms
+work was tested with ansible-core 2.22.1: under `vars:` nothing happens, the keyword on `include_role` is an error,
+`apply:` and `import_role` work.
+
+| drafts (of 12) | v1 | v2 |
+|---|---|---|
+| execution order | 5 | 2 |
+| environment that sets nothing | 1 | 3 |
+| files misplaced | 5 | 8 |
+| files never written | 1 | 1 |
+| any finding | 12 | 10 |
+
+- Order: updates applied before the other tasks (v1 3, v2 2 drafts); secrets checked after the roles, or never (v1 3,
+  v2 1). No prediction covered order, so the difference is an observation.
+- Misplaced files passed or failed their content checks like any other. stack.yaml can now be judged in all 9 guest
+  drafts per arm: findings v1 3, v2 2 (checker 3 judged 8 and 5).
+- The `lxc_tls` setting under `vars:` is commoner in v2. The packets say to set the proxy "on the entry of each role"
+  without saying how; that wording is worth fixing.
+
+### The known-good examples were not good
+
+The failing test stopped at task 1; task 7 failed too. Task 1 wrote addresses out and had a role listed among tasks,
+which Ansible cannot load. Task 7 had two `vars:` blocks, so most of its variables were never defined, and it
+applied updates before its own tasks. Both are repaired and all three are now syntax-checked. They remain fixtures:
+nothing has run them.
+
+## Version-matched documentation
+
+The authentik project publishes its API schema per release. The 2026.8.5 file (613 paths) was fetched once from
+`raw.githubusercontent.com/goauthentik/authentik/version/2026.8.5/schema.yml`. `apidocs.py` checks a playbook's calls
+against it. Task 9, first drafts:
+
+| | calls read | wrong |
+|---|---|---|
+| packet v1 (3 drafts) | 42 | 21 |
+| packet v2 (3 drafts) | 37 | 21 |
+
+Every draft has wrong calls: paths that do not exist, methods the path refuses, missing required fields, and fields it
+does not have (which the server would silently ignore). This confirms the hand reading. A call that passes is not
+shown to be right: values and order are not checked, and calls built by scripts at run time are not seen.
+
+`reference/authentik-2026.8.5-api.txt` is the cut for steps 9 and 10: 28 operations, about 12 KB against a packet of
+about 40 KB. It is not in any packet yet. What the schema does not say, and the reference therefore lacks:
+
+- the order of the calls, and which default flows and stages already exist;
+- the permission name for directory search, and how an outpost's token is found.
+
+Those need a short prose note checked against a running 2026.8.5, not written from memory.
+
+Other sources, not fetched or verified: Harbor publishes a swagger file per release and Technitium an API document in
+its repository; Graylog and OpenBao serve a description from a running instance; `ansible-doc` gives module
+parameters for the installed version. The lab's `docs-rag` server indexes only this lab's own repository, which the
+builder must not see; a separate collection on the same server could hold product documentation. A file in the packet
+is simpler and keeps the builder without network access.
+
+## Proposed next experiment (needs approval)
+
+1. Packet v3: packet v2 plus the API reference and the checked prose note. Six new task 9 drafts, about 1.5 h of GPU
+   time, against the three v2 drafts. Measure: wrong calls, then the other checks.
+2. Then run it: start authentik 2026.8.5 in throwaway containers, run steps 9 and 10 of each draft against it, and
+   test an LDAP bind as ldapservice. This is the first test of whether anything works. It runs model-written code, so
+   it needs a disposable place with no route to the lab.
+
 ## Tables
 
 Produced by `harness/retro.py` from `harness/rescore_all.py`. In the review tables "Qwen4+names" is the follow-up.

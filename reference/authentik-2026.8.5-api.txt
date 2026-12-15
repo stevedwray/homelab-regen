@@ -1,0 +1,141 @@
+# authentik 2026.8.5 API: the operations steps 9 and 10 of the authentik spec need.
+# Cut by apidocs.py from schema.yml at tag version/2026.8.5 (sha256 1ffe03e3650de36497946fcc2229d0d913ac46fc49236583b0bbf15f91505cfe). Not yet in any packet.
+GET /api/v3/core/users/
+    query: attributes, date_joined, date_joined__gt, date_joined__lt, email, groups_by_name, groups_by_pk, include_groups, include_roles, is_active, is_superuser, last_login, last_login__gt, last_login__isnull, last_login__lt, last_updated, last_updated__gt, last_updated__lt, path, path_startswith, roles_by_name, roles_by_pk, type, username, uuid
+POST /api/v3/core/users/
+    username (required): string
+    name (required): string
+    is_active: boolean
+    last_login: date-time
+    groups: list of uuid
+    roles: list of uuid
+    email: email
+    attributes: object
+    path: string
+    type: internal | external | service_account | internal_service_account
+POST /api/v3/core/users/{id}/set_password/
+    password (required): string
+GET /api/v3/core/groups/
+    query: attributes, include_children, include_inherited_roles, include_parents, include_users, is_superuser, members_by_pk, members_by_username
+POST /api/v3/core/groups/
+    name (required): string
+    is_superuser: boolean
+    parents: list of uuid
+    users: list of integer
+    attributes: object
+    roles: list of uuid
+POST /api/v3/core/groups/{group_uuid}/add_user/
+    pk (required): integer
+GET /api/v3/crypto/certificatekeypairs/
+    query: has_key, key_type, managed
+POST /api/v3/crypto/certificatekeypairs/
+    name (required): string
+    certificate_data (required): string
+    key_data: string
+GET /api/v3/flows/instances/
+    query: denied_action, designation, flow_uuid, slug
+POST /api/v3/flows/instances/
+    name (required): string
+    slug (required): string
+    title (required): string
+    designation (required): authentication | authorization | invalidation | enrollment | unenrollment | recovery | stage_configuration
+    background: string
+    policy_engine_mode: all | any
+    compatibility_mode: boolean
+    layout: stacked | content_left | content_right | sidebar_left | sidebar_right | sidebar_left_frame_background | sidebar_right_frame_background
+    denied_action: message_continue | message | continue
+    authentication: none | require_authenticated | require_unauthenticated | require_superuser | require_redirect | require_outpost | require_token
+GET /api/v3/flows/bindings/
+    query: evaluate_on_plan, fsb_uuid, invalid_response_action, order, pbm_uuid, policies, policy_engine_mode, re_evaluate_policies, stage, target
+POST /api/v3/flows/bindings/
+    target (required): uuid
+    stage (required): uuid
+    evaluate_on_plan: boolean
+    re_evaluate_policies: boolean
+    order (required): integer
+    policy_engine_mode: all | any
+    invalid_response_action: retry | restart | restart_with_context
+GET /api/v3/stages/identification/
+    query: captcha_stage, case_insensitive_matching, enrollment_flow, password_stage, passwordless_flow, recovery_flow, show_matched_user, show_source_labels, webauthn_stage
+POST /api/v3/stages/identification/
+    name (required): string
+    user_fields: list of email | username | upn
+    password_stage: uuid
+    captcha_stage: uuid
+    case_insensitive_matching: boolean
+    show_matched_user: boolean
+    enrollment_flow: uuid
+    recovery_flow: uuid
+    passwordless_flow: uuid
+    sources: list of uuid
+    show_source_labels: boolean
+    pretend_user_exists: boolean
+    enable_remember_me: boolean
+    webauthn_stage: uuid
+GET /api/v3/stages/password/
+    query: allow_show_password, configure_flow, failed_attempts_before_cancel
+POST /api/v3/stages/password/
+    name (required): string
+    backends (required): list of authentik.core.auth.InbuiltBackend | authentik.core.auth.TokenBackend | authentik.sources.ldap.auth.LDAPBackend | authentik.sources.kerberos.auth.KerberosBackend
+    configure_flow: uuid
+    failed_attempts_before_cancel: integer
+    allow_show_password: boolean
+GET /api/v3/stages/user_login/
+    query: geoip_binding, network_binding, remember_device, remember_me_offset, session_duration, stage_uuid, terminate_other_sessions
+POST /api/v3/stages/user_login/
+    name (required): string
+    session_duration: string
+    terminate_other_sessions: boolean
+    remember_me_offset: string
+    network_binding: no_binding | bind_asn | bind_asn_network | bind_asn_network_ip
+    geoip_binding: no_binding | bind_continent | bind_continent_country | bind_continent_country_city
+    remember_device: string
+GET /api/v3/providers/ldap/
+    query: application__isnull, authorization_flow__slug__iexact, base_dn__iexact, certificate__kp_uuid__iexact, certificate__name__iexact, gid_start_number__iexact, name__iexact, tls_server_name__iexact, uid_start_number__iexact
+POST /api/v3/providers/ldap/
+    name (required): string
+    authentication_flow: uuid
+    authorization_flow (required): uuid
+    invalidation_flow (required): uuid
+    property_mappings: list of uuid
+    base_dn: string
+    certificate: uuid
+    tls_server_name: string
+    uid_start_number: integer
+    gid_start_number: integer
+    search_mode: direct | cached
+    bind_mode: direct | cached
+    mfa_support: boolean
+GET /api/v3/core/applications/
+    query: for_user, group, meta_description, meta_launch_url, meta_publisher, only_with_launch_url, slug, superuser_full_list
+POST /api/v3/core/applications/
+    name (required): string
+    slug (required): string
+    provider: integer
+    backchannel_providers: list of integer
+    open_in_new_tab: boolean
+    meta_launch_url: uri
+    meta_icon: string
+    meta_description: string
+    meta_publisher: string
+    policy_engine_mode: all | any
+    group: string
+    meta_hide: boolean
+GET /api/v3/rbac/roles/
+    query: groups, inherited, managed, managed__isnull, users
+POST /api/v3/rbac/roles/
+    name (required): string
+POST /api/v3/rbac/permissions/assigned_by_roles/{uuid}/assign/
+    permissions (required): list of string
+    model: authentik_tenants.domain | authentik_core.group | authentik_core.user | authentik_core.application | authentik_core.applicationentitlement | authentik_core.token | authentik_core.objectattribute | authentik_core.actor | authentik_crypto.certificatekeypair | authentik_endpoints.deviceuserbinding | authentik_endpoints.deviceaccessgroup | authentik_endpoints.endpointstage | authentik_endpoints_connectors_agent.agentconnector | authentik_endpoints_connectors_agent.agentdeviceuserbinding | authentik_endpoints_connectors_agent.enrollmenttoken | authentik_enterprise.license | authentik_events.event | authentik_events.notificationtransport | authentik_events.notification | authentik_events.notificationrule | authentik_events.notificationwebhookmapping | authentik_flows.flow | authentik_flows.flowstagebinding | authentik_outposts.dockerserviceconnection | authentik_outposts.kubernetesserviceconnection | authentik_outposts.outpost | authentik_policies_dummy.dummypolicy | authentik_policies_event_matcher.eventmatcherpolicy | authentik_policies_expiry.passwordexpirypolicy | authentik_policies_expression.expressionpolicy | authentik_policies_geoip.geoippolicy | authentik_policies_password.passwordpolicy | authentik_policies_reputation.reputationpolicy | authentik_policies.policybinding | authentik_providers_ldap.ldapprovider | authentik_providers_oauth2.scopemapping | authentik_providers_oauth2.oauth2provider | authentik_providers_oauth2.oauth2dynamicclientregistration | authentik_providers_proxy.proxyprovider | authentik_providers_rac.racprovider | authentik_providers_rac.endpoint | authentik_providers_rac.racpropertymapping | authentik_providers_radius.radiusprovider | authentik_providers_radius.radiusproviderpropertymapping | authentik_providers_saml.samlprovider | authentik_providers_saml.samlpropertymapping | authentik_providers_scim.scimprovider | authentik_providers_scim.scimmapping | authentik_rbac.role | authentik_rbac.initialpermissions | authentik_sources_kerberos.kerberossource | authentik_sources_kerberos.kerberossourcepropertymapping | authentik_sources_kerberos.userkerberossourceconnection | authentik_sources_kerberos.groupkerberossourceconnection | authentik_sources_ldap.ldapsource | authentik_sources_ldap.ldapsourcepropertymapping | authentik_sources_ldap.userldapsourceconnection | authentik_sources_ldap.groupldapsourceconnection | authentik_sources_oauth.oauthsource | authentik_sources_oauth.oauthsourcepropertymapping | authentik_sources_oauth.useroauthsourceconnection | authentik_sources_oauth.groupoauthsourceconnection | authentik_sources_plex.plexsource | authentik_sources_plex.plexsourcepropertymapping | authentik_sources_plex.userplexsourceconnection | authentik_sources_plex.groupplexsourceconnection | authentik_sources_saml.samlsource | authentik_sources_saml.samlsourcepropertymapping | authentik_sources_saml.usersamlsourceconnection | authentik_sources_saml.groupsamlsourceconnection | authentik_sources_scim.scimsource | authentik_sources_scim.scimsourcepropertymapping | authentik_sources_telegram.telegramsource | authentik_sources_telegram.telegramsourcepropertymapping | authentik_sources_telegram.usertelegramsourceconnection | authentik_sources_telegram.grouptelegramsourceconnection | authentik_stages_authenticator_duo.authenticatorduostage | authentik_stages_authenticator_duo.duodevice | authentik_stages_authenticator_email.authenticatoremailstage | authentik_stages_authenticator_email.emaildevice | authentik_stages_authenticator_sms.authenticatorsmsstage | authentik_stages_authenticator_sms.smsdevice | authentik_stages_authenticator_static.authenticatorstaticstage | authentik_stages_authenticator_static.staticdevice | authentik_stages_authenticator_totp.authenticatortotpstage | authentik_stages_authenticator_totp.totpdevice | authentik_stages_authenticator_validate.authenticatorvalidatestage | authentik_stages_authenticator_webauthn.authenticatorwebauthnstage | authentik_stages_authenticator_webauthn.webauthndevice | authentik_stages_captcha.captchastage | authentik_stages_consent.consentstage | authentik_stages_deny.denystage | authentik_stages_dummy.dummystage | authentik_stages_email.emailstage | authentik_stages_identification.identificationstage | authentik_stages_invitation.invitationstage | authentik_stages_invitation.invitation | authentik_stages_password.passwordstage | authentik_stages_prompt.prompt | authentik_stages_prompt.promptstage | authentik_stages_redirect.redirectstage | authentik_stages_user_delete.userdeletestage | authentik_stages_user_login.userloginstage | authentik_stages_user_logout.userlogoutstage | authentik_stages_user_write.userwritestage | authentik_tasks_schedules.schedule | authentik_brands.brand | authentik_blueprints.blueprintinstance | authentik_agents.agent | authentik_endpoints_connectors_fleet.fleetconnector | authentik_endpoints_connectors_google_chrome.googlechromeconnector | authentik_lifecycle.lifecyclerule | authentik_lifecycle.lifecycleiteration | authentik_lifecycle.review | authentik_lifecycle.useroffboarding | authentik_policies_unique_password.uniquepasswordpolicy | authentik_providers_google_workspace.googleworkspaceprovider | authentik_providers_google_workspace.googleworkspaceprovidermapping | authentik_providers_microsoft_entra.microsoftentraprovider | authentik_providers_microsoft_entra.microsoftentraprovidermapping | authentik_providers_ssf.ssfprovider | authentik_providers_ws_federation.wsfederationprovider | authentik_reports.dataexport | authentik_requests.requestrulechildbinding | authentik_requests.requestrulebinding | authentik_requests.requestrule | authentik_requests.grantrequest | authentik_stages_account_lockdown.accountlockdownstage | authentik_stages_authenticator_endpoint_gdtc.authenticatorendpointgdtcstage | authentik_stages_mtls.mutualtlsstage | authentik_stages_source.sourcestage
+    object_pk: string
+GET /api/v3/outposts/instances/
+    query: managed__icontains, managed__iexact, name__icontains, name__iexact, providers__isnull, providers_by_pk, service_connection__name__icontains, service_connection__name__iexact
+POST /api/v3/outposts/instances/
+    name (required): string
+    type (required): proxy | ldap | radius | rac
+    providers (required): list of integer
+    service_connection: uuid
+    config (required): object
+    managed: string
+GET /api/v3/core/tokens/{identifier}/view_key/
