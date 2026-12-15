@@ -463,7 +463,7 @@ was rescored with today's `check.py` and `apidocs.py` by `harness/arms/summarise
 | Operations the text names at all, mean (upper bound) | 6.3 | 14.2 | 7.3 | 12.0 |
 | Drafts with a failed L1-L3 check | 3 of 3 | 6 of 6 | 5 of 6 | 6 of 6 |
 | Mean checker FAIL lines | 3.0 | 2.8 | 3.7 | 2.0 |
-| Mean library calls (searches / documents) | 0 | 0 | 7.2 (3.7 / 3.2) | 26.3 (17.3 / 8.7) |
+| Mean library calls (searches / documents) | 0 | 0 | 7.2 (3.7 / 3.3) | 26.3 (17.3 / 8.2) |
 | Mean library result tokens (estimate) | 0 | 0 | 6,018 | 32,335 |
 | Mean completion time, minutes | 13.1 | 14.8 | 15.5 | 21.2 |
 | Loop guard fired | 0 | 0 | 1 | 2 |
@@ -545,7 +545,7 @@ seen the arm scores earlier.
 **Doc service**
 1. Plain-language queries for API actions often miss (earlier test: 5 of 22). Give each endpoint page a one-line
    description of what it does ("create a user", "add a user to a group"), so a natural-language search lands on it.
-2. 18 of the 52 `get_document` calls asked for a path that does not exist (guessed from a result's name). Return the
+2. 18 of the 69 `get_document` calls asked for a path that does not exist (guessed from a result's name). Return the
    nearest real paths with the error.
 3. Give `list_components` a short note on how to find API pages, since builders searched by topic, not by endpoint.
 4. No corpus changes are needed for this task. Hold any rewording of pages until a second run, so this one stays comparable.
