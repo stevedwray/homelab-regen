@@ -143,6 +143,16 @@ class SyntheticEnv(unittest.TestCase):
             self.assertIn("LAB_PUBLIC_DOMAIN_2='lab.invalid'", text)
             self.assertNotIn("192.168.", text)
 
+    def test_an_alias_gives_the_candidates_own_name_the_value_of_a_spec_secret(self):
+        import synthetic_env
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "e"
+            summary = synthetic_env.build("authentik", out, "10.99.0.2", ["AUTHENTIK_2_BOOTSTRAP_TOKEN=api_token"])
+            lines = dict(l.removeprefix("export ").split("=", 1) for l in (out / "env.sh").read_text().splitlines())
+            self.assertEqual(lines["AUTHENTIK_2_BOOTSTRAP_TOKEN"], lines["AUTHENTIK_2_API_TOKEN"])
+            self.assertIn("AUTHENTIK_2_BOOTSTRAP_TOKEN=api_token", summary["added"])
+            self.assertNotIn("AUTHENTIK_2_BOOTSTRAP_TOKEN", summary["defined_by_spec"])
+
     def test_only_the_spec_names_are_written_unless_asked_and_files_are_private(self):
         import synthetic_env
         with tempfile.TemporaryDirectory() as tmp:

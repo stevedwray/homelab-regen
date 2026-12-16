@@ -24,6 +24,12 @@
     - name: Create the certificate directory
       ansible.builtin.file: {path: "{{ lxc_tls_dir }}", state: directory, owner: root, group: root, mode: "0755"}
 
+    # Lenient on purpose: the real role writes through `step ca certificate`, and whether that creates a missing parent directory of an
+    # overridden lxc_tls_cert_file is not known. Recorded as an environment assumption in the design document.
+    - name: Create the parent directories of the certificate and key files
+      ansible.builtin.file: {path: "{{ item | dirname }}", state: directory, owner: root, group: root, mode: "0755"}
+      loop: ["{{ lxc_tls_cert_file }}", "{{ lxc_tls_key_file }}"]
+
     - name: Decide whether a certificate must be issued
       ansible.builtin.shell: |
         set -eu

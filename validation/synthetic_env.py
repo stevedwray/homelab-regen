@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Throwaway credentials and settings for one candidate run, taken from the spec's own variable names.
 
-python3 validation/synthetic_env.py <service> <out folder> [--address 10.0.0.2] [--also NAME ...]
+python3 validation/synthetic_env.py <service> <out folder> [--address 10.0.0.2] [--also NAME | NAME=secretkey ...]
 
 Writes env.sh (export lines, mode 0600) and one file per secret the acceptance tests need. Only the variables the spec
 defines are written (secrets, every service's address, gateways, public domain): a candidate that reads any other name fails at that lookup, which is the first blocking defect, and
@@ -19,9 +19,14 @@ from speclib import query  # noqa: E402
 
 def build(service: str, out: Path, address: str, also: list[str]) -> dict:
     out.mkdir(parents=True, exist_ok=True)
+    asked = list(also)
     secret_names = {k: v for k, v in query("[K, V]", f"secret_variable({service}, K, V)")}
     address_variable = dict(query("[K, V]", f"value({service}, K, V)")).get("address_variable", "")
     values = {name: secrets.token_urlsafe(24) for name in secret_names.values()}
+    for spec_alias in [a for a in also if "=" in a]:     # NAME=secretkey: the candidate's own name for a value the spec already defines
+        name, key = spec_alias.split("=", 1)
+        values[name] = values[secret_names[key]]
+    also = [a for a in also if "=" not in a]
     for n in also:       # placeholders that cannot reach anything: addresses in the unrouted validation range, a reserved domain
         if n not in values:
             values[n] = (f"10.99.0.{10 + len(values)}" if n.startswith("LAB_IP_") else
@@ -43,7 +48,7 @@ def build(service: str, out: Path, address: str, also: list[str]) -> dict:
     for key, name in secret_names.items():
         (out / f"{key}.secret").write_text(values[name])
         (out / f"{key}.secret").chmod(0o600)
-    return {"defined_by_spec": sorted(values.keys() - set(also)), "added": sorted(also), "secrets_written": sorted(secret_names)}
+    return {"defined_by_spec": sorted(values.keys() - {a.split("=")[0] for a in asked}), "added": sorted(asked), "secrets_written": sorted(secret_names)}
 
 
 def main() -> int:
