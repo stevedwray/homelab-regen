@@ -167,3 +167,63 @@ All on `pve-test-vm` (not in `PRODUCTION_NODES`). Nothing created on a productio
 
 Still to do before any candidate runs: the hand-written calibration reference, stand-in roles, the runner, and separate approval to
 execute generated code.
+
+## Calibration and runner, 2026-12-16
+
+Built and run without any generated candidate. Files: `validation/calibration/` (hand-written compose, nginx, bring-up, API
+configuration), `validation/standins/roles/` (five stand-in roles), `validation/guest_run.py` (inside the guest),
+`validation/run_candidate.py` (workstation), `validation/control/` (the reference wrapped as a playbook).
+
+### The reference passes the acceptance suite
+
+12 of 12 on real Authentik 2026.8.5, and again after a second application of the same setup with no object created. Negative control:
+removing the service user's role makes `role` and `ldap_search` fail (the service search then sees 4 entries, not 28), and
+restoring it makes them pass.
+
+### Defects found by calibration
+
+Test defects (corrected once, for every candidate; the suite was written before any candidate ran and no candidate has been scored):
+
+| Defect | Correction |
+|---|---|
+| `bind_flow` read the provider's `authentication_flow`. In 2026.8.5 the LDAP outpost runs `authorization_flow` as the bind flow (the API text describes `authentication_flow` as the flow for unauthenticated access, which is misleading). | Read `authorization_flow`. A candidate that sets the other field fails the real bind tests as well. |
+| Stage components are reported as `ak-stage-password-form` etc. | Compare without the `-form` suffix. |
+| `outpost` crashed sorting a `None` version after a restart; an unhandled `TypeError` aborted the whole run. | Sort as strings; `TypeError` is now "blocked". |
+| Default LDAP port 636. The spec publishes 6636. | Default 6636. |
+
+Environment defects (the validation environment, not any candidate):
+
+| Defect | Correction |
+|---|---|
+| Synthetic root CA had no key-usage extension; Python's strict verification refused it. | CA and leaf certificates now carry basic constraints and key usage. |
+| The strict environment held only authentik's variables, so even the reference could not read the CA's address. The spec names every service's address, the gateways and the public domain. | All of those are now defined, as placeholders in the unrouted range (`10.99.0.x`, `lab.invalid`). Nothing answers there. |
+
+### Facts about this Authentik version that a deployment must handle
+
+These decide which candidate failures are implementation defects.
+- The worker image's entrypoint changes ownership of `/certs` when it runs as root: with the spec's read-only mount a worker run as
+  root restarts in a loop. The default user works.
+- Certificate discovery runs hourly (minute 17). It can be started with `POST /tasks/schedules/{id}/send/`; otherwise the keypair
+  `lab-ldap` does not exist for up to an hour after first start.
+- The default blueprints (including `default-invalidation-flow`) appear some time after the server reports ready.
+- `/outposts/instances/?name=` ignores the filter and returns every outpost, so "find by name, else create" finds the embedded
+  proxy outpost and never creates the LDAP one. The reference had this defect first.
+- In cached mode the LDAP outpost keeps permissions it has already seen; a changed role takes a refresh or a restart to show.
+  The runner waits 60 s before each reading, and does not restart anything for a candidate.
+
+### Runner
+
+`run_candidate.py --control` was run end to end: restore `clean-base`, synthetic credentials, pass 1 (106 s), acceptance, pass 2
+(10 s, 0 changed, 16 ok), acceptance, state comparison (containers, volumes, object counts, hashed files and modes: no difference).
+Generated candidates need `--approved` and are refused without it. The runner refuses to run if `pve-test-vm` appears in
+`terraform/PRODUCTION_NODES`, and only ever connects to that host.
+
+Stand-in limits (environment, not candidate): the stand-in `lxc_tls` issues from a synthetic CA and checks the same inputs as the
+real role but contacts no step-ca and installs no renewal timer (the reload command is recorded in `/etc/lxc-tls/RELOAD`);
+`lxc_base`, `docker_base`, `portainer_agent_retire` and `unattended_upgrades` only record that they ran and with which settings.
+A candidate is therefore not tested on what those roles really do.
+
+### State
+
+CT 921 holds the control's last run (restored from `clean-base` before the next run). CT 922 (staging) is stopped, not destroyed.
+No generated candidate has been run.

@@ -1,0 +1,18 @@
+---
+# The real role's variable names and defaults (terraform/lxc/ansible/roles/lxc_tls/defaults/main.yml). A candidate that sets a
+# name the real role does not read gets the default, as it would in the lab.
+lxc_tls_enabled: true
+lxc_tls_dir: /etc/lxc-tls
+lxc_tls_cert_file: "{{ lxc_tls_dir }}/tls.crt"
+lxc_tls_key_file: "{{ lxc_tls_dir }}/tls.key"
+lxc_tls_common_name: "{{ inventory_hostname }}"
+lxc_tls_extra_sans: []
+lxc_tls_sans: "{{ ([ansible_host | default(inventory_hostname), inventory_hostname] + lxc_tls_extra_sans) | unique }}"
+lxc_tls_lifetime: 2160h
+lxc_tls_renew_before_days: 30
+lxc_tls_key_owner: root
+lxc_tls_key_group: root
+lxc_tls_key_mode: "0640"
+lxc_tls_reload_command: ""
+lxc_tls_step_ca_ip: ""
+lxc_tls_root_cert: /usr/local/share/ca-certificates/homelab-root.crt

@@ -18,11 +18,11 @@ GOOD = {
     "/core/users/": {"results": [{"pk": 7, "username": "operator", "is_active": True, "roles_obj": []}]},
     "/core/groups/": {"results": [{"pk": "g1", "name": "homelab-admins", "users": [7]}]},
     "/providers/ldap/": {"results": [{"pk": 3, "name": "ldap", "base_dn": "dc=ldap,dc=goauthentik,dc=io", "certificate": "kp1",
-                                      "authentication_flow": "f1"}]},
+                                      "authorization_flow": "f1"}]},
     "/crypto/certificatekeypairs/": {"results": [{"pk": "kp1", "name": "lab-ldap"}]},
-    "/flows/bindings/": {"results": [{"order": 20, "stage_obj": {"component": "ak-stage-password"}},
-                                     {"order": 10, "stage_obj": {"component": "ak-stage-identification"}},
-                                     {"order": 30, "stage_obj": {"component": "ak-stage-user-login"}}]},
+    "/flows/bindings/": {"results": [{"order": 20, "stage_obj": {"component": "ak-stage-password-form"}},
+                                     {"order": 10, "stage_obj": {"component": "ak-stage-identification-form"}},
+                                     {"order": 30, "stage_obj": {"component": "ak-stage-user-login-form"}}]},
     "/core/applications/": {"results": [{"slug": "ldap", "provider": 3}]},
     "/outposts/instances/": {"results": [{"pk": "o1", "type": "ldap", "providers": [3], "token_identifier": "ak-outpost-o1"}]},
     "/outposts/instances/o1/health/": [{"version": "2026.8.5"}],
@@ -122,7 +122,27 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class GuestRunDiff(unittest.TestCase):
+    def test_difference_names_what_changed_and_ignores_the_role_log(self):
+        import guest_run
+        one = {"containers": ["a x running"], "volumes": ["v"], "object_counts": {"users": 3}, "files": {"/f": "0o600 0:0 aa", "/g": "x"}, "roles_applied": ["r"]}
+        two = {"containers": ["a x running"], "volumes": ["v"], "object_counts": {"users": 4}, "files": {"/f": "0o600 0:0 bb", "/g": "x"}, "roles_applied": ["r", "r"]}
+        self.assertEqual(guest_run.diff(one, one), {})
+        found = guest_run.diff(one, two)
+        self.assertEqual(sorted(found), ["files", "object_counts"])
+        self.assertEqual(found["files"], ["/f"])
+
+
 class SyntheticEnv(unittest.TestCase):
+    def test_other_services_addresses_gateways_and_domain_are_defined_but_unrouted(self):
+        import synthetic_env
+        with tempfile.TemporaryDirectory() as tmp:
+            synthetic_env.build("authentik", Path(tmp) / "e", "10.99.0.2", [])
+            text = (Path(tmp) / "e" / "env.sh").read_text()
+            self.assertIn("LAB_IP_STEP_CA_2='10.99.0.", text)
+            self.assertIn("LAB_PUBLIC_DOMAIN_2='lab.invalid'", text)
+            self.assertNotIn("192.168.", text)
+
     def test_only_the_spec_names_are_written_unless_asked_and_files_are_private(self):
         import synthetic_env
         with tempfile.TemporaryDirectory() as tmp:

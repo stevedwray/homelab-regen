@@ -2,7 +2,7 @@
 """Independent acceptance tests for task 9's Authentik setup. Read-only: they ask questions and change nothing.
 
 python3 validation/acceptance.py --base https://127.0.0.1 --token-file T --ca root.crt --out results.json \
-        --ldap-url ldaps://127.0.0.1:636 --operator-password-file P --service-password-file S [--expect expect.json]
+        --ldap-url ldaps://127.0.0.1:6636 --operator-password-file P --service-password-file S [--expect expect.json]
 
 Written before any candidate was run and not changed to suit one. A test that proves wrong is corrected for every
 candidate and the correction reported. Each test returns pass, fail or blocked (it could not be asked, which says
@@ -13,7 +13,7 @@ What is asked (names come from the spec: operator, homelab-admins, lab-ldap, lda
   users           the operator and ldapservice exist and are active
   group           homelab-admins exists and holds the operator
   keypair         the keypair lab-ldap is the provider's certificate
-  bind_flow       the provider's bind flow has an identification, a password and a login stage, in that order
+  bind_flow       the provider's bind flow (its authorization_flow field: that is the one the LDAP outpost runs, found by calibration) has an identification, a password and a login stage, in that order
   provider        an LDAP provider exists with the spec's base DN
   application     an application points at the provider
   role            a role exists and ldapservice has it
@@ -74,7 +74,7 @@ def run_all(api: Api, cfg: dict) -> dict:
                 results[name] = {"result": "pass" if ok else "fail", "evidence": evidence}
             except urllib.error.HTTPError as error:
                 results[name] = {"result": "blocked", "evidence": f"the API answered {error.code} to {error.url.split('/api/v3')[-1]}"}
-            except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
                 results[name] = {"result": "blocked", "evidence": f"{type(error).__name__}: {str(error)[:200]}"}
             return fn
         return decorate
@@ -109,9 +109,9 @@ def run_all(api: Api, cfg: dict) -> dict:
 
     @test("bind_flow")
     def _():
-        flow_pk = seen["provider"]["authentication_flow"]
+        flow_pk = seen["provider"]["authorization_flow"]
         bindings = sorted(api.get("/flows/bindings/", target=flow_pk).get("results") or [], key=lambda b: b["order"])
-        kinds = [b["stage_obj"]["component"] for b in bindings]
+        kinds = [b["stage_obj"]["component"].removesuffix("-form") for b in bindings]   # the API names them ak-stage-password-form
         return kinds == list(STAGES), {"stages_in_order": kinds, "expected": list(STAGES)}
 
     @test("application")
@@ -133,7 +133,7 @@ def run_all(api: Api, cfg: dict) -> dict:
         if not seen["outpost"]:
             return False, {"ldap_outposts_serving_the_provider": len(outposts)}
         health = api.get(f"/outposts/instances/{seen['outpost']['pk']}/health/")
-        return bool(health), {"reports": len(health), "versions": sorted({h.get("version") for h in health})}
+        return bool(health), {"reports": len(health), "versions": sorted({str(h.get("version")) for h in health})}
 
     @test("token")
     def _():
@@ -173,7 +173,7 @@ def main() -> int:
     p.add_argument("--token-file", type=Path, required=True)
     p.add_argument("--ca")
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--ldap-url", default="ldaps://127.0.0.1:636")
+    p.add_argument("--ldap-url", default="ldaps://127.0.0.1:6636")
     p.add_argument("--operator-password-file", type=Path, required=True)
     p.add_argument("--service-password-file", type=Path, required=True)
     p.add_argument("--expect", type=Path, help="JSON of object counts a clean run should leave")

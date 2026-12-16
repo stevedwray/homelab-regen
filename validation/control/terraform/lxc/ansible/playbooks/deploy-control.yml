@@ -1,0 +1,45 @@
+---
+# CONTROL, not a candidate: the hand-written calibration reference wrapped as a playbook, so that the runner, the stand-in roles,
+# the second pass and the state comparison are proven on something known to be correct before any candidate is run.
+- hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    monitoring_enabled: false
+    docker_base_manage_daemon_json: true
+    docker_base_log_driver: local
+    portainer_agent_enabled: false
+    lxc_tls_step_ca_ip: "{{ lookup('env', 'LAB_IP_STEP_CA_2') }}"
+    lxc_tls_key_group: "1000"
+    lxc_tls_extra_sans: ["127.0.0.1", "localhost"]
+    secrets_dir: /root/control-secrets
+  roles:
+    - lxc_base
+    - docker_base
+    - portainer_agent_retire
+    - lxc_tls
+  tasks:
+    - name: Directory for them
+      ansible.builtin.file: {path: "{{ secrets_dir }}", state: directory, mode: "0700"}
+    - name: Write them
+      ansible.builtin.copy: {content: "{{ lookup('env', item.value) }}", dest: "{{ secrets_dir }}/{{ item.key }}", mode: "0600"}
+      no_log: true
+      loop:
+        - {key: secret_key, value: AUTHENTIK_2_SECRET_KEY}
+        - {key: db_password, value: AUTHENTIK_2_POSTGRES_PASSWORD}
+        - {key: bootstrap_password, value: AUTHENTIK_2_BOOTSTRAP_PASSWORD}
+        - {key: api_token, value: AUTHENTIK_2_API_TOKEN}
+        - {key: operator_password, value: AUTHENTIK_2_OPERATOR_PASSWORD}
+        - {key: ldap_password, value: AUTHENTIK_2_LDAP_PASSWORD}
+    - name: Bring the stack up
+      ansible.builtin.command: "{{ playbook_dir }}/../../../../calibration/bring_up.sh {{ secrets_dir }}"
+      changed_when: false
+    - name: Create the objects through the API
+      ansible.builtin.command: python3 {{ playbook_dir }}/../../../../calibration/configure.py {{ secrets_dir }} /opt/validation-ca/root.crt
+      register: configured
+      changed_when: (configured.stdout | from_json).changed | length > 0
+    - name: Recreate the LDAP container so it reads the token
+      ansible.builtin.command: docker compose -f /opt/authentik-stack/docker-compose.yml up -d --force-recreate ldap
+      when: configured.changed
+    - name: Last
+      ansible.builtin.include_role: {name: unattended_upgrades}

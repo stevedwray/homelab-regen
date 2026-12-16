@@ -1,0 +1,66 @@
+---
+# Stand-in for lxc_tls. Same inputs, same checks, same files, same ownership; the certificate comes from a synthetic CA kept in
+# /opt/validation-ca (outside any candidate), not from step-ca. Differences from the real role, all environment limits:
+#   - no step-ca is contacted, so a wrong CA address is caught only by the comparison with validation_step_ca_ip below;
+#   - no renewal timer is installed; the reload command is recorded in <lxc_tls_dir>/RELOAD.
+- name: Assert lxc_tls inputs
+  ansible.builtin.assert:
+    that:
+      - lxc_tls_step_ca_ip | length > 0
+      - lxc_tls_sans | length > 0
+      - (lxc_tls_renew_before_days | int) * 24 < (lxc_tls_lifetime | regex_replace('h$', '') | int)
+    fail_msg: LAB_IP_STEP_CA must be set, there must be at least one SAN, and the renew window must be shorter than the lifetime.
+  when: lxc_tls_enabled | bool
+
+- name: The CA address is the one the environment declares
+  ansible.builtin.assert:
+    that: lxc_tls_step_ca_ip == lookup('env', 'LAB_IP_STEP_CA_2')
+    fail_msg: "lxc_tls_step_ca_ip is {{ lxc_tls_step_ca_ip }}, the environment's new CA is {{ lookup('env', 'LAB_IP_STEP_CA_2') }}"
+  when: lookup('env', 'LAB_IP_STEP_CA_2') | length > 0
+
+- name: Set up the lxc_tls certificate
+  when: lxc_tls_enabled | bool
+  block:
+    - name: Create the certificate directory
+      ansible.builtin.file: {path: "{{ lxc_tls_dir }}", state: directory, owner: root, group: root, mode: "0755"}
+
+    - name: Decide whether a certificate must be issued
+      ansible.builtin.shell: |
+        set -eu
+        crt="{{ lxc_tls_cert_file }}"; key="{{ lxc_tls_key_file }}"
+        if [ ! -s "$crt" ] || [ ! -s "$key" ]; then echo missing; exit 0; fi
+        have=$(openssl x509 -in "$crt" -noout -ext subjectAltName 2>/dev/null | tr ',' '\n' | sed 's/^ *//; s/^DNS://; s/^IP Address://')
+        for want in {{ lxc_tls_sans | map('quote') | join(' ') }}; do
+          printf '%s\n' "$have" | grep -qxF -- "$want" || { echo san-changed; exit 0; }
+        done
+        echo ok
+      args: {executable: /bin/bash}
+      register: lxc_tls_state
+      changed_when: false
+      check_mode: false
+
+    - name: Issue from the synthetic CA
+      ansible.builtin.shell: |
+        set -eu
+        d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+        sans=""
+        for s in {{ lxc_tls_sans | map('quote') | join(' ') }}; do
+          case "$s" in *[!0-9.]*) sans="$sans,DNS:$s";; *) sans="$sans,IP:$s";; esac
+        done
+        printf 'subjectAltName=%s\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth,clientAuth\n' "${sans#,}" > "$d/ext"
+        openssl req -newkey rsa:2048 -nodes -subj "/CN={{ lxc_tls_common_name }}" -keyout "$d/key" -out "$d/csr" 2>/dev/null
+        openssl x509 -req -in "$d/csr" -CA /opt/validation-ca/root.crt -CAkey /opt/validation-ca/root.key -CAcreateserial -days 90 -extfile "$d/ext" -out "$d/crt" 2>/dev/null
+        cat "$d/crt" /opt/validation-ca/root.crt > "{{ lxc_tls_cert_file }}"
+        install -m {{ lxc_tls_key_mode }} -o {{ lxc_tls_key_owner }} -g {{ lxc_tls_key_group }} "$d/key" "{{ lxc_tls_key_file }}"
+        chmod 0644 "{{ lxc_tls_cert_file }}"
+      args: {executable: /bin/bash}
+      when: lxc_tls_state.stdout != 'ok'
+
+    - name: Keep key ownership as asked
+      ansible.builtin.file: {path: "{{ lxc_tls_key_file }}", owner: "{{ lxc_tls_key_owner }}", group: "{{ lxc_tls_key_group }}", mode: "{{ lxc_tls_key_mode }}"}
+
+    - name: Install the root certificate where the spec says
+      ansible.builtin.copy: {src: /opt/validation-ca/root.crt, dest: "{{ lxc_tls_root_cert }}", remote_src: true, mode: "0644"}
+
+    - name: Record the reload command
+      ansible.builtin.copy: {content: "{{ lxc_tls_reload_command }}\n", dest: "{{ lxc_tls_dir }}/RELOAD", mode: "0644"}

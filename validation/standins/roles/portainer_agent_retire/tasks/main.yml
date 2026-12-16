@@ -1,0 +1,14 @@
+---
+# Stand-in for the lab role portainer_agent_retire: records that it ran, in what order and with which of the settings the spec names.
+# It changes nothing else. The real role is not exercised; this is a validation-environment limit, not a candidate defect.
+- name: Record that portainer_agent_retire ran
+  ansible.builtin.shell: |
+    mkdir -p /var/lib/validation
+    printf '%s\n' '{"role": "portainer_agent_retire", "settings": {{ settings | to_json }}}' >> /var/lib/validation/roles.log
+  vars:
+    settings:
+      monitoring_enabled: "{{ monitoring_enabled | default('unset') }}"
+      docker_base_manage_daemon_json: "{{ docker_base_manage_daemon_json | default('unset') }}"
+      docker_base_log_driver: "{{ docker_base_log_driver | default('unset') }}"
+      portainer_agent_enabled: "{{ portainer_agent_enabled | default('unset') }}"
+  changed_when: false
