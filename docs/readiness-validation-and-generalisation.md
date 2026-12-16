@@ -5,6 +5,11 @@ or the lab. Everything below is on branch `task/eval-framework-2026-12-15` (not 
 
 ## 1. Behavioural validation: environment and decisions
 
+**Update, later on 2026-12-16:** the operator confirmed `pve-test-vm` as the environment. See "Decision 2026-12-16" at the end of the design: it
+is up, already holds the lab's docker template, and has no isolated network (every zone is a lab VLAN). The QEMU option, the kvm group
+change and the production image copy below are withdrawn; what is needed instead is in the decision section (an isolated SDN zone, a validation
+guest and a temporary staging guest, all on that node).
+
 Full design: `docs/behavioural-validation-design.md` (revised today). What changed:
 
 - **The environment I proposed last time does not meet your isolation rule.** `pve-test-vm` shares the lab VLANs (your note of

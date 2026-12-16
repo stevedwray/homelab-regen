@@ -119,3 +119,33 @@ Anything about production: its data, its certificates, its Traefik and outposts.
    A stand-in that is wrong changes the result, so the stand-ins are checked against the packet's role facts and a known-good setup first.
 7. **Ansible version.** Run with 2.22.1 (the version the documentation and the drafts target), in a virtual environment in the VM, or
    report any difference from 2.20.1 as a validation-environment deficiency, not a candidate defect.
+
+## Decision 2026-12-16: `pve-test-vm` is the environment
+
+The operator confirmed that `pve-test-vm` was set up for this purpose, so option B (QEMU on the Framework) is dropped and nothing needs
+installing on the Framework. Read-only facts about the node, checked the same day over ssh as root (no change made):
+
+- It is up (Proxmox 9.3.1, 19 GiB memory with about 13 free, 4 cores, a 124 GiB ZFS pool `infrastructure-containers`, a 124 GiB dir store).
+- It already holds the lab's own guest template `debian-13.1-2-docker-template.tar.gz`, so no guest image has to be downloaded, and
+  Docker inside a container is the lab's normal pattern.
+- **Every SDN zone on it (`tvai`, `tvedge`, `tvgames`, `tvinfra`, ...) is a VLAN zone on `vmbr0`**: a guest on any of them is on a lab
+  VLAN, and the node's firewall is disabled with forwarding accepted. So the isolation required for this work does not exist yet.
+- Only one guest exists (CT 910, `debian13-template-builder`, stopped).
+
+What this design therefore adds, all on `pve-test-vm` and none of it on a production node or the lab:
+
+1. **An isolated SDN zone**: a `simple` zone with one vnet and **no gateway, no subnet routing and no uplink**, so a guest on it has no
+   path off the node. Its first use is a recorded test from inside the guest that production addresses (gateway, Technitium, OpenBao,
+   the Framework) cannot be reached; the run stops if that test passes.
+2. **The validation guest**: one container from the existing docker template, attached only to that vnet, nesting enabled, sized for
+   Authentik (about 4 GiB memory, 2 cores, 20 GiB disk), with a snapshot of its clean state to restore before every candidate.
+3. **A staging guest**, separate and temporary, on an ordinary vnet, that pulls the Authentik 2026.8.5, PostgreSQL, Redis and nginx images
+   from their public registries, records their digests, and writes `docker save` archives. The archives go into the validation guest with `pct push`
+   (no network). The staging guest is destroyed afterwards. This replaces taking images from a production CT, so no production access is needed; a read-only
+   digest comparison against production can be added later if wanted.
+4. **File transfer without a network**: candidates, the synthetic environment and the acceptance tests go in with `pct push`; results come out
+   with `pct pull`.
+
+Resource fit: one 4 GiB validation guest on a node with 13 GiB free leaves room for the staging guest; nothing else runs there.
+`scripts/check_test_env_isolation.py` already guards the node's own configuration against reaching lab services; the isolated zone
+is a stronger, separate rule for this work.
