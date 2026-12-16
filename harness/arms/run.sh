@@ -2,6 +2,7 @@
 # Vendor documentation experiment: task 9 first drafts, Flash-Next on Gufo, on the Framework itself.
 # Arm A: the API reference in the packet. Arm B: the documentation library. Arm C: the library and an instruction.
 # Arm D: the library, the instruction and a research checklist. Arm E: arm A's reference plus arm C's library and instruction.
+# Arm Z: the packet alone, no reference and no library (the baseline of the current packet version).
 # Arm F: arm D, and the files the deterministic generator writes are already in the output folder (generate.py, task 9).
 # The arms are interleaved. Rerunning skips finished drafts. The model that was loaded is restored.
 #   run.sh <results folder>          ARMS="A" or "D E" (default), REPEATS=6
@@ -50,6 +51,7 @@ for rep in $(seq "$REPEATS"); do
   for i in $(seq 0 $((n-1))); do
     arm=${order[$(((i+rep-1)%n))]}
     case $arm in
+      Z) options=() ;;
       A) options=(--reference "$H/../reference/authentik-2026.8.5-api.txt") ;;
       B) options=(--vendor-docs $DOCS) ;;
       C) options=(--vendor-docs $DOCS --instruction "$H/arms/consult.md") ;;
