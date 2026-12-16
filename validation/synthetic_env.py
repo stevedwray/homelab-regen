@@ -40,6 +40,9 @@ def build(service: str, out: Path, address: str, also: list[str]) -> dict:
         values[var.upper()] = f"10.99.0.{20 + n}"
     for (var,) in query("[V]", "value(S, gateway_variable, V)"):
         values.setdefault(var.upper(), "10.99.0.1")
+    node = dict(query("[K, V]", f"value({service}, K, V)")).get("node")     # the wrapper's own PVE_ENV (spec/wiring.pl, roles.pl lxc_base)
+    if node:
+        values.setdefault("PVE_ENV", node)
     for (var,) in query("[V]", "value(S, public_domain_variable, V)"):
         values.setdefault(var.upper(), "lab.invalid")
     lines = [f"export {k}='{v}'" for k, v in sorted(values.items())]

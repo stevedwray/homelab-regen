@@ -40,9 +40,9 @@ def make_ca() -> None:
 def layout(tree: Path, run: Path) -> Path:
     repo = run / "repo"
     shutil.copytree(tree, repo, symlinks=True)
-    for certs in (repo / "certs", repo / "terraform" / "lxc" / "certs"):
-        certs.mkdir(parents=True, exist_ok=True)
-        shutil.copy(CA / "root.crt", certs / "homelab-root.pve-lab.crt")
+    certs = repo / "certs"       # where the real repository keeps it (the lxc_base role reads ../../../../certs from the playbooks folder)
+    certs.mkdir(parents=True, exist_ok=True)
+    shutil.copy(CA / "root.crt", certs / "homelab-root.pve-lab.crt")
     return repo
 
 

@@ -83,3 +83,76 @@ call a little later). Not counted as a defect in either draft; recorded so it is
   fails next. The patched copies are evidence about what is behind each failure, not repaired candidates.
 - The acceptance tests were changed once during calibration (before any candidate ran). They were not changed during these runs.
 - Not yet done: one draft each from arms A, C and E; the lenient/strict comparison on a draft that gets through; arm F.
+
+## Addendum: arms A, C and E, and a correction to the D5 and D6 results
+
+### Correction
+
+The runner placed a copy of the root certificate at `terraform/lxc/certs/` as well as at `certs/`. The real repository has it only at the
+repository root, which the `lxc_base` role reads as `{{ playbook_dir }}/../../../../certs/`. The extra copy hid a defect in D6 (it reads
+`../../certs`) and made my first D5 fix point at the wrong place. The extra copy is removed (`guest_run.py`), the patched D5 and D6 copies
+were corrected (`p14`, `q8`) and re-run, and they reach the same place as before. **D6 therefore has one more defect than the table above
+shows** (14, not 13), and D5's wrong certificate path is a real defect. Nothing else in the two tables above changes.
+
+A second environment gap was found and fixed: the synthetic environment lacked `PVE_ENV`, which the spec defines (wrapper environment,
+`lxc_base` input). It is now set to the spec's node value, `pve-lab`. D5 and D6 do not read it. A4 and E3 read it as an Ansible variable
+`pve_env`, which is not the spec's name and which nothing defines; that is their defect, not the environment's.
+
+### Drafts chosen
+
+By a rule fixed before running: the third-lowest of six on required operations correct in each arm, so that no choice of mine picked
+a draft: **A4** (13 of 17), **C6** (6), **E3** (15). One run of each as written, then labelled copies as before. Evidence in
+`~/homelab-model-tests/validation/runs/{A4,C6,E3}-*` and `.../patched/{A4,C6,E3}/PATCHES.md`.
+
+### First blocking defect as written (correct layout, strict environment)
+
+| Draft | First blocking defect | Owner |
+|---|---|---|
+| A4 | Step 1 reads Ansible variable `pve_env`; undefined. | candidate |
+| E3 | Same (`pve_env`). | candidate |
+| C6 | Passes `lxc_tls_extra_sans: "{{ lxc_tls_extra_sans }}"`, a variable defined as itself: recursion error. With the real layout it is preceded by a wrong certificate path (`../../certs`). | candidate |
+
+### How far each got, and the defects behind the first failure
+
+| Draft | Fixes needed | Stopped at | Why it stops there |
+|---|---|---|---|
+| D6 | 14 | LDAP container unhealthy | Cannot trust the CA; bind flow has no password stage |
+| D5 | 9 | Outpost token step | Not diagnosed; sets the wrong flow field (predicted) |
+| A4 | 7 | Step 10, on purpose | The draft fails deliberately: "outpost token cannot be created through the documented API surface (GAPS.md)". Users, group, provider, keypair and application pass; bind flow, role, outpost, token and both LDAP tests do not |
+| E3 | 9 | Adding the operator to the group | Same class: wrong expected status (204, not 201); more behind it |
+| C6 | 5 | Embedded API script | Not patched further: the script mixes shell, jq and Ruby (`.gsub`), is invalid Jinja, and calls endpoints that do not exist (`/core/users/set_password/`, `/core/groups/{pk}/users/`); fixing it is rewriting it |
+
+No draft completed a first deployment. **Nothing could be measured for idempotency.** No draft passed `ldap_operator` or `ldap_search`.
+
+### Defect classes across the six drafts
+
+Counts are drafts in which the defect was observed. They are lower bounds: A4 and C6 never reached the API calls, where a class of defect
+sits that D5, D6 and E3 all had.
+
+| Class | Drafts | Notes |
+|---|---|---|
+| Root certificate path wrong for the repository layout | D5, D6, C6, E3, A4 (5 of 6) | Off by one or two directory levels; D6 even comments the wrong expansion as correct |
+| `docker_compose_v2` called with a parameter `validate` that does not exist | D5, A4, C6, E3 (4 of 6) | Only D6 validated with the CLI |
+| The certificate is never put where the compose file mounts it (or the role that issues it is never applied) | D6, C6, E3, A4 (4 of 6) | A4 comments out all five roles |
+| The bootstrap password and token in `.env` are never given to the server container | D6, A4, E3 (3 of 6) | The API token then does not exist: every API call is 403 |
+| A variable or environment name invented, or read as the wrong kind | D6, D5, E3, A4 (4 of 6) | `step_ca_2_ip`, `step_ca_ip`, `AUTHENTIK_2_BOOTSTRAP_TOKEN`, `pve_env` |
+| API response shape or status code misread (`uuid`, `stage_uuid`, `num_pk`, `.id` for `pk`; 200 or 204 for 201; slug vs pk) | D6, D5, E3 (3 of 6) | The documentation service can answer all of these |
+| Permission codename sent bare or the filter wrongly formed | D6, D5 | |
+| `Authorization: Token` instead of `Bearer` | E3 | Every call 403 |
+
+### What the pattern says
+
+- The static checks and the operation scorer pass drafts that cannot start. The most common faults are not API faults at all: where a
+  file lives, a parameter name that does not exist, a variable nobody defined, and a container that was never given a setting.
+- Arm D's higher operation score (15.0 vs 12.8, 14.3, 9.3) has not yet translated into a draft that works. Arms A, C, D and E all end
+  in the same place, at this sample size.
+- The earlier reading of the research workflow as a quality gain therefore stands only for the API-call dimension. For whether the
+  deployment works, none of the arms is distinguishable from the others, and none is good.
+- The two most mechanical defect classes (certificate path, `validate` parameter) are shared by most drafts. That points at the packet or
+  the common tooling and not at the model: a deterministic piece of the answer (the repository layout, the compose command) is not in front
+  of the model or is misleading. Arm F (deterministic generation of those parts) addresses exactly this.
+
+### Limits
+
+One draft per arm (A, C, E), two for D; one run of each as written. The rule picked median drafts, not the best of each arm, so these
+say nothing about the best draft. The patches are mine and sequential: a different fix order could expose different later faults.

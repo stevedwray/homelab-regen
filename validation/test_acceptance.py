@@ -142,6 +142,7 @@ class SyntheticEnv(unittest.TestCase):
             self.assertIn("LAB_IP_STEP_CA_2='10.99.0.", text)
             self.assertIn("LAB_PUBLIC_DOMAIN_2='lab.invalid'", text)
             self.assertNotIn("192.168.", text)
+            self.assertIn("PVE_ENV='pve-lab'", text)
 
     def test_an_alias_gives_the_candidates_own_name_the_value_of_a_spec_secret(self):
         import synthetic_env
