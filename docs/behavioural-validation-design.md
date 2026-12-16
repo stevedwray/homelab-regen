@@ -149,3 +149,21 @@ What this design therefore adds, all on `pve-test-vm` and none of it on a produc
 Resource fit: one 4 GiB validation guest on a node with 13 GiB free leaves room for the staging guest; nothing else runs there.
 `scripts/check_test_env_isolation.py` already guards the node's own configuration against reaching lab services; the isolated zone
 is a stronger, separate rule for this work.
+
+## State as built, 2026-12-16
+
+All on `pve-test-vm` (not in `PRODUCTION_NODES`). Nothing created on a production node. No candidate has been run.
+
+- SDN zone `tvval` (simple) and vnet `tvvalnet`: no gateway, no uplink, host `ip_forward=0`.
+- CT 921 `val-authentik` (validation guest): 10.99.0.2/24 on `tvvalnet`, no default route, 4 GiB, 20 GiB rootfs.
+  Isolation test passed (log kept at `~/homelab-model-tests/validation/isolation-test-2026-12-16.txt`) and was repeated after the
+  package load: still no uplink.
+- Loaded without a network (archive sha256 `35a3ca13…9698`, checked after transfer): Authentik server and ldap 2026.8.5,
+  postgres 16-alpine, redis alpine, nginx 1.30-alpine. Also `ldapsearch` (ldap-utils 2.6.10), Ansible core 2.22.1 in `/opt/ansible`
+  (needs `LC_ALL=C.UTF-8`), collections community.docker 5.0.4 and ansible.posix 2.1.0 in `/opt/ansible-collections`.
+- Snapshot `clean-base` of CT 921 taken. Each candidate run restores it first.
+- CT 922 `val-staging` (temporary, has internet): still present in case the calibration needs another package. Destroy it once
+  calibration is done.
+
+Still to do before any candidate runs: the hand-written calibration reference, stand-in roles, the runner, and separate approval to
+execute generated code.
