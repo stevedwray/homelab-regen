@@ -39,10 +39,31 @@ def authentik(env: str, server: str, database: str, head: str = "") -> dict:
 
 
 ENV = ("AUTHENTIK_SECRET_KEY={{ lookup('env', 'AUTHENTIK_2_SECRET_KEY') | mandatory('x') }}\n"
-       "AUTHENTIK_POSTGRES_PASSWORD={{ lookup('env', 'AUTHENTIK_2_POSTGRES_PASSWORD') | mandatory('x') }}\n")
-SERVER = "AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}\nAUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_POSTGRES_PASSWORD}"
+       "AUTHENTIK_POSTGRES_PASSWORD={{ lookup('env', 'AUTHENTIK_2_POSTGRES_PASSWORD') | mandatory('x') }}\n"
+       "AUTHENTIK_BOOTSTRAP_PASSWORD={{ lookup('env', 'AUTHENTIK_2_BOOTSTRAP_PASSWORD') | mandatory('x') }}\n"
+       "AUTHENTIK_BOOTSTRAP_TOKEN={{ lookup('env', 'AUTHENTIK_2_API_TOKEN') | mandatory('x') }}\n")
+SERVER = ("AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}\nAUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_POSTGRES_PASSWORD}\n"
+          "AUTHENTIK_BOOTSTRAP_PASSWORD: ${AUTHENTIK_BOOTSTRAP_PASSWORD}\nAUTHENTIK_BOOTSTRAP_TOKEN: ${AUTHENTIK_BOOTSTRAP_TOKEN}")
 DATABASE = "POSTGRES_PASSWORD: ${AUTHENTIK_POSTGRES_PASSWORD}"
 SETTINGS = ("forbidden inputs", "compose variables", "container settings")
+
+
+class Tooling(unittest.TestCase):
+    def test_parameters_that_do_not_exist_the_certs_depth_and_until_true(self):
+        play = ("- hosts: all\n  vars:\n    root: \"{{ playbook_dir }}/../../certs/homelab-root.pve-lab.crt\"\n  tasks:\n"
+                "    - community.docker.docker_compose_v2:\n        project_src: /opt/a\n        validate: always\n"
+                "    - ansible.builtin.uri:\n        url: https://x\n      register: r\n      until: true\n")
+        report = assess(9, {PLAY: play})
+        said = " ".join(found(report, "repository and tools"))
+        self.assertIn("has no parameter validate", said)
+        self.assertIn("`until: true` never waits", said)
+        self.assertIn("4 levels above", said)
+
+    def test_the_right_parameters_depth_and_a_real_until_pass(self):
+        play = ("- hosts: all\n  vars:\n    root: \"{{ playbook_dir }}/../../../../certs/homelab-root.pve-lab.crt\"\n  tasks:\n"
+                "    - community.docker.docker_compose_v2:\n        project_src: /opt/a\n        state: present\n"
+                "    - ansible.builtin.uri:\n        url: https://x\n      register: r\n      until: r is succeeded\n")
+        self.assertEqual(found(assess(9, {PLAY: play}), "repository and tools"), [])
 
 
 class Authentik(unittest.TestCase):

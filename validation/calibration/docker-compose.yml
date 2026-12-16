@@ -43,14 +43,14 @@ services:
     volumes:
       - media:/media
       - templates:/templates
-      - /opt/authentik-stack/certs:/certs/lab-ldap:ro
+      - /etc/lxc-tls:/certs/lab-ldap:ro
   nginx:
     image: docker.io/library/nginx:1.30-alpine
     restart: unless-stopped
     ports: ["443:443", "9443:9443"]
     volumes:
       - /opt/authentik-stack/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - /opt/authentik-stack/certs:/certs:ro
+      - /etc/lxc-tls:/certs:ro
     depends_on: [server]
   ldap:
     image: ghcr.io/goauthentik/ldap:2026.8.5

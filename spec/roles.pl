@@ -1,7 +1,7 @@
-:- discontiguous role_input/4, role_does/2, includes/3, role_default_reads/3, role_reads/3.
+:- discontiguous role_input/4, role_does/2, includes/3, role_default_reads/3, role_reads/3, role_output/3.
 % Shared roles that exist in the target repository. Reference them by name; do not rewrite them. These facts say what they do on your behalf.
 % Read from the role code on 2026-12-07.
-:- discontiguous role/2, role_does/2.
+
 role(lxc_base, 'first step on every guest').
 role(node_exporter, 'OS metrics, served with TLS and basic auth; included by lxc_base').
 role(rsyslog_forward, 'forwards system logs to the log service; included by lxc_base').
@@ -57,6 +57,15 @@ role_input(lxc_tls, lxc_tls_step_ca_provisioner, playbook, 'the default reads an
 role_input(lxc_tls, lxc_tls_root_cert, playbook, 'the default is the existing root').
 role_input(lxc_tls, lxc_tls_extra_sans, playbook, 'names clients connect to; the guest address is always included').
 role_input(lxc_tls, lxc_tls_pkcs12_file, playbook, 'also write a PKCS#12 bundle').
+% Read from the role's defaults on 2026-12-16. These are the only names it reads: a different name sets nothing.
+role_input(lxc_tls, lxc_tls_key_group, playbook, 'group that owns the key file, a name or a number (default root); a container that runs as another user needs its group here').
+role_input(lxc_tls, lxc_tls_key_owner, playbook, 'owner of the key file (default root)').
+role_input(lxc_tls, lxc_tls_key_mode, playbook, 'mode of the key file (default 0640)').
+role_input(lxc_tls, lxc_tls_dir, playbook, 'the directory it writes into (default /etc/lxc-tls)').
+role_input(lxc_tls, lxc_tls_reload_command, playbook, 'a command it runs after a certificate is issued or renewed, also from the daily renewal; empty by default. This is how a renewal restarts a container').
+role_output(lxc_tls, '/etc/lxc-tls/tls.crt', 'the certificate, readable by everyone; under lxc_tls_dir').
+role_output(lxc_tls, '/etc/lxc-tls/tls.key', 'the private key; owner lxc_tls_key_owner, group lxc_tls_key_group, mode lxc_tls_key_mode; under lxc_tls_dir').
+role_output(lxc_tls, lxc_tls_root_cert, 'the CA root certificate, installed on the guest').
 role_does(lxc_tls, 'fails if there is no certificate and the CA cannot be reached; renewal later contacts the CA from the guest').
 role_input(technitium_zone, technitium_zone_name, playbook, 'the zone').
 role_input(technitium_zone, technitium_api_base, playbook, 'API address ending /api; the caller has already logged in').

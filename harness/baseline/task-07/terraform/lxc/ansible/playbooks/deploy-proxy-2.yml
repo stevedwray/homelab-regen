@@ -15,7 +15,7 @@
 
     - name: Check that the new lab's root certificate is in the repository
       ansible.builtin.stat:
-        path: "{{ playbook_dir }}/../../certs/homelab-root.{{ pve_env }}.crt"
+        path: "{{ playbook_dir }}/../../../../certs/homelab-root.{{ pve_env }}.crt"
       delegate_to: localhost
       become: false
       register: root_cert

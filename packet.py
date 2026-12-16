@@ -10,10 +10,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from speclib import HERE, TASKS, column, one, query, task_doc
+from speclib import HERE, TASKS, column, environment_names, one, query, task_doc
 
 # 1: the documents and spec files as they are.  2: resolved facts first, reviewer's process text removed.
-PACKET_VERSION = 2
+# 3: adds 'Where things are, and what the tools accept' (2026-12-16), after behavioural validation found the same repository and tool
+#    mistakes in five of six drafts. Packets of versions 1 and 2 are those of the earlier commits; they are not reproduced here.
+PACKET_VERSION = 3
 
 # tasks that touch every guest rather than building one
 WHOLE_LAB = (6, 13, 14)
@@ -135,6 +137,7 @@ def resolved(task: int, service) -> str:
                      "every guest's address variable: " + ", ".join(g["read"] for g in everyone.values()) + "\n"
                      "- There is no variable that holds the finished proxy URL or the finished no_proxy list.\n"
                      "- Never write a guest's address out in code: the addresses in the proxy facts below are for reading.")
+    out += where_things_are(service)
     if service:
         out += names(service, everyone)
         roles = column("R", f"runs_role({service}, R)")
@@ -144,6 +147,34 @@ def resolved(task: int, service) -> str:
             out += block("Changes needed in carried code this guest depends on (to be made in the target repository; "
                          "say in STACK_CONTRACT.md what you rely on)",
                          "".join(f"carried_fix('{path}', '{what}').\n" for path, what in fixes), "prolog")
+    return out
+
+
+def where_things_are(service) -> str:
+    """Repository layout, what the carried roles leave behind, the environment's names and the tool parameters that exist."""
+    out = block("Where things are in the repository (paths a playbook uses)", table(
+        ["name", "in the repository", "in a task of a playbook in the playbooks folder"],
+        query("[N, P, F]", "repo_dir(N, P, F)")) +
+        "\nThe root certificate of the new CA is `certs/homelab-root.<PVE_ENV>.crt` (here `certs/homelab-root.pve-lab.crt`). "
+        "There is no certs folder under `terraform/` or `terraform/lxc/`.")
+    out += block("How a playbook is run and what it can see", "".join(f"- {n}\n" for n in column("N", "play_note(N)")))
+    roles = column("R", f"runs_role({service}, R)") if service else []
+    produced = [(r, f, d) for r in roles for f, d in query("[F, D]", f"role_output({r}, F, D)")]
+    if produced:
+        out += block("What the carried roles leave on the guest", table(["role", "file", "what it is"], produced) +
+                     "\nA container that needs these files mounts the directory they are in, or copies them with remote_src: true. "
+                     "Nothing else puts them anywhere.")
+    if service:
+        out += block("Environment variables a deploy of this guest may read (the complete list)", table(
+            ["name", "kind", "note"], environment_names(service)) +
+            "\nRead them with `lookup('env', NAME)`. A name that is not in this table is not set. "
+            "Names a carried role reads itself are under 'Variable names' below.")
+        if query("[x]", f"runs_as({service}, docker_compose)"):
+            options = query("[T, O]", "tool_options(T, O)")
+            for tool, listed in options:
+                notes = " ".join(column("N", f"tool_note({tool}, N)"))
+                name = tool.replace("community_docker_", "community.docker.")
+                out += block(f"Parameters of {name}", ", ".join(listed) + ".\n\n" + notes)
     return out
 
 

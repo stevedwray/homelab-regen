@@ -15,6 +15,37 @@ def part(text: str, title: str) -> str:
     return found.group(1) if found else ""
 
 
+class RepositoryAndTools(unittest.TestCase):
+    """Packet version 3: the facts behavioural validation showed drafts getting wrong."""
+
+    def test_the_layout_the_certificate_role_output_and_the_environment_are_stated(self):
+        from speclib import environment_names
+        text = PACKETS[9]
+        self.assertIn("{{ playbook_dir }}/../../../../certs", text)
+        self.assertIn("There is no certs folder under `terraform/`", text)
+        self.assertIn("/etc/lxc-tls/tls.crt", text)
+        self.assertIn("remote_src: true", text)
+        listed = part(text, "Environment variables a deploy of this guest may read")
+        for name, _kind, _note in environment_names("authentik"):
+            self.assertIn(f"| {name} |", listed)
+        self.assertIn("PVE_ENV", listed)
+
+    def test_the_compose_module_parameters_are_listed_and_validate_is_not_one(self):
+        text = part(PACKETS[9], "Parameters of community.docker.docker_compose_v2")
+        self.assertIn("project_src", text)
+        self.assertIn("There is no validate parameter", text)
+        self.assertNotRegex(text.split(".\n\n")[0], r"\bvalidate\b(?!_)")
+
+    def test_the_bootstrap_settings_are_among_what_the_server_container_must_receive(self):
+        self.assertIn("AUTHENTIK_BOOTSTRAP_TOKEN", PACKETS[9])
+        self.assertIn("container_setting(authentik, 'goauthentik/server', 'AUTHENTIK_BOOTSTRAP_PASSWORD')", PACKETS[9])
+
+    def test_a_task_without_a_compose_guest_gets_no_compose_section_and_none_gets_the_api_facts(self):
+        self.assertNotIn("Parameters of community.docker", PACKETS[1])
+        for word in ("Bearer", "token_identifier", "authorization_flow", "search_full_directory"):   # API shapes: the documentation workflow's to supply
+            self.assertNotIn(word, PACKETS[9], word)
+
+
 class Packets(unittest.TestCase):
     def test_nothing_points_outside_the_packet(self):
         documents = [p.name for p in (HERE / "docs").glob("*.md") if not p.name.startswith("task-")]

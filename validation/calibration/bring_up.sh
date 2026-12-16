@@ -3,22 +3,22 @@
 # usage: bring_up.sh <secrets dir>   (needs authentik_secret_key etc. as files; created here if absent)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); S=${1:?secrets dir}; D=/opt/authentik-stack
-mkdir -p "$S" "$D/certs"; chmod 700 "$S"
+mkdir -p "$S" "$D"; chmod 700 "$S"
 for n in secret_key db_password bootstrap_password api_token operator_password ldap_password; do
   [ -s "$S/$n" ] || { head -c 24 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > "$S/$n"; chmod 600 "$S/$n"; }
 done
 cd "$D"
-if [ -s /etc/lxc-tls/tls.key ] && [ -s /opt/validation-ca/root.crt ]; then   # the deployment's own certificate, from the lxc_tls stand-in
-  install -m 644 /etc/lxc-tls/tls.crt certs/fullchain.pem; install -m 644 /etc/lxc-tls/tls.key certs/privkey.pem
-  cp /opt/validation-ca/root.crt root.crt
-elif [ ! -s certs/privkey.pem ]; then
+# The certificate is what the lxc_tls role leaves in /etc/lxc-tls (tls.crt, tls.key); the stack mounts that directory as it is.
+if [ ! -s /etc/lxc-tls/tls.key ]; then          # standalone calibration only: the deployment's own role normally does this
+  mkdir -p /etc/lxc-tls
   openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=calibration synthetic root" -keyout root.key -out root.crt \
     -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
-  openssl req -newkey rsa:2048 -nodes -subj "/CN=authentik.calibration" -keyout certs/privkey.pem -out srv.csr 2>/dev/null
+  openssl req -newkey rsa:2048 -nodes -subj "/CN=authentik.calibration" -keyout /etc/lxc-tls/tls.key -out srv.csr 2>/dev/null
   printf 'subjectAltName=DNS:localhost,IP:127.0.0.1,IP:10.99.0.2\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' > san.cnf
-  openssl x509 -req -in srv.csr -CA root.crt -CAkey root.key -CAcreateserial -days 30 -extfile san.cnf -out certs/fullchain.pem 2>/dev/null
-  cat root.crt >> certs/fullchain.pem
-  chmod 644 certs/*.pem; chmod 600 root.key
+  openssl x509 -req -in srv.csr -CA root.crt -CAkey root.key -CAcreateserial -days 30 -extfile san.cnf -out /etc/lxc-tls/tls.crt 2>/dev/null
+  cat root.crt >> /etc/lxc-tls/tls.crt; chmod 644 /etc/lxc-tls/tls.crt; chgrp 1000 /etc/lxc-tls/tls.key; chmod 640 /etc/lxc-tls/tls.key
+else
+  cp /opt/validation-ca/root.crt root.crt
 fi
 umask 077
 {

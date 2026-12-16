@@ -250,6 +250,7 @@ def guest(output: Path, service: str, report: Report, inputs: dict[str, str]):
                                        for name in (variable.upper(), f"TF_VAR_{variable}")
                                        if not re.search(rf"\b{name}=", everything)])
     report.add("L3", "forbidden inputs", forbidden(output, service, inputs))
+    report.add("L2", "repository and tools", tooling(output))
 
     plays = analyse.playbooks(output)
     named = [p for p in plays if p.stem == play]
@@ -504,6 +505,25 @@ def literal_addresses(output: Path) -> list[str]:
                 found.setdefault(address, f"address {address} is written out: read {variable.upper()} "
                                           f"({f.relative_to(output)})")
     return [found[a] for a in sorted(found)]
+
+
+def tooling(output: Path) -> list[str]:
+    """The repository layout and tool parameters the spec states (spec/repository.pl). Found by behavioural validation in 5 of 6 drafts."""
+    found, allowed = [], {t: set(o) for t, o in query("[T, O]", "tool_options(T, O)")}
+    depth = {n: f.count("/..") for n, f in query("[N, F]", "repo_dir(N, _, F)")}
+    for path in analyse.playbooks(output):
+        for mapping in walk(load_yaml(path)):
+            for key, value in mapping.items():
+                tool = "community_docker_" + str(key).split(".")[-1]
+                if isinstance(value, dict) and tool in allowed:
+                    found += [f"{path.name}: {key} has no parameter {p}" for p in value if p not in allowed[tool]]
+            if mapping.get("until") is True:
+                found.append(f"{path.name}: `until: true` never waits")
+        for match in re.finditer(r"playbook_dir\s*\}\}((?:/\.\.)*)/certs\b", "\n".join(text(path).splitlines())):
+            if match.group(1).count("/..") != depth["root_certificates"]:
+                found.append(f"{path.name}: the certs folder is {depth['root_certificates']} levels above the playbooks folder, "
+                             f"not {match.group(1).count('/..')}")
+    return found
 
 
 def unset(output: Path, task: int | None, inputs: dict[str, str]) -> list[str]:

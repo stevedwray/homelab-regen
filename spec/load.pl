@@ -28,6 +28,7 @@
 :- consult(signon).
 :- consult(roles).
 :- consult(roles_reviewed).
+:- consult(repository).
 % one design file and one values file per guest; a new file is picked up without editing this one
 :- prolog_load_context(directory, D), forall(member(Sub, [stacks, environment]),
      (atomic_list_concat([D, '/', Sub, '/*.pl'], P), expand_file_name(P, Fs), consult(Fs))).

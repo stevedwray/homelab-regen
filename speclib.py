@@ -42,6 +42,26 @@ def column(template: str, goal: str) -> list:
     return seen
 
 
+def environment_names(service: str) -> list:
+    """Every environment variable a deploy of this guest may read: [(NAME, kind, note)]. The one list the packet shows the builder
+    and the validation environment defines, so they cannot drift apart."""
+    out = []
+    for key, name in query("[K, V]", f"secret_variable({service}, K, V)"):
+        out.append((name, "secret", key.replace("_", " ")))
+    for s, var in sorted(query("[S, V]", "value(S, address_variable, V)")):
+        out.append((var.upper(), "address", "this guest" if s == service else f"{s.replace('_', '-')}'s address"))
+    for (var,) in sorted(query("[V]", "value(S, gateway_variable, V)")):
+        if var.upper() not in [n for n, _, _ in out]:
+            out.append((var.upper(), "gateway", "a zone gateway"))
+    for (var,) in sorted(query("[V]", "value(S, public_domain_variable, V)")):
+        if var.upper() not in [n for n, _, _ in out]:
+            out.append((var.upper(), "domain", "the lab's public domain"))
+    node = one("V", f"value({service}, node, V)")
+    if node:
+        out.append(("PVE_ENV", "node", f"the wrapper's node name, here {node}; chooses certs/homelab-root.<PVE_ENV>.crt"))
+    return out
+
+
 def task_doc(task: int) -> Path:
     found = sorted((HERE / "docs").glob(f"task-{task:02d}-*.md"))
     if not found:
