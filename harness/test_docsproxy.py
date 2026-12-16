@@ -145,19 +145,23 @@ class InTheSandbox(unittest.TestCase):
             reference, instruction = Path(tmp) / "api.txt", Path(tmp) / "consult.md"
             reference.write_text("POST /api/v3/providers/ldap/ marker-reference\n")
             instruction.write_text("Consult the library. marker-instruction\n")
+            (Path(tmp) / "gen").mkdir()
+            (Path(tmp) / "gen/network-rules.md").write_text("written by the generator\n")
             args = argparse.Namespace(temperature=0.2, reply_cap=1000, limit=180, guide=None, max_rounds=1,
                                       loop_guard=True, reference=reference, instruction=instruction,
-                                      vendor_docs=f"http://127.0.0.1:{library.server_port}/mcp")
+                                      prefill=Path(tmp) / "gen", vendor_docs=f"http://127.0.0.1:{library.server_port}/mcp")
             result = run.one_run(Path(tmp) / "r1", "standin", TOOLS["claude"], 12,
                                  f"http://127.0.0.1:{server.server_port}", "dry-run-key", args)
             logs = (Path(tmp) / "r1/tool-1.log").read_text()[-2000:]
             calls = [json.loads(line) for line in (Path(tmp) / "r1/docs-calls.jsonl").read_text().splitlines()]
             self.assertIn("marker-reference", (Path(tmp) / "r1/ws/PACKET.md").read_text())
+            self.assertIn("Files already written for you", (Path(tmp) / "r1/ws/PACKET.md").read_text())
         offered = {t["name"] for r in server.seen for t in r.get("tools") or [] if t["name"].startswith("mcp__")}
         self.assertEqual(offered, {f"mcp__vendor-docs__{t['name']}" for t in docsproxy.TOOLS}, logs)
         self.assertEqual([c["tool"] for c in calls], ["search_vendor_docs"], logs)
         self.assertIn("Create an LDAP provider", str(server.seen[-1]["messages"]))
         self.assertIn("marker-instruction", str(server.seen[0]["messages"]))
+        self.assertEqual(result["prefill_report"], {"placed": 1, "unchanged": 1, "modified": [], "deleted": []})
         self.assertEqual(result["stray"], [], logs)
         self.assertEqual(result["status"], "done", logs)
 

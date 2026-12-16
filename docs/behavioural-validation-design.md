@@ -20,8 +20,8 @@ roles and a Proxmox guest and are judged statically.
 
 ## Environment
 
-**Recommended: a disposable guest with no network device but one private bridge, on a node that is not production.**
-Two options, in order of preference:
+**Revised 2026-12-16: option A below does not meet the isolation rule as it stands; see the revision at the end.**
+The first draft of this section recommended a disposable guest on a node that is not production. Two options were considered:
 
 | Option | For | Against |
 |---|---|---|
@@ -89,3 +89,33 @@ is corrected for every candidate and the correction is reported.
 
 Anything about production: its data, its certificates, its Traefik and outposts. The rehearsal process in
 `docs/authentik-upgrades/README.md` stays the way to test changes against production's own data.
+
+
+## Revision 2026-12-16: what checking the facts changed
+
+1. **`pve-test-vm` is not isolated from the lab.** The operator's own note (2026-12-10) says its guests "still share the lab VLANs and
+   can reach production at network level" (OpenBao, Wazuh and Technitium pinged from a test guest), and a first deploy there
+   leaked to the production Wazuh manager. Its isolation is by configuration overrides only. It also runs as VM 113 on a
+   production node, so starting it is a production action. Option A therefore needs, before any candidate: a guest on an SDN zone
+   with no uplink and no gateway, and a recorded test that connections to production addresses fail. Without that, option A is out.
+2. **Option B (a VM on the Framework) is now the stronger candidate.** Facts read on 2026-12-16 (read-only): `/dev/kvm` is present
+   (group `kvm`; the user is not in it), Docker 29 and bubblewrap are installed, **QEMU is not**, Ansible is 2.20.1 with
+   community.docker 5.0.4 and ansible.posix 2.1.0 (the drafts were written for 2.22.1), 32 cores, 55 GiB free on `/`, 180 GiB on
+   `/storage`, and about 22 GiB of memory free while GLM is loaded. A VM started with no network device (files in and out over
+   a read-only disk image and a results disk) cannot reach anything. Costs: installing `qemu-system-x86` and joining `kvm` are
+   system changes, a 6 GiB VM competes with the models for memory, and it must never run while a model load is pending.
+3. **Docker on the Framework is not a substitute**: members of `docker` are root, the daemon is shared with the lab's other work,
+   and a playbook that manages Docker needs a guest of its own.
+4. **Calibration comes first.** The acceptance tests (`validation/acceptance.py`) are tested only against a stand-in. Before a candidate
+   is judged, a hand-written correct setup, written independently of every candidate, must pass them on the real Authentik 2026.8.5. A test
+   that the correct setup fails is corrected for all candidates and the correction reported.
+5. **Two passes per candidate** so that the first blocking defect is recorded and the rest are still visible. Strict: the spec's own
+   variables only (`validation/synthetic_env.py`), so a candidate that reads an invented name stops there. Lenient: the names it
+   read are added with random values and the run continues. Both logs are kept.
+6. **Whole-playbook runs need stand-ins for the five carried roles** (`lxc_base`, `docker_base`, `portainer_agent_retire`, `lxc_tls`,
+   `unattended_upgrades`). All six drafts and the comparison drafts read between 13 and 20 environment names, use `hosts: all`, and
+   expect the lab root certificate from the repository and certificates under `/etc/lxc-tls`. `lxc_tls` needs a real stand-in (it
+   makes a key and certificate from a synthetic CA, to the paths and modes the packet says the role uses); the others can be no-ops.
+   A stand-in that is wrong changes the result, so the stand-ins are checked against the packet's role facts and a known-good setup first.
+7. **Ansible version.** Run with 2.22.1 (the version the documentation and the drafts target), in a virtual environment in the VM, or
+   report any difference from 2.20.1 as a validation-environment deficiency, not a candidate defect.

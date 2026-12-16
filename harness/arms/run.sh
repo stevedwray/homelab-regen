@@ -2,6 +2,7 @@
 # Vendor documentation experiment: task 9 first drafts, Flash-Next on Gufo, on the Framework itself.
 # Arm A: the API reference in the packet. Arm B: the documentation library. Arm C: the library and an instruction.
 # Arm D: the library, the instruction and a research checklist. Arm E: arm A's reference plus arm C's library and instruction.
+# Arm F: arm D, and the files the deterministic generator writes are already in the output folder (generate.py, task 9).
 # The arms are interleaved. Rerunning skips finished drafts. The model that was loaded is restored.
 #   run.sh <results folder>          ARMS="A" or "D E" (default), REPEATS=6
 set -u
@@ -15,7 +16,7 @@ exec 9>"$D/lock"; flock -n 9 || { echo "already running"; exit 1; }
 echo $$ > "$D/pid"
 say() { echo "$(date +%H:%M) $*" >> "$LOG"; }
 api() { curl -s -H "Authorization: Bearer $(cat /etc/llamacpp/api-key)" "$@"; }
-library() { case " $ARMS " in *" B "*|*" C "*|*" D "*|*" E "*) python3 "$H/docsproxy.py" $DOCS >> "$LOG" 2>&1 ;; esac; }
+library() { case " $ARMS " in *" B "*|*" C "*|*" D "*|*" E "*|*" F "*) python3 "$H/docsproxy.py" $DOCS >> "$LOG" 2>&1 ;; esac; }
 library || { say "STOP: the documentation library cannot serve a run; nothing was unloaded"; exit 1; }
 pgrep -x gufo >/dev/null && { say "STOP: a gufo is already running"; exit 1; }
 was=$(curl -s localhost:8099/running | python3 -c 'import json,sys; print((json.load(sys.stdin).get("running") or [{}])[0].get("model",""))')
@@ -53,6 +54,8 @@ for rep in $(seq "$REPEATS"); do
       B) options=(--vendor-docs $DOCS) ;;
       C) options=(--vendor-docs $DOCS --instruction "$H/arms/consult.md") ;;
       D) options=(--vendor-docs $DOCS --instruction "$H/arms/research.md") ;;
+      F) [ -d "$D/generated-09" ] || python3 "$H/../generate.py" 9 --out "$D/generated-09" >> "$LOG" 2>&1 || { say "STOP: generate.py failed"; exit 1; }
+         options=(--vendor-docs $DOCS --instruction "$H/arms/research-generated.md" --prefill "$D/generated-09") ;;
       E) options=(--reference "$H/../reference/authentik-2026.8.5-api.txt" --vendor-docs $DOCS --instruction "$H/arms/consult.md") ;;
       *) say "STOP: unknown arm $arm"; exit 1 ;;
     esac

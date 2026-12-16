@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Throwaway credentials and settings for one candidate run, taken from the spec's own variable names.
+
+python3 validation/synthetic_env.py <service> <out folder> [--address 10.0.0.2] [--also NAME ...]
+
+Writes env.sh (export lines, mode 0600) and one file per secret the acceptance tests need. Only the variables the spec
+defines are written: a candidate that reads any other name fails at that lookup, which is the first blocking defect, and
+is recorded as such. A second, lenient pass gives the names it read with `--also`, so that what is wrong after it can
+still be seen. Values are random and never reused; nothing here comes from OpenBao or the lab.
+"""
+import argparse
+import secrets
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from speclib import query  # noqa: E402
+
+
+def build(service: str, out: Path, address: str, also: list[str]) -> dict:
+    out.mkdir(parents=True, exist_ok=True)
+    secret_names = {k: v for k, v in query("[K, V]", f"secret_variable({service}, K, V)")}
+    address_variable = dict(query("[K, V]", f"value({service}, K, V)")).get("address_variable", "")
+    values = {name: secrets.token_urlsafe(24) for name in secret_names.values()}
+    values.update({n: secrets.token_urlsafe(24) for n in also if n not in values})
+    if address_variable:
+        values[address_variable.upper()] = address
+    lines = [f"export {k}='{v}'" for k, v in sorted(values.items())]
+    (out / "env.sh").write_text("\n".join(lines) + "\n")
+    (out / "env.sh").chmod(0o600)
+    for key, name in secret_names.items():
+        (out / f"{key}.secret").write_text(values[name])
+        (out / f"{key}.secret").chmod(0o600)
+    return {"defined_by_spec": sorted(values.keys() - set(also)), "added": sorted(also), "secrets_written": sorted(secret_names)}
+
+
+def main() -> int:
+    p = argparse.ArgumentParser()
+    p.add_argument("service")
+    p.add_argument("out", type=Path)
+    p.add_argument("--address", default="10.0.0.2")
+    p.add_argument("--also", nargs="*", default=[])
+    a = p.parse_args()
+    summary = build(a.service, a.out, a.address, a.also)
+    print(f"{len(summary['defined_by_spec'])} variables from the spec, {len(summary['added'])} added: {a.out}/env.sh")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

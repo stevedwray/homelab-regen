@@ -131,6 +131,7 @@ def main() -> int:
     parser.add_argument("--feed-invented", action="store_true")
     parser.add_argument("--reference", type=Path, help="build: append this file to the packet")
     parser.add_argument("--instruction", type=Path, help="build: add this file's text to the builder's prompt")
+    parser.add_argument("--prefill", type=Path, help="build: put these generated files in the output folder first")
     parser.add_argument("--vendor-docs", metavar="URL", help="build: offer the vendor documentation library at URL")
     args = parser.parse_args()
     results = args.results.expanduser().resolve()
@@ -144,9 +145,9 @@ def main() -> int:
     key = "none" if args.external else run.ssh(host, "cat /etc/llamacpp/api-key", 60).strip()
     sampling = PROFILES[args.profile]
     name = args.model
-    if args.stage != "build" and (args.reference or args.instruction or args.vendor_docs):
-        raise SystemExit("--reference, --instruction and --vendor-docs are for build")
-    for file in ("reference", "instruction"):
+    if args.stage != "build" and (args.reference or args.instruction or args.vendor_docs or args.prefill):
+        raise SystemExit("--reference, --instruction, --prefill and --vendor-docs are for build")
+    for file in ("reference", "instruction", "prefill"):
         if getattr(args, file):
             setattr(args, file, getattr(args, file).resolve(strict=True))
 
@@ -176,7 +177,7 @@ def main() -> int:
             build_args = argparse.Namespace(temperature=sampling["temperature"], reply_cap=sampling["max_tokens"],
                                             sampling=sampling, profile=args.profile, limit=args.limit, guide=None,
                                             loop_guard=True, max_rounds=1, target=target, reference=args.reference,
-                                            instruction=args.instruction, vendor_docs=args.vendor_docs)
+                                            instruction=args.instruction, vendor_docs=args.vendor_docs, prefill=args.prefill)
             r = run.one_run(run_dir, name, TOOLS["claude"], job, server, key, build_args)
             fails, requests = len(r["rounds"][0]["fail"]), r["rounds"][0]["requests"]
             line = f"{r['status']}: {fails} FAIL"

@@ -129,6 +129,45 @@ def add_reference(workspace: Path, reference: Path):
     subprocess.run(git + ["commit", "-q", "-m", "reference", "PACKET.md"], check=True)
 
 
+def add_prefill(workspace: Path, task: int, source: Path) -> dict:
+    """Put files written by the deterministic generator into the builder's output folder and commit them, so that what the
+    builder changes shows as a difference. NOT-GENERATED.md is not copied: its text goes into the packet instead.
+    Returns {relative path: sha256} for the files placed."""
+    target = workspace / f"output/task-{task:02d}"
+    manifest = {}
+    for path in sorted(source.rglob("*")):
+        if path.is_file() and path.name != "NOT-GENERATED.md":
+            rel = path.relative_to(source)
+            (target / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target / rel)
+            manifest[str(rel)] = hashlib.sha256(path.read_bytes()).hexdigest()
+    left = (source / "NOT-GENERATED.md").read_text().strip() if (source / "NOT-GENERATED.md").is_file() else ""
+    with (workspace / "PACKET.md").open("a") as f:
+        f.write("\n---\n\n# Files already written for you\n\n"
+                "These files were written from the spec by a program and are in output/task-%02d/ now. They are final: do not "
+                "rewrite, rename, move or edit them, and do not write another copy. Read them: their names, ports, variables and "
+                "records are the interfaces the files you write must match. If you think one is wrong, say so in GAPS.md; "
+                "do not change it. They replace the matching entries of the list under \"Produce\".\n\n" % task
+                + "\n".join(f"- {rel}" for rel in manifest) + "\n\nLeft for you to write:\n\n" + left + "\n")
+    git = ["git", "-C", str(workspace), "-c", "user.name=packet", "-c", "user.email=packet@localhost",
+           "-c", "core.hooksPath=/dev/null"]
+    subprocess.run(git + ["add", "-f", "PACKET.md", f"output/task-{task:02d}"], check=True)
+    subprocess.run(git + ["commit", "-q", "-m", "deterministic files"], check=True)
+    return manifest
+
+
+def prefill_report(output: Path, manifest: dict) -> dict:
+    """What became of the generated files: unchanged, edited, or removed. Written files that are not in the manifest are the builder's."""
+    changed, gone = [], []
+    for rel, digest in manifest.items():
+        path = output / rel
+        if not path.is_file():
+            gone.append(rel)
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            changed.append(rel)
+    return {"placed": len(manifest), "unchanged": len(manifest) - len(changed) - len(gone), "modified": changed, "deleted": gone}
+
+
 def invoke(tool, run_dir: Path, socket_dir: Path, model: str, prompt: str, again: bool, limit: int, log: Path) -> dict:
     cmd = sandbox.command(run_dir / "ws", run_dir / "home", socket_dir,
                           tool.argv(model, prompt, again), tool.extra_ro())
@@ -178,6 +217,8 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
         raise SystemExit("the documentation library is wired up for Claude Code only")
     if reference:
         add_reference(workspace, reference)
+    prefill = getattr(args, "prefill", None)
+    manifest = add_prefill(workspace, task, prefill) if prefill else None
     if docs_url:
         tool.setup(run_dir / "home", model, sampling["max_tokens"], docs=True)
     else:
@@ -200,7 +241,7 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
               "reference_sha": hashlib.sha256(reference.read_bytes()).hexdigest()[:12] if reference else None,
               "instruction_sha": hashlib.sha256(instruction.read_bytes()).hexdigest()[:12] if instruction else None,
               "loop_guard_sha": hashlib.sha256((REPO / "harness/loop_guard.py").read_bytes()).hexdigest()[:12] if guard else None,
-              "vendor_docs": docs_url,
+              "vendor_docs": docs_url, "prefill": str(prefill) if prefill else None,
               "spec_commit": subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
                                             capture_output=True, text=True).stdout.strip(),
               "started": time.strftime("%Y-%m-%d %H:%M:%S %z"), "rounds": [], "removed": [], "status": "done"}
@@ -250,6 +291,8 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
             proxy.shutdown()
             proxy.server_close()
     result["stray"] = stray(workspace, task)
+    if manifest is not None:
+        result["prefill_report"] = prefill_report(output, manifest)
     if guard:
         counted = guard_counts(run_dir / "home")
         result["blocked_calls"], result["ended_turns"] = counted.get("blocked", 0), counted.get("stops", 0)
