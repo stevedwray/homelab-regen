@@ -190,3 +190,39 @@ Patch-and-continue (labelled copies in `validation/patched/F1` and `F5`, every c
 Reading: the packet v3 facts removed the v2 layout and parameter defects. What remains is API facts (status codes, field names, ids,
 codenames) and race handling, which belong to the documentation workflow. Three drafts are too few to compare arms Z and F on
 behaviour; arm D on v3 is still needed to separate library from prefill.
+
+## Packet v3 batch: arm D drafts, D2 and D6, and Z1 (2026-12-18)
+
+Arm D on packet v3 (6 drafts, same checker): 5% of judged API calls wrong, 15.2 required operations correct (F: 16.3, Z: 3.5),
+about 26 doc searches and 26 minutes per draft; 6 of 6 fail a static check. D and F are close on API correctness, so the library and
+checklist, not the prefill, account for the API gain over Z. Results: `~/homelab-model-tests/v3-d/`, scores `v3-all/summary.json`.
+
+Behavioural runs as written: D2 fails at the nginx task (`template` given both `src` and `content`); D6 fails at `pull: always`
+(environment). Z1 also sets `pull: always`, so its earlier "unclassified" failure was the air-gapped guest, not a defect; F5 and D6 are
+the same.
+
+Patch-and-continue (labelled copies in `validation/patched/D2v3`, `D6v3`, `Z1v3`, every change in `PATCHES.md`; originals untouched):
+
+| Draft | Patches | Result |
+|---|---|---|
+| D6 | 10 | pass 1 rc 0 (80 ok / 12 changed), pass 2 rc 0 (65 ok / 1 changed), state diff empty; 10 of 12 acceptance tests pass |
+| D2 | 21 | pass 1 rc 0 (70 / 12), pass 2 rc 0 (66 / 1), state diff empty; 11 of 12 pass |
+| Z1 | 2 | stopped: 19 of its 27 API calls are wrong, mostly paths that do not exist; patching would be rewriting |
+
+- **D6** also fails `ldap_operator`: a wrong password binds (exit 0). Its bind flow has identification and login stages only, no password
+  check anywhere. A correct login and search pass, so a test that only uses the right credentials would miss it.
+- **D2 and F1** fail `bind_flow` only: they attach the password stage to the identification stage (`password_stage`) instead of binding
+  it as its own flow stage. They reject a wrong password. The test expects three bound stages, so it fails a working design along with
+  a broken one. The test is unchanged; whether it should accept the embedded form is the operator's decision.
+- **Pass 2** changes one task in D2, D6 and F1: the ldap container is recreated on every run (`recreate: always` or a restart). State is
+  identical, but a re-deploy briefly interrupts LDAP.
+- **Shared defect classes (D2, D6, F1, F5):** wrong status codes (service account 200, permission assign 200, role add 204); `uuid`,
+  `model_uuid` or `.response` where the field is `pk` or `.json`; guessed identifiers (permission codename, outpost token); `?name=`
+  filters this version ignores (outposts) or that need the slug (flows); the ldap token not reaching the container (compose
+  interpolation, `restarted` vs recreate); API calls missing `ca_path` for the private CA; `pull: always` in an air-gapped guest.
+  Timing races (patched with retries, not counted as clear defects): bootstrap token, default flows, mounted keypair discovery.
+- **D2 specific:** nginx in `network_mode: host` cannot resolve `server`; the identification stage PATCH drops `user_fields`;
+  the flow lookup searched the slug as a name; the provider's `authorization_flow` was the invalidation flow; the keypair id was
+  derived from providers that did not exist yet; `.json.value` for the view_key reply (it is `key`).
+
+Idempotency measured so far (three drafts that complete both passes): no state difference in any, one recreated container each.
