@@ -156,3 +156,37 @@ sits that D5, D6 and E3 all had.
 
 One draft per arm (A, C, E), two for D; one run of each as written. The rule picked median drafts, not the best of each arm, so these
 say nothing about the best draft. The patches are mine and sequential: a different fix order could expose different later faults.
+
+## Packet v3 batch: arms Z and F (2026-12-17)
+
+Twelve drafts (6 Z, 6 F), packet v3, Flash-Next Q4 on Gufo. Static scoring (`harness/arms/summarise.py`, now including arm F):
+Z: 59% of judged API calls wrong, 3.5 required operations correct; F: 5% wrong, 16.3 correct, about 27 doc searches and 9 more minutes per
+draft. All 12 fail at least one static check. Results: `~/homelab-model-tests/v3-results/`.
+
+Behavioural runs in CT 921 (clean snapshot per run, synthetic credentials), drafts F1, F5 and Z1 as written:
+
+| Draft | First blocking failure | Class |
+|---|---|---|
+| F1 | `compose up --wait` while the LDAP token does not exist yet | ordering defect |
+| F5 | Jinja syntax error in the PostgreSQL image read | defect |
+| Z1 | `pull` from ghcr.io in the air-gapped guest | unclassified (environment) |
+
+Patch-and-continue (labelled copies in `validation/patched/F1` and `F5`, every change in `PATCHES.md`; originals untouched):
+
+- **F1**, 19 patches: both passes complete (pass 1 rc 0, 99 ok / 12 changed; pass 2 rc 0, 65 ok / 1 changed; state difference empty).
+  11 of 12 acceptance tests pass in both passes, including the LDAP login and search. `bind_flow` fails: no password stage is bound
+  (spec omission, not patched). Pass 2 changes one task: `recreate: always` restarts the ldap container on every run.
+  Defects: ordering of the LDAP token; `ca_path` file name; wrong status codes (service account 200, permission assign 200); roles read
+  via `uuid` instead of `pk`; guessed permission codename and outpost token identifier; `?name=` filter ignored by the outpost
+  endpoint; token written to a file compose does not interpolate and as the raw JSON body; ldap container with no CA for nginx's
+  private-CA certificate; invalid Jinja in the health check and a wrong container name; `stage.pk` on a field that is a plain id
+  (pass 2 failed until patched: an idempotency defect).
+  Timing races (patched with retries, not counted as clear defects): bootstrap token, default flows, keypair POST against the
+  worker's discovery of the mounted directory.
+- **F5**, 14 patches: stopped at the outpost step (73 tasks); its outpost create task reports ok but no POST reaches the server; not
+  diagnosed. Defects as F1 plus an unquoted `when` that ansible-core rejects.
+- Environment, not defects: `pull: always` (set to `never`, images preloaded); diagnostic patches that turned `no_log` off.
+
+Reading: the packet v3 facts removed the v2 layout and parameter defects. What remains is API facts (status codes, field names, ids,
+codenames) and race handling, which belong to the documentation workflow. Three drafts are too few to compare arms Z and F on
+behaviour; arm D on v3 is still needed to separate library from prefill.

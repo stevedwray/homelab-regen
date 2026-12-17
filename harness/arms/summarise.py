@@ -22,12 +22,13 @@ OPERATIONS = REPO / "reference" / "authentik-task-09-operations.json"
 
 def drafts(runs: Path, baseline: Path) -> dict[str, Path]:
     found = {}
-    for arm in "ABCDE":
+    for arm in "ABCDEF":
         for n in range(1, 7):
             if hit := glob.glob(f"{runs}/results-{arm}/drafts/*/task-09-r{n}"):
                 found[f"{arm}{n}"] = Path(hit[0])
-    for n in range(1, 4):
-        found[f"Z{n}"] = Path(glob.glob(f"{baseline}/drafts/*/task-09-r{n}")[0])
+    for n in range(1, 7):
+        if hit := glob.glob(f"{baseline}/drafts/*/task-09-r{n}"):
+            found[f"Z{n}"] = Path(hit[0])
     return found
 
 
@@ -84,7 +85,7 @@ def main() -> int:
     runs, baseline, schema, out = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
     rows = {name: row(path, schema) for name, path in drafts(runs, baseline).items()}
     out.write_text(json.dumps(rows, indent=1))
-    names = {"Z": "baseline", "A": "A", "B": "B", "C": "C", "D": "D", "E": "E"}
+    names = {"Z": "baseline", "A": "A", "B": "B", "C": "C", "D": "D", "E": "E", "F": "F"}
     print("v1 = apidocs.py as first run; v2 = apiscan.py (scripts, blueprints, unevaluable shown separately)")
     print(f"{'arm':8} {'n':>2} | {'v1 ops':>6} {'v1 inv%':>7} | {'v2 ok':>5} {'wrong':>5} {'uneval':>6} {'omit':>5} {'calls':>5} {'inv%':>5} |"
           f" {'static':>6} {'srch':>5} {'tok':>6} {'min':>5}")
