@@ -14,7 +14,7 @@ Written for the operator. **The live documentation service was not touched.** Ev
 | Component | Pages | Source | Version it matches |
 |---|---|---|---|
 | `apt-cacher-ng` (new component) | 6 manual chapters, the Debian man page, the packaged `acng.conf` with its comments | upstream manual (unix-ag.uni-kl.de), manpages.debian.org, Debian salsa tag `debian/3.7.5-1` | Debian 13 ships **3.7.5-1**; the man page and packaging file are that version. The upstream manual page set carries no version number, so it is the current manual: **version match for the manual is assumed, not verified** |
-| `ansible-core` | 26 module pages (`lineinfile`, `wait_for`, `apt`, `systemd_service`, `file`, `copy`, `assert`, `meta`, the others the manifest lists, and `uri`, `user`, `get_url`, `slurp`, `find`) | `ansible-doc -j` run **on the validation guest** | ansible-core **2.22.1**, identical to the library's pin and to the guest |
+| `ansible-core` | 22 module pages (`lineinfile`, `wait_for`, `apt`, `systemd_service`, `file`, `copy`, `assert`, `meta` and the other modules the manifest lists) | `ansible-doc -j` run **on the validation guest** | ansible-core **2.22.1**, identical to the library's pin and to the guest |
 | `ansible-community-docker` | `docker_compose_v2`, `docker_container`, `docker_volume`, `docker_network`, `docker_image` | `ansible-doc -j` on the guest | collection **5.0.4**, the version on the guest (the workstation has 5.4.1; its pages were not used, because 5.4.1 can describe parameters the guest does not have) |
 | `datastores` | PostgreSQL official image README, Redis official image README, `pg_isready` (PostgreSQL 16 manual) | docker-library/docs, postgresql.org/docs/16 | PostgreSQL **16.16**, Redis **8.12.2** (read from the images on the guest) |
 
@@ -30,7 +30,7 @@ Every page and its sha256, source and fetch date are in `rag-additions/SOURCES.m
 ## 4. Retrieval coverage
 
 - **Before** (live, `doc_coverage.py`): level 1 3/11; level 2 8/11.
-- **Additions alone** (`ladder/doc_additions_check.py`, keyword ranking over the additions only): every need that was missing is now present and ranks first or third among the additions (apt-cacher-ng 6 of 6, `lineinfile`, `wait_for`, PostgreSQL image variables and data directory, `pg_isready`). This shows the page exists and is findable among its own kind. **It does not show how the live embedding search ranks it among about 100,000 chunks.** That needs the additions loaded.
+- **Additions alone** (`ladder/doc_additions_check.py`, keyword ranking over the additions only): every need that was missing is now present and ranks first or third among the additions (apt-cacher-ng 6 of 6, `lineinfile`, `wait_for`, PostgreSQL image variables and data directory, `pg_isready`). This shows the page exists and is findable among its own kind. **It does not show how the live embedding search ranks it among the library's tens of thousands of chunks.** That needs the additions loaded.
 - Needs already found live (Compose, `no_log`, handlers, `systemd`, Redis) are unchanged.
 
 ## 5. What loading would do, and what it needs (approval request)
