@@ -49,13 +49,15 @@ def judge_reference(result: dict, level: int) -> dict:
 def judge_control(result: dict, control: dict) -> dict:
     failing = failing_names(result)
     named = set(control["fails"])
+    allowed = named | set(control.get("consequential", []))
+    unrelated = sorted(failing - allowed)          # a failure no one asked for would mask what the control is meant to show
     caught = named <= failing
     repeat_defect = bool(control.get("also_not_idempotent"))
     p2 = (result.get("pass2", {}).get("recap") or [{}])[0].get("changed")
     seen_repeat = bool(result.get("state_difference")) or bool(p2)
     return {"name": control["name"], "caught": caught if named else True, "named": sorted(named), "failing": sorted(failing),
-            "repeat_defect_seen": seen_repeat if repeat_defect else None,
-            "holds": (caught if named else True) and (seen_repeat if repeat_defect else True)}
+            "unrelated_failures": unrelated, "repeat_defect_seen": seen_repeat if repeat_defect else None,
+            "holds": (caught if named else True) and not unrelated and (seen_repeat if repeat_defect else True)}
 
 
 def judge(level: int, runs: Path) -> dict:

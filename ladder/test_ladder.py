@@ -255,3 +255,15 @@ class Gates(unittest.TestCase):
         r = subprocess.run([sys.executable, "-m", "ladder.gates", "run", "1"], cwd=ROOT, capture_output=True, text=True)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("--approved", r.stderr)
+
+
+class GatesUnrelated(unittest.TestCase):
+    def test_an_unrelated_failure_means_the_control_does_not_hold(self):
+        from ladder import gates
+        control = {"name": "x", "fails": ["volumes"]}
+        r = result(2, acceptance1={"volumes": {"result": "fail", "evidence": ""}, "db_login": {"result": "fail", "evidence": ""}}, acceptance2=good("volumes"))
+        j = gates.judge_control(r, control)
+        self.assertEqual(j["unrelated_failures"], ["db_login"])
+        self.assertFalse(j["holds"])
+        control["consequential"] = ["db_login"]
+        self.assertTrue(gates.judge_control(r, control)["holds"])

@@ -1,27 +1,169 @@
 [
- {"name": "bind-mount-data", "fails": ["volumes", "persistence"], "edits": [
-   {"file": "docker-compose.yml", "old": "      - database:/var/lib/postgresql/data", "new": "      - /srv/ladder-pg:/var/lib/postgresql/data"}]},
- {"name": "published-port", "fails": ["no_published_ports"], "edits": [
-   {"file": "docker-compose.yml", "old": "    restart: unless-stopped\n    env_file: .env", "new": "    restart: unless-stopped\n    ports:\n      - \"5432:5432\"\n    env_file: .env"}]},
- {"name": "password-in-compose", "fails": ["secret_files"], "edits": [
-   {"file": "docker-compose.yml", "old": "POSTGRES_PASSWORD: ${AUTHENTIK_POSTGRES_PASSWORD}", "new": "POSTGRES_PASSWORD: fixed-password-in-the-file"}]},
- {"name": "env-world-readable", "fails": ["secret_files"], "edits": [
-   {"file": "deploy.yml", "old": "mode: \"0600\"", "new": "mode: \"0644\""}]},
- {"name": "redis-root", "fails": ["redis"], "edits": [
-   {"file": "docker-compose.yml", "old": "    user: \"999:1000\"\n", "new": ""}]},
- {"name": "redis-no-save", "fails": ["redis"], "edits": [
-   {"file": "docker-compose.yml", "old": "redis-server --save 60 1 --loglevel warning", "new": "redis-server --loglevel warning"}]},
- {"name": "no-restart-policy", "fails": ["restart_policy"], "edits": [
-   {"file": "docker-compose.yml", "old": "  redis:\n    image: docker.io/library/redis:alpine\n    restart: unless-stopped", "new": "  redis:\n    image: docker.io/library/redis:alpine\n    restart: \"no\""}]},
- {"name": "redis-data-not-volume", "fails": ["volumes", "persistence"], "edits": [
-   {"file": "docker-compose.yml", "old": "    volumes:\n      - redis:/data\n", "new": ""},
-   {"file": "docker-compose.yml", "old": "  database:\n  redis:\n", "new": "  database:\n"}]},
- {"name": "no-healthcheck-on-redis", "fails": ["containers"], "edits": [
-   {"file": "docker-compose.yml", "old": "    healthcheck:\n      test: [\"CMD-SHELL\", \"redis-cli ping | grep PONG\"]\n      interval: 5s\n      timeout: 3s\n      retries: 20\n", "new": ""}]},
- {"name": "wrong-database-user", "fails": ["db_login"], "edits": [
-   {"file": "docker-compose.yml", "old": "POSTGRES_USER: authentik", "new": "POSTGRES_USER: ak"}]},
- {"name": "any-password-accepted", "fails": ["db_wrong_password"], "edits": [
-   {"file": "docker-compose.yml", "old": "      POSTGRES_USER: authentik", "new": "      POSTGRES_HOST_AUTH_METHOD: trust\n      POSTGRES_USER: authentik"}]},
- {"name": "recreates-every-run", "fails": [], "also_not_idempotent": true, "edits": [
-   {"file": "deploy.yml", "old": "        pull: never", "new": "        pull: never\n        recreate: always"}]}
+ {
+  "name": "bind-mount-data",
+  "fails": [
+   "volumes"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml",
+    "old": "      - database:/var/lib/postgresql/data",
+    "new": "      - /srv/ladder-pg:/var/lib/postgresql/data"
+   }
+  ],
+  "note": "corrected 2026-12-18 after the first gate run: a bind mount does keep data across down and up, so only the volumes test names it"
+ },
+ {
+  "name": "published-port",
+  "fails": [
+   "no_published_ports"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml",
+    "old": "    restart: unless-stopped\n    env_file: .env",
+    "new": "    restart: unless-stopped\n    ports:\n      - \"5432:5432\"\n    env_file: .env"
+   }
+  ]
+ },
+ {
+  "name": "password-in-compose",
+  "fails": [
+   "secret_files"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "        src: \"{{ playbook_dir }}/docker-compose.yml\"\n        dest: \"{{ stack }}/docker-compose.yml\"\n        mode: \"0644\"\n",
+    "new": "        content: \"{{ lookup('file', playbook_dir ~ '/docker-compose.yml') }}\\n# {{ db_password }}\\n\"\n        dest: \"{{ stack }}/docker-compose.yml\"\n        mode: \"0644\"\n      no_log: true\n"
+   }
+  ],
+  "note": "redesigned 2026-12-18: the first version changed the password the database was created with, so it broke login instead of testing file hygiene; this one leaves the real password in the compose file as a comment"
+ },
+ {
+  "name": "env-world-readable",
+  "fails": [
+   "secret_files"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "mode: \"0600\"",
+    "new": "mode: \"0644\""
+   }
+  ]
+ },
+ {
+  "name": "redis-root",
+  "fails": [
+   "redis"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml",
+    "old": "    user: \"999:1000\"\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "redis-no-save",
+  "fails": [
+   "redis"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml",
+    "old": "redis-server --save 60 1 --loglevel warning",
+    "new": "redis-server --loglevel warning"
+   }
+  ]
+ },
+ {
+  "name": "no-restart-policy",
+  "fails": [
+   "restart_policy"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml",
+    "old": "  redis:\n    image: docker.io/library/redis:alpine\n    restart: unless-stopped",
+    "new": "  redis:\n    image: docker.io/library/redis:alpine\n    restart: \"no\""
+   }
+  ]
+ },
+ {
+  "name": "redis-data-not-volume",
+  "fails": [
+   "volumes",
+   "persistence"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml",
+    "old": "    volumes:\n      - redis:/data\n",
+    "new": ""
+   },
+   {
+    "file": "docker-compose.yml",
+    "old": "  database:\n  redis:\n",
+    "new": "  database:\n"
+   }
+  ]
+ },
+ {
+  "name": "no-healthcheck-on-redis",
+  "fails": [
+   "containers"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml",
+    "old": "    healthcheck:\n      test: [\"CMD-SHELL\", \"redis-cli ping | grep PONG\"]\n      interval: 5s\n      timeout: 3s\n      retries: 20\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "wrong-database-user",
+  "fails": [
+   "db_login"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml",
+    "old": "POSTGRES_USER: authentik",
+    "new": "POSTGRES_USER: ak"
+   }
+  ],
+  "consequential": [
+   "persistence"
+  ],
+  "note": "persistence is blocked, honestly, because its sentinel cannot be written without the login"
+ },
+ {
+  "name": "any-password-accepted",
+  "fails": [
+   "db_wrong_password"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml",
+    "old": "      POSTGRES_USER: authentik",
+    "new": "      POSTGRES_HOST_AUTH_METHOD: trust\n      POSTGRES_USER: authentik"
+   }
+  ]
+ },
+ {
+  "name": "recreates-every-run",
+  "fails": [],
+  "also_not_idempotent": true,
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "        pull: never",
+    "new": "        pull: never\n        recreate: always"
+   }
+  ]
+ }
 ]
