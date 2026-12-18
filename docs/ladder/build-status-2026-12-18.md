@@ -21,7 +21,7 @@ pve-test-vm or production.** The only network use was read-only searches of the 
 | Gate runner | `ladder/gates.py` | `judge` is tested; `run` refuses without `--approved` |
 | Research checklists (arm D method) | `harness/arms/research-l1.md`, `research-l2.md`; `arms/run.sh` takes `TASK` and `CHECKLIST` | Written; arms A, E, F, G are refused for ladder tasks |
 | Offline package source for level 1 | `ladder/stage_l1_repo.sh` | Written, syntax-checked, **not run** |
-| Documentation coverage | `ladder/doc_coverage.py`; result in `~/homelab-model-tests/ladder/doc-coverage.json` | Run; see below |
+| Documentation coverage | `ladder/doc_coverage.py`; result in `~/homelab-model-tests/ladder/doc-coverage.json` (before the load) and `doc-coverage-after-load-2026-12-19.json` (after) | Run twice; see Gate 4 below |
 
 ## Gate status
 
@@ -30,9 +30,18 @@ pve-test-vm or production.** The only network use was read-only searches of the 
 | 1. The reference passes every test on both passes | **Not run.** Needs the offline package source and the guest | **Not run.** Needs the guest only (images are loaded) |
 | 2. Every seeded defect fails the test it names | Passes against the simulated guest; **real guest not run** | Same |
 | 3. The packet comes from the spec and passes its static check | Holds | Holds |
-| 4. The documentation library answers the level's needs | **Does not hold: 3 of 11** | **8 of 11** |
+| 4. The documentation library answers the level's needs | **Closed 2026-12-19: 10 of 11** (was 3 of 11) | **Closed 2026-12-19: 11 of 11** (was 8 of 11) |
 
-### Gate 4: a documentation gap at level 1
+Only gate 4 is updated in this table. The rows for gates 1 and 2 describe the state on 2026-12-18; their results are in `calibration-l1.md` and `calibration-l2.md`.
+
+### Gate 4: closed on 2026-12-19 (it was a documentation gap at level 1)
+
+**Update, 2026-12-19.** Option 1 below was taken, with your approval: 38 pages were added to the library and embedded, and the coverage check was rerun against the live service
+(`ladder/doc_coverage.py`, result `~/homelab-model-tests/ladder/doc-coverage-after-load-2026-12-19.json`). Level 1 finds 10 of 11 needs and level 2 finds 11 of 11, which meets the
+aim of at least 10 of 11 for each. Still missing at level 1: "admin login" (`AdminAuth`); "upstream proxy" is found only at rank 4. Authentik task 9's rankings did not change. The counts,
+hashes, checks and rollback are in `corpus-2-record-2026-12-19.md`; every run from here on is corpus 2. Closed means the passages are retrievable, not that a model uses them well.
+
+What follows is the finding as it stood on 2026-12-18, kept as written.
 
 The library has no apt-cacher-ng documentation at all. Searches for its configuration file, `AdminAuth`, `Proxy`, `PassThroughPattern`, `CacheDir`
 and the report page returned unrelated pages from other products (0 of 6). The Ansible module pages for `lineinfile` and `wait_for` are also absent
@@ -64,7 +73,7 @@ candidate, and it is recorded in `docs/ladder/calibration-l1.md` / `calibration-
 
 1. Level 2 first (nothing to stage): `python3 -m ladder.gates run 2 --approved`, then `python3 -m ladder.gates judge 2`. 13 guest runs (the reference and 12 controls) of 1 to 3 minutes each.
 2. Level 1: build the offline package source on a temporary staging guest (`ladder/stage_l1_repo.sh build`), install it into CT 921 and snapshot `clean-l1` (`install`), then `python3 -m ladder.gates run 1 --approved` (12 runs: the reference and 11 controls) and `judge 1`.
-3. Resolve gate 4 for level 1 (above).
+3. Resolve gate 4 for level 1 (above). Done 2026-12-19.
 4. Only then the scored batch: three drafts of each level with `TASK=31|32 ARMS=D CHECKLIST=... REPEATS=3 harness/arms/run.sh <absolute results folder>`, followed by `harness/autorepair.py --task N` on each draft.
 
 ## Effort
@@ -74,7 +83,7 @@ packets are small. (I do not time my work, so this is not a measurement.) Level 
 
 ## Concerns
 
-- **Level 1 may test knowledge, not research.** With no apt-cacher-ng documentation in the library, a pass at level 1 says nothing about retrieval. Decide gate 4 before reading anything into level 1.
+- **Level 1 may test knowledge, not research.** With no apt-cacher-ng documentation in the library, a pass at level 1 says nothing about retrieval. Decide gate 4 before reading anything into level 1. (Gate 4 is now closed: apt-cacher-ng documentation is in the library, except the `AdminAuth` need noted above.)
 - **The packets are small (about 1.7k tokens).** A draft will take a fraction of the Authentik drafts' 26 to 30 minutes, and the loop guard's thresholds were tuned on long sessions. I have not
   changed them; the first batch should record whether the guard intervenes on short tasks.
 - **Level 2's persistence test is destructive**, so it runs last and its result is a separate stage (`acceptance_final`). It uses the candidate's own compose file to take the stack down and up, so a candidate that did not use compose fails it, which is intended.
