@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ladder.levels import LEVELS as LADDER
 from speclib import HERE, TASKS, column, environment_names, one, query, task_doc
 
 # 1: the documents and spec files as they are.  2: resolved facts first, reviewer's process text removed.
@@ -228,6 +229,9 @@ def guest_sections(service: str) -> str:
 
 
 def packet(task: int) -> str:
+    if task in LADDER:
+        from ladder.build_packet import packet as ladder_packet
+        return ladder_packet(task)
     service, extra = TASKS[task]
     out = (f"# Builder packet: task {task:02d} (packet version {PACKET_VERSION})\n\n"
            "This one document holds the task, the rules and the spec facts. You have nothing else to consult. If "
@@ -287,7 +291,7 @@ def make_workspace(task: int, target: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("task", type=int, choices=sorted(TASKS))
+    parser.add_argument("task", type=int, choices=sorted(set(TASKS) | set(LADDER)))
     parser.add_argument("--workspace", type=Path)
     args = parser.parse_args()
     if not args.workspace:

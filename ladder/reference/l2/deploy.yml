@@ -1,0 +1,46 @@
+# Hand-written reference for ladder level 2. NOT shown to a model.
+- hosts: all
+  gather_facts: false
+  vars:
+    db_password: "{{ lookup('env', 'AUTHENTIK_2_POSTGRES_PASSWORD') }}"
+    stack: /opt/authentik-stack
+  tasks:
+    - name: Require the database password
+      ansible.builtin.assert:
+        that: db_password | length > 0
+        fail_msg: AUTHENTIK_2_POSTGRES_PASSWORD is empty
+      no_log: true
+
+    - name: Stack directory
+      ansible.builtin.file:
+        path: "{{ stack }}"
+        state: directory
+        mode: "0755"
+
+    - name: Settings file with the password
+      ansible.builtin.copy:
+        dest: "{{ stack }}/.env"
+        content: "AUTHENTIK_POSTGRES_PASSWORD={{ db_password }}\n"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Compose file
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/docker-compose.yml"
+        dest: "{{ stack }}/docker-compose.yml"
+        mode: "0644"
+
+    - name: Compose file is valid
+      ansible.builtin.command: docker compose -f {{ stack }}/docker-compose.yml config -q
+      changed_when: false
+
+    - name: Start the stack and wait until healthy
+      community.docker.docker_compose_v2:
+        project_src: "{{ stack }}"
+        project_name: authentik-stack
+        state: present
+        pull: never
+        wait: true
+        wait_timeout: 120

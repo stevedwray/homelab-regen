@@ -24,6 +24,9 @@ import accommodate  # noqa: E402
 import synthetic_env  # noqa: E402
 
 HOST, CT, SNAPSHOT = "root@pve-test-vm.gibbsgreatly.xyz", 921, "clean-base"
+sys.path.insert(0, str(HERE.parent))
+from ladder.levels import LEVELS  # noqa: E402
+import ladder.synthetic  # noqa: E402
 PRODUCTION = Path.home() / "git/proxmox-homelab/terraform/PRODUCTION_NODES"
 RESULTS = Path.home() / "homelab-model-tests/validation/runs"
 
@@ -52,6 +55,13 @@ def find_playbook(tree: Path) -> str:
     found = sorted(tree.rglob("deploy-authentik*.yml")) + sorted(tree.rglob("deploy-control.yml"))
     if len(found) != 1:
         sys.exit(f"expected exactly one playbook in {tree}, found {[str(f.relative_to(tree)) for f in found]}: pass --playbook")
+    return str(found[0].relative_to(tree))
+
+
+def find_ladder_playbook(tree: Path, level: dict) -> str:
+    found = sorted(tree.rglob(level["playbook"]))
+    if len(found) != 1:
+        sys.exit(f"expected exactly one {level['playbook']} in {tree}, found {[str(f.relative_to(tree)) for f in found]}")
     return str(found[0].relative_to(tree))
 
 
@@ -89,6 +99,7 @@ def main() -> int:
     p.add_argument("--id")
     p.add_argument("--also", nargs="*", default=[], help="extra variables for a lenient reading")
     p.add_argument("--settle", type=int, default=60)
+    p.add_argument("--task", type=int, choices=sorted(LEVELS), help="a ladder task (31, 32): its snapshot, environment, guest runner and tests")
     p.add_argument("--accommodate", action="store_true", help="apply validation/accommodate.py to the run's copy and record it")
     a = p.parse_args()
     if not a.control and not (a.approved and a.tree and a.id):
@@ -104,11 +115,14 @@ def main() -> int:
         else:
             shutil.copytree(a.tree, tree, symlinks=True)
         accommodations = accommodate.apply(tree) if a.accommodate and not a.control else []
-        playbook = a.playbook or find_playbook(tree)
-        summary = synthetic_env.build("authentik", work / "env", "10.99.0.2", a.also)
+        level = LEVELS[a.task] if a.task else None
+        snapshot = level["snapshot"] if level else SNAPSHOT
+        playbook = a.playbook or (find_ladder_playbook(tree, level) if level else find_playbook(tree))
+        summary = (ladder.synthetic.build(level["service"], work / "env") if level
+                   else synthetic_env.build("authentik", work / "env", "10.99.0.2", a.also))
         print("environment:", {k: (v if k != "defined_by_spec" else len(v)) for k, v in summary.items()})
-        print("restoring", SNAPSHOT)
-        r = ssh(f"pct stop {CT} 2>/dev/null; pct rollback {CT} {SNAPSHOT} && pct start {CT} && sleep 8")
+        print("restoring", snapshot)
+        r = ssh(f"pct stop {CT} 2>/dev/null; pct rollback {CT} {snapshot} && pct start {CT} && sleep 8")
         if r.returncode:
             sys.exit(r.stderr.decode()[-300:])
         shutil.make_archive(str(work / "in"), "tar", work, "tree")
@@ -117,21 +131,27 @@ def main() -> int:
             ssh(f"cat > /root/validation-stage/x.tar && pct push {CT} /root/validation-stage/x.tar {dest}", (work / name).read_bytes())
         vtar = work / "validation.tar"
         subprocess.run(["tar", "cf", str(vtar), "-C", str(HERE), "acceptance.py", "guest_run.py", "standins"], check=True)
+        subprocess.run(["tar", "rf", str(vtar), "-C", str(HERE.parent), "ladder/__init__.py", "ladder/accept_common.py", "ladder/accept_l1.py",
+                        "ladder/accept_l2.py", "ladder/guest_level.py"], check=True)
         ssh(f"cat > /root/validation-stage/x.tar && pct push {CT} /root/validation-stage/x.tar /root/validation.tar", vtar.read_bytes())
         guest(f"mkdir -p /root/validation /root/in/{run_id} && tar -C /root/validation -xf /root/validation.tar && "
               f"tar -C /root/in/{run_id} -xf /root/in-{run_id}.tar && tar -C /root/in/{run_id} -xf /root/inenv-{run_id}.tar")
         print("running", playbook)
         envdir = f"/root/in/{run_id}/env"
         # guest_run.py reads <secrets>/api_token.secret etc., exactly the files synthetic_env writes
-        r = guest(f"python3 /root/validation/guest_run.py --id {run_id} --tree /root/in/{run_id}/tree --playbook {playbook} "
-                  f"--env {envdir}/env.sh --secrets {envdir} --settle {a.settle}", timeout=5400)
+        if level:
+            r = guest(f"cd /root/validation && python3 -m ladder.guest_level --id {run_id} --task {a.task} --tree /root/in/{run_id}/tree "
+                      f"--env {envdir}/env.sh --secrets {envdir}", timeout=3600)
+        else:
+            r = guest(f"python3 /root/validation/guest_run.py --id {run_id} --tree /root/in/{run_id}/tree --playbook {playbook} "
+                      f"--env {envdir}/env.sh --secrets {envdir} --settle {a.settle}", timeout=5400)
         print(r.stdout.decode()[-1500:], r.stderr.decode()[-500:])
         out = RESULTS / run_id
         out.mkdir(parents=True, exist_ok=True)
         pull = ssh(f"pct exec {CT} -- tar -C /root/runs/{run_id} --exclude=repo -cf - .")
         subprocess.run(["tar", "-C", str(out), "-xf", "-"], input=pull.stdout, check=True)
         scrubbed = scrub(out, work / "env")      # synthetic values out of the logs, so feedback and archives carry none
-        (out / "environment.json").write_text(json.dumps({**summary, "snapshot": SNAPSHOT, "playbook": playbook,
+        (out / "environment.json").write_text(json.dumps({**summary, "snapshot": snapshot, "playbook": playbook, "task": a.task,
                                                           "accommodations": accommodations, "secret_values_scrubbed": scrubbed}, indent=1))
         print("results:", out)
         return 0

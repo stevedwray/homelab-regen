@@ -12,6 +12,8 @@ H=$(cd "$(dirname "$0")/.." && pwd); D=${1:?results folder}; ARMS=${ARMS:-D E}; 
 FLASH=qwen3.8-flash-next-q4-gufo
 DOCS=https://docs-rag.lab.gibbsgreatly.xyz/mcp
 M=/mnt/nvme2/models-gguf/qwen3.8-flash-next-q4/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf
+TASK=${TASK:-9}   # 9 (the sign-on deployment) or a ladder task: 31 (level 1), 32 (level 2)
+CHECKLIST=${CHECKLIST:-$H/arms/research.md}   # arm D: the level's own checklist is arms/research-l1.md or research-l2.md
 export HARNESS_MEMORY_MAX=${HARNESS_MEMORY_MAX:-8G}
 mkdir -p "$D"; LOG=$D/run.log
 exec 9>"$D/lock"; flock -n 9 || { echo "already running"; exit 1; }
@@ -37,6 +39,7 @@ restore() {
   say "finished"
 }
 trap restore EXIT
+[ "$TASK" = 9 ] || case " $ARMS " in *" A "*|*" E "*|*" F "*|*" G "*) say "STOP: arms A, E, F and G are task 9 only"; exit 1 ;; esac
 say "start: arms $ARMS, $REPEATS each (was loaded: $was)"
 api -m 120 localhost:8099/unload >/dev/null 2>&1; sleep 30
 free=$(awk '/^MemAvailable:/ {print int($2/1048576)}' /proc/meminfo)
@@ -56,7 +59,7 @@ for rep in $(seq "$REPEATS"); do
       A) options=(--reference "$H/../reference/authentik-2026.8.5-api.txt") ;;
       B) options=(--vendor-docs $DOCS) ;;
       C) options=(--vendor-docs $DOCS --instruction "$H/arms/consult.md") ;;
-      D) options=(--vendor-docs $DOCS --instruction "$H/arms/research.md") ;;
+      D) options=(--vendor-docs $DOCS --instruction "$CHECKLIST") ;;
       F) [ -d "$D/generated-09" ] || python3 "$H/../generate.py" 9 --out "$D/generated-09" >> "$LOG" 2>&1 || { say "STOP: generate.py failed"; exit 1; }
          options=(--vendor-docs $DOCS --instruction "$H/arms/research-generated.md" --prefill "$D/generated-09") ;;
       G) options=(--vendor-docs $DOCS --instruction "$H/arms/research-derived.md") ;;
@@ -68,7 +71,7 @@ for rep in $(seq "$REPEATS"); do
     echo '{"url": "http://127.0.0.1:8090", "ssh": "local"}' > "$D/results-$arm/server.json"
     say "run arm $arm r$rep"
     python3 -u "$H/repair.py" build --model $FLASH --profile flash-nothink-gufo --external \
-      --results "$D/results-$arm" --drafts "9:$rep" "${options[@]}" >> "$LOG" 2>&1 || say "  exit $? for arm $arm r$rep"
+      --results "$D/results-$arm" --drafts "$TASK:$rep" "${options[@]}" >> "$LOG" 2>&1 || say "  exit $? for arm $arm r$rep"
   done
 done
 say "all runs attempted"

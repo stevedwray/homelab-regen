@@ -26,6 +26,7 @@
 :- consult(network).
 :- consult(logging).
 :- consult(signon).
+:- consult(ladder).
 :- consult(roles).
 :- consult(roles_reviewed).
 :- consult(repository).

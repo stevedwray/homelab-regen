@@ -591,12 +591,22 @@ def check(output: Path, task: str, target: Path | None = None) -> tuple[list[str
     return report.failures(), notes
 
 
+from ladder.levels import LEVELS as LADDER_LEVELS  # noqa: E402
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("output", type=Path)
     parser.add_argument("task", nargs="?", default="step_ca")
     parser.add_argument("--target", type=Path)
     args = parser.parse_args()
+    if args.task.isdigit() and int(args.task) in LADDER_LEVELS:
+        from ladder.static import findings
+        fails, notes = findings(args.output, int(args.task))
+        print("\n".join(f"FAIL {l}" for l in fails) or "nothing failed")
+        print("\n" + "\n".join(f"NOT CHECKED {l}" for l in notes))
+        print(f"\n{len(fails)} failure(s)")
+        return 1 if fails else 0
     known = args.task.isdigit() and int(args.task) in TASKS or args.task in [s for s, _ in TASKS.values() if s]
     if not known or not args.output.is_dir():
         print(__doc__)

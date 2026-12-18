@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 NOISE = re.compile(r"CryptographyDeprecationWarning|from cryptography\.|^\s*$|^\[WARNING\]: Deprecation|^\s*\^ column")
@@ -39,7 +40,10 @@ REQUIREMENTS = {   # written for the model: behaviour only, no field names, no t
 }
 
 
-def requirements() -> dict:
+def requirements(level: int | None = None) -> dict:
+    if level:
+        from ladder.requirements import BY_LEVEL
+        return BY_LEVEL[level]
     return REQUIREMENTS
 
 
@@ -79,14 +83,20 @@ def around_failure(log: Path, before: int = 6, after: int = 14) -> list[str]:
 
 def build(run: Path, container_tail: int = 40) -> str:
     result = json.loads((run / "result.json").read_text())
-    reqs = requirements()
+    level = result.get("level")
+    reqs = requirements(level)
+    if level:
+        from ladder.requirements import ACCEPTANCE_LABELS, PASS_LABELS
+    else:
+        ACCEPTANCE_LABELS = {k: f"after deployment {k[-1]}" for k in ("acceptance1", "acceptance2")}
+        PASS_LABELS = {k: f"Deployment {k[-1]}" for k in ("pass1", "pass2")}
     out = ["# Diagnostics from the last execution", ""]
-    for key in ("pass1", "pass2"):
+    for key in PASS_LABELS:
         p = result.get(key)
         if not p:
             continue
         recap = p["recap"][0] if p.get("recap") else {}
-        out.append(f"## Deployment {key[-1]} — ansible exit code {p['rc']}")
+        out.append(f"## {PASS_LABELS[key]} — ansible exit code {p['rc']}")
         if recap:
             out.append("recap: " + ", ".join(f"{k}={v}" for k, v in recap.items() if k != "host"))
         if p["rc"] != 0:
@@ -94,12 +104,12 @@ def build(run: Path, container_tail: int = 40) -> str:
         out.append("")
     if result.get("pass1", {}).get("rc") != 0:
         out += ["The second deployment was not run because the first failed. No acceptance tests could be meaningful yet.", ""]
-    for key in ("acceptance1", "acceptance2"):
+    for key in ACCEPTANCE_LABELS:
         a = result.get(key)
         if not a:
             continue
         failed = {n: r for n, r in a.items() if r["result"] != "pass"}
-        out.append(f"## Acceptance requirements after deployment {key[-1]}: {len(a) - len(failed)} of {len(a)} met")
+        out.append(f"## Acceptance requirements {ACCEPTANCE_LABELS[key]}: {len(a) - len(failed)} of {len(a)} met")
         if key == "acceptance1" and result.get("pass1", {}).get("rc") != 0:
             out += ["Not listed one by one: the deployment failed, so the checks could only find the application unfinished.", ""]
             continue

@@ -46,9 +46,9 @@ def layout(tree: Path, run: Path) -> Path:
     return repo
 
 
-def apply(repo: Path, playbook: str, env: Path, log: Path) -> dict:
+def apply(repo: Path, playbook: str, env: Path, log: Path, host: str = "authentik-2") -> dict:
     inventory = repo / "inventory.ini"
-    inventory.write_text("authentik-2 ansible_host=10.99.0.2 ansible_connection=local ansible_python_interpreter=/opt/ansible/bin/python\n")
+    inventory.write_text(f"{host} ansible_host=10.99.0.2 ansible_connection=local ansible_python_interpreter=/opt/ansible/bin/python\n")
     started = time.time()
     cmd = (f"set -a; . {env}; set +a; cd {repo}; export LC_ALL=C.UTF-8 ANSIBLE_COLLECTIONS_PATH={COLLECTIONS} "
            f"ANSIBLE_ROLES_PATH=/root/validation/standins/roles ANSIBLE_NOCOLOR=1 ANSIBLE_FORCE_COLOR=0 "

@@ -1,0 +1,81 @@
+# Ladder levels 1 and 2: offline build status (2026-12-18)
+
+Written for the operator and Astra. Everything here was built and tested offline. **Nothing was run in a guest, nothing used the GPU, nothing touched
+pve-test-vm or production.** The only network use was read-only searches of the documentation library (gate 4).
+
+## What now exists
+
+| Part | Where | State |
+|---|---|---|
+| Spec facts for both levels, in the lab's own predicates | `spec/ladder.pl` (loaded by `spec/load.pl`) | The existing 63 spec, packet and checker tests still pass |
+| Task text and common rules | `docs/ladder/` | Written |
+| Builder packets, tasks 31 and 32 | `python3 packet.py 31` (also `ladder/build_packet.py`) | About 1.7k tokens each (the Authentik packet is about 12k). Hold only their own level's facts; no test, reference or snapshot name appears in them (tested) |
+| Static check | `check.py <dir> 31`, `ladder/static.py` | Checks: playbook present and parses, no `ansible.cfg` or plugin folders, only environment names from the table, no literal address, no_log on any task that reads a secret (also through a variable), `ansible-playbook --syntax-check`. Notes: `ignore_errors`, `failed_when: false`, pulls |
+| Acceptance tests | `ladder/accept_l1.py` (9), `accept_l2.py` (8 + the destructive persistence test) | Run only in the guest; behaviour only; results pass, fail or blocked |
+| Tests of the tests | `ladder/test_accept_l1.py`, `test_accept_l2.py` | A simulated guest passes every test; 16 seeded defects at level 1 and 20 at level 2 each fail the test that names them; a refused connection never counts as a rejected login |
+| Guest runner | `ladder/guest_level.py`, `run_candidate.py --task 31\|32` | Level 1: pass 1, pass 2, pass 3 with a changed admin password. Level 2: pass 1, pass 2, then the persistence test. Not run |
+| Synthetic environment | `ladder/synthetic.py` | Random credentials from `ladder_env/4`; tested |
+| Diagnostics and repair loop | `validation/feedback.py`, `harness/autorepair.py --task` | Level wording and labels; `functional` needs the last stage too; tested; the lab task's output is unchanged (tested) |
+| Reference implementations | `ladder/reference/l1`, `l2` | Written by hand, outside every model workspace; pass the static check; **not yet run** |
+| Seeded-defect controls | `ladder/controls/*.json`, `ladder/controls.py` | 11 at level 1, 12 at level 2; each applies exactly once to the reference; every test has a control that should fail it |
+| Gate runner | `ladder/gates.py` | `judge` is tested; `run` refuses without `--approved` |
+| Research checklists (arm D method) | `harness/arms/research-l1.md`, `research-l2.md`; `arms/run.sh` takes `TASK` and `CHECKLIST` | Written; arms A, E, F, G are refused for ladder tasks |
+| Offline package source for level 1 | `ladder/stage_l1_repo.sh` | Written, syntax-checked, **not run** |
+| Documentation coverage | `ladder/doc_coverage.py`; result in `~/homelab-model-tests/ladder/doc-coverage.json` | Run; see below |
+
+## Gate status
+
+| Gate | Level 1 | Level 2 |
+|---|---|---|
+| 1. The reference passes every test on both passes | **Not run.** Needs the offline package source and the guest | **Not run.** Needs the guest only (images are loaded) |
+| 2. Every seeded defect fails the test it names | Passes against the simulated guest; **real guest not run** | Same |
+| 3. The packet comes from the spec and passes its static check | Holds | Holds |
+| 4. The documentation library answers the level's needs | **Does not hold: 3 of 11** | **8 of 11** |
+
+### Gate 4: a documentation gap at level 1
+
+The library has no apt-cacher-ng documentation at all. Searches for its configuration file, `AdminAuth`, `Proxy`, `PassThroughPattern`, `CacheDir`
+and the report page returned unrelated pages from other products (0 of 6). The Ansible module pages for `lineinfile` and `wait_for` are also absent
+(the library holds the Ansible documentation site, not the module reference); `systemd`, handlers and `no_log` are found. At level 2 the
+Compose, Redis, `docker_compose_v2` and persistence needs are found; the PostgreSQL image's environment variables, `PGDATA` and `pg_isready` are not (3 of 11 missing).
+
+This is a documentation gap, not a model limitation, and the proposal says to report it before scoring. The corpus must stay unchanged for this work, so I have not touched it.
+Options, in order of how much they preserve the experiment:
+
+1. **Add the apt-cacher-ng manual (and the Ansible `lineinfile` and `wait_for` module pages, the PostgreSQL image page) to the library**, then rerun `ladder/doc_coverage.py`. Level 1 then measures documentation use as intended. Your decision: the corpus is yours.
+2. **Run level 1 as stated, as a "no documentation for this component" condition.** The model works from its own knowledge; results are labelled that way and cannot be compared with documented runs. Useful as a control, weak as the first data point.
+3. **Replace level 1 with a native systemd service the library does document.** `step-ca` is documented (component `step-ca-and-step-cli`) but is much harder than a package cache (initialisation, provisioner, TLS), so it would not be level 1. Squid is not in the library either.
+
+## What the first guest run will probably change (stated now, so a change is not mistaken for tuning to a candidate)
+
+These are things I could not check offline. Each is the arbiter-in-the-guest kind: the reference run decides, the change is made for every
+candidate, and it is recorded in `docs/ladder/calibration-l1.md` / `calibration-l2.md` before any model candidate runs.
+
+- **Level 1, the maintenance action.** I expect `/acng-report.html` to be served without a login (the lab's own smoke test says so) and a maintenance
+  action such as `?doCount=Count+Data` to need the admin login. The action name is a belief from memory of the program; if it is wrong the `admin_login` test changes its URL, not its rule.
+- **Level 1, HTTPS pass-through.** The test sends a CONNECT through the cache to a host name that cannot resolve and requires the cache to refuse it with 403. If the packaged default
+  already refuses, the reference needs no line; if the reference's "remove the line" is not enough, the reference changes. The test's rule stays: a tunnel is refused.
+- **Level 1, restart accounting.** The test can show that the service restarted (a new invocation) but not that it restarted exactly once; the task text and test say "restarted".
+- **Level 2, the database client.** The tests reach the database from a second container on the stack's network, because the image trusts connections from inside its own container. This
+  needs the `postgres:16-alpine` image on the guest (it is).
+- **Level 2, `docker compose up --wait`** is used by the persistence test; the guest's compose version (2.26.1) supports it.
+
+## To run the gates (each step needs your approval; nothing below has been done)
+
+1. Level 2 first (nothing to stage): `python3 -m ladder.gates run 2 --approved`, then `python3 -m ladder.gates judge 2`. 13 guest runs (the reference and 12 controls) of 1 to 3 minutes each.
+2. Level 1: build the offline package source on a temporary staging guest (`ladder/stage_l1_repo.sh build`), install it into CT 921 and snapshot `clean-l1` (`install`), then `python3 -m ladder.gates run 1 --approved` (12 runs: the reference and 11 controls) and `judge 1`.
+3. Resolve gate 4 for level 1 (above).
+4. Only then the scored batch: three drafts of each level with `TASK=31|32 ARMS=D CHECKLIST=... REPEATS=3 harness/arms/run.sh <absolute results folder>`, followed by `harness/autorepair.py --task N` on each draft.
+
+## Effort
+
+The offline build of both levels took one working session, well under the 9 to 12 hours estimated for them, because the second level reused the first's machinery and the
+packets are small. (I do not time my work, so this is not a measurement.) Level 3 and above will not be this cheap: the guest runner and tests were written once for a pair of levels with simple state.
+
+## Concerns
+
+- **Level 1 may test knowledge, not research.** With no apt-cacher-ng documentation in the library, a pass at level 1 says nothing about retrieval. Decide gate 4 before reading anything into level 1.
+- **The packets are small (about 1.7k tokens).** A draft will take a fraction of the Authentik drafts' 26 to 30 minutes, and the loop guard's thresholds were tuned on long sessions. I have not
+  changed them; the first batch should record whether the guard intervenes on short tasks.
+- **Level 2's persistence test is destructive**, so it runs last and its result is a separate stage (`acceptance_final`). It uses the candidate's own compose file to take the stack down and up, so a candidate that did not use compose fails it, which is intended.
+- **A candidate can satisfy level 2 with a bind mount to a different directory by mistake of the test, not the candidate**: the `volumes` test requires named volumes (the spec says so). A bind mount is a defect of the specification's sentence "data in a named volume", and is judged as one.

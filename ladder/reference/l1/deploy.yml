@@ -1,0 +1,75 @@
+# Hand-written reference for ladder level 1. NOT shown to a model. Proves the level is achievable and the tests can pass.
+- hosts: all
+  gather_facts: false
+  vars:
+    admin_password: "{{ lookup('env', 'APT_CACHER_2_ADMIN_PASSWORD') }}"
+    egress: "{{ lookup('env', 'LAB_IP_EGRESS_2') }}"
+  tasks:
+    - name: Require the admin password
+      ansible.builtin.assert:
+        that: admin_password | length > 0
+        fail_msg: APT_CACHER_2_ADMIN_PASSWORD is empty
+      no_log: true
+
+    - name: Install apt-cacher-ng
+      ansible.builtin.apt:
+        name: apt-cacher-ng
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Data directory belongs to the service
+      ansible.builtin.file:
+        path: /var/cache/apt-cacher-ng
+        state: directory
+        owner: apt-cacher-ng
+        group: apt-cacher-ng
+      notify: restart apt-cacher-ng
+
+    - name: No HTTPS pass-through
+      ansible.builtin.lineinfile:
+        path: /etc/apt-cacher-ng/acng.conf
+        regexp: '^\s*PassThroughPattern:'
+        state: absent
+      notify: restart apt-cacher-ng
+
+    - name: Upstream proxy
+      ansible.builtin.lineinfile:
+        path: /etc/apt-cacher-ng/acng.conf
+        regexp: '^Proxy:'
+        insertafter: '^#\s*Proxy:'
+        line: "Proxy: http://{{ egress }}:3128"
+      notify: restart apt-cacher-ng
+
+    - name: Admin login
+      ansible.builtin.lineinfile:
+        path: /etc/apt-cacher-ng/security.conf
+        regexp: '^AdminAuth:'
+        line: "AdminAuth: admin:{{ admin_password }}"
+        owner: root
+        group: apt-cacher-ng
+        mode: "0640"
+        create: true
+      no_log: true
+      notify: restart apt-cacher-ng
+
+    - name: Enabled and started
+      ansible.builtin.systemd_service:
+        name: apt-cacher-ng
+        enabled: true
+        state: started
+
+    - name: Apply a restart now, not at the end of the play
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for the port
+      ansible.builtin.wait_for:
+        port: 3142
+        host: 127.0.0.1
+        timeout: 60
+
+  handlers:
+    - name: restart apt-cacher-ng
+      ansible.builtin.systemd_service:
+        name: apt-cacher-ng
+        state: restarted

@@ -29,7 +29,7 @@ sys.path.insert(0, str(REPO / "validation"))
 import feedback  # noqa: E402
 
 FORBIDDEN = ("PATCHES.md", "acceptance.py", "calibration", "run_candidate.py", "guest_run.py", "feedback.py", "synthetic_env.py",
-             "accommodate.py", "validation", "standins")
+             "accommodate.py", "validation", "standins", "ladder", "reference", "accept_l1.py", "accept_l2.py", "guest_level.py")
 REPAIR_PROMPT = """You are repairing an infrastructure implementation generated from a formal specification. The implementation has been executed in an isolated environment and the resulting diagnostics are supplied.
 
 Read PACKET.md (the task), the files in output/task-{task:02d}/ (the implementation), FEEDBACK.md (the diagnostics of the last execution) and HISTORY.md (what earlier rounds did and what happened).
@@ -104,6 +104,10 @@ def outcome(result: dict) -> dict:
     if not first:
         first = next((f"acceptance: {n}" for n, r in a1.items() if r["result"] != "pass"), None)
     functional = bool(p1.get("rc") == 0 and p2.get("rc") == 0 and a1 and a2 and len(ok(a1)) == len(a1) == len(ok(a2)) == len(a2))
+    level = result.get("level")
+    if level:    # a ladder level adds a last, level-specific stage: the admin password changed (1), the stack recreated (2)
+        extra = result.get("acceptance3" if level == 1 else "acceptance_final")
+        functional = bool(functional and extra and all(r["result"] == "pass" for r in extra.values()))
     return {"first_blocking": first, "pass1_rc": p1.get("rc"), "pass2_rc": p2.get("rc"),
             "passing1": ok(a1), "passing2": ok(a2), "tests": len(a1) or len(a2),
             "functional": functional,
@@ -235,9 +239,9 @@ def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer,
 
 # ---------------- real executor and repairer ----------------
 
-def real_executor(tree: Path, run_id: str) -> Path:
-    r = subprocess.run([sys.executable, str(REPO / "validation/run_candidate.py"), "--approved", "--accommodate", "--tree", str(tree), "--id", run_id],
-                       capture_output=True, text=True, timeout=6000)
+def real_executor(tree: Path, run_id: str, task: int = 9) -> Path:
+    r = subprocess.run([sys.executable, str(REPO / "validation/run_candidate.py"), "--approved", "--accommodate", "--tree", str(tree), "--id", run_id]
+                       + (["--task", str(task)] if task != 9 else []), capture_output=True, text=True, timeout=6000)
     runs = Path.home() / "homelab-model-tests/validation/runs" / run_id
     if not (runs / "result.json").is_file():
         raise RuntimeError(f"the guest run produced no result: {r.stdout[-300:]} {r.stderr[-300:]}")
@@ -305,6 +309,7 @@ def main() -> int:
     p.add_argument("--docs", default="https://docs-rag.lab.gibbsgreatly.xyz/mcp")
     p.add_argument("--instruction", type=Path)
     p.add_argument("--budget", type=int, default=5)
+    p.add_argument("--task", type=int, default=9, help="9 (the sign-on deployment) or a ladder task (31, 32)")
     p.add_argument("--limit", type=int, default=3600, help="seconds per repair session")
     p.add_argument("--approved", action="store_true", help="the operator has approved guest execution and the GPU model for this run")
     a = p.parse_args()
@@ -312,8 +317,8 @@ def main() -> int:
         sys.exit("needs --approved: the operator approves guest execution and the GPU model first")
     from profiles import PROFILES
     key = a.api_key_file.read_text().strip() if a.api_key_file else "none"
-    repairer = make_model_repairer(a.model, a.server, key, PROFILES[a.profile], a.limit, a.docs, a.instruction)
-    summary = loop(a.candidate.resolve(strict=True), a.name, a.results.resolve(), a.budget, real_executor, repairer)
+    repairer = make_model_repairer(a.model, a.server, key, PROFILES[a.profile], a.limit, a.docs, a.instruction, a.task)
+    summary = loop(a.candidate.resolve(strict=True), a.name, a.results.resolve(), a.budget, lambda tree, rid: real_executor(tree, rid, a.task), repairer, a.task)
     print(json.dumps(summary, indent=1))
     return 0
 
