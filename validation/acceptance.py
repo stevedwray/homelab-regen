@@ -13,7 +13,7 @@ What is asked (names come from the spec: operator, homelab-admins, lab-ldap, lda
   users           the operator and ldapservice exist and are active
   group           homelab-admins exists and holds the operator
   keypair         the keypair lab-ldap is the provider's certificate
-  bind_flow       the provider's bind flow (its authorization_flow field: that is the one the LDAP outpost runs, found by calibration) has an identification, a password and a login stage, in that order
+  bind_flow       the provider's bind flow (its authorization_flow field: that is the one the LDAP outpost runs, found by calibration) has an identification, a password and a login stage, in that order (or identification and login, with the identification stage's password_stage set)
   provider        an LDAP provider exists with the spec's base DN
   application     an application points at the provider
   role            a role exists and ldapservice has it
@@ -112,7 +112,11 @@ def run_all(api: Api, cfg: dict) -> dict:
         flow_pk = seen["provider"]["authorization_flow"]
         bindings = sorted(api.get("/flows/bindings/", target=flow_pk).get("results") or [], key=lambda b: b["order"])
         kinds = [b["stage_obj"]["component"].removesuffix("-form") for b in bindings]   # the API names them ak-stage-password-form
-        return kinds == list(STAGES), {"stages_in_order": kinds, "expected": list(STAGES)}
+        # Two designs are accepted: a separate password stage between identification and login, or the password
+        # check embedded in the identification stage (its password_stage field set) with only identification and login.
+        # The embedded form counts only with password_stage set; ldap_operator still demands that a wrong password fails.
+        embedded = (kinds == [STAGES[0], STAGES[2]] and bool((bindings[0]["stage_obj"] or {}).get("password_stage")))
+        return kinds == list(STAGES) or embedded, {"stages_in_order": kinds, "expected": list(STAGES), "embedded_password": embedded}
 
     @test("application")
     def _():
