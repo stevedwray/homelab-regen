@@ -55,9 +55,9 @@ class Server(http.server.BaseHTTPRequestHandler):
 FAKE_LDAP = """#!/bin/sh
 case "$*" in
   *"cn=operator"*"-w pw-op -x"*) echo "uid: operator";;
-  *"cn=operator"*) exit 49;;
+  *"cn=operator"*) echo "ldap_bind: Invalid credentials (49)" >&2; exit 49;;
   *"cn=ldapservice"*"-w pw-svc -x"*) echo "uid: operator"; echo "uid: ldapservice";;
-  *) exit 49;;
+  *) echo "ldap_bind: Invalid credentials (49)" >&2; exit 49;;
 esac
 """
 
@@ -116,6 +116,44 @@ class Tests(unittest.TestCase):
                                           '*"cn=operator"*"-w pw-op -x"*) echo "uid: operator"; echo "uid: ldapservice";;'))
         results = self.run_with(copy.deepcopy(GOOD))
         self.assertEqual(results["ldap_search"]["result"], "fail")
+
+
+    # Regression fixtures for the negative authentication test (evaluator version 2).
+    def operator_result(self, wrong_password_script: str):
+        tool = Path(self.tmp.name) / "ldapsearch"
+        tool.write_text('#!/bin/sh\ncase "$*" in\n  *"cn=operator"*"-w pw-op -x"*) echo "uid: operator";;\n  *"cn=operator"*) ' + wrong_password_script + ';;\n'
+                        '  *"cn=ldapservice"*"-w pw-svc -x"*) echo "uid: operator"; echo "uid: ldapservice";;\n  *) exit 49;;\nesac\n')
+        return self.run_with(copy.deepcopy(GOOD))["ldap_operator"]
+
+    def test_d6_any_password_binds_fails(self):
+        # D6 (observed, runs D6-r2 and earlier): the wrong password bound, exit 0.
+        self.assertEqual(self.operator_result('echo "uid: operator"')["result"], "fail")
+
+    def test_a_refused_connection_is_not_a_rejected_password(self):
+        # ldapsearch exits 255 (-1) with "Can't contact LDAP server": what version 1 counted as a rejection.
+        result = self.operator_result('echo "ldap_sasl_bind(SIMPLE): Can\'t contact LDAP server (-1)" >&2; exit 255')
+        self.assertEqual(result["result"], "fail")
+        self.assertEqual(result["evidence"]["wrong_password_exit"], 255)
+
+    def test_a_tls_failure_is_not_a_rejected_password(self):
+        result = self.operator_result('echo "TLS: peer cert untrusted or revoked (0x42)" >&2; echo "ldap_err2string" >&2; exit 255')
+        self.assertEqual(result["result"], "fail")
+
+    def test_exit_49_without_the_message_is_not_enough(self):
+        self.assertEqual(self.operator_result("exit 49")["result"], "fail")
+
+    def test_a_timeout_blocks_the_test_and_does_not_pass_it(self):
+        real = acceptance.subprocess.run
+        def slow(argv, *a, **k):
+            if "cn=operator" in " ".join(argv) and "pw-opx" in " ".join(argv):
+                raise acceptance.subprocess.TimeoutExpired(argv, 60)
+            return real(argv, *a, **k)
+        acceptance.subprocess.run = slow
+        self.addCleanup(setattr, acceptance.subprocess, "run", real)
+        self.assertEqual(self.run_with(copy.deepcopy(GOOD))["ldap_operator"]["result"], "blocked")
+
+    def test_the_evaluator_version_is_two(self):
+        self.assertEqual(acceptance.EVALUATOR_VERSION, 2)
 
 
 if __name__ == "__main__":

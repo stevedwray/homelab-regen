@@ -124,7 +124,8 @@ def main() -> int:
     make_ca()
     repo = layout(a.tree, run)
     token = (a.secrets / "api_token.secret").read_text().strip()
-    result = {"id": a.id, "playbook": a.playbook}
+    import acceptance as _acceptance   # same folder in the guest
+    result = {"id": a.id, "playbook": a.playbook, "evaluator_version": _acceptance.EVALUATOR_VERSION}
     result["pass1"] = apply(repo, a.playbook, a.env, run / "logs" / "pass1.log")
     time.sleep(a.settle if result["pass1"]["rc"] == 0 else 0)
     result["state1"] = state(token)

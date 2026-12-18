@@ -20,6 +20,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import accommodate  # noqa: E402
 import synthetic_env  # noqa: E402
 
 HOST, CT, SNAPSHOT = "root@pve-test-vm.gibbsgreatly.xyz", 921, "clean-base"
@@ -54,6 +55,31 @@ def find_playbook(tree: Path) -> str:
     return str(found[0].relative_to(tree))
 
 
+def scrub(out: Path, envdir: Path) -> int:
+    """Replace every synthetic secret value of this run, wherever a log or result file shows it, with <secret:NAME>."""
+    values = {}
+    for f in sorted(envdir.rglob("*")):
+        if not f.is_file():
+            continue
+        text = f.read_text(errors="replace")
+        if f.suffix == ".secret" or f.name.endswith(".secret"):
+            values[f.name.removesuffix(".secret")] = text.strip()
+        for m in __import__("re").finditer(r"^(?:export\s+)?([A-Z0-9_]*(?:PASSWORD|TOKEN|SECRET|KEY)[A-Z0-9_]*)=['\"]?([^'\"\n]+)['\"]?$", text, __import__("re").M):
+            values[m[1]] = m[2]
+    values = {k: v for k, v in values.items() if len(v) >= 8}
+    count = 0
+    for f in out.rglob("*"):
+        if f.is_file() and f.suffix in (".log", ".json", ".txt", ".yml", ".yaml"):
+            text = f.read_text(errors="replace")
+            new = text
+            for name, value in sorted(values.items(), key=lambda kv: -len(kv[1])):
+                new = new.replace(value, f"<secret:{name}>")
+            if new != text:
+                f.write_text(new)
+                count += 1
+    return count
+
+
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--control", action="store_true")
@@ -63,6 +89,7 @@ def main() -> int:
     p.add_argument("--id")
     p.add_argument("--also", nargs="*", default=[], help="extra variables for a lenient reading")
     p.add_argument("--settle", type=int, default=60)
+    p.add_argument("--accommodate", action="store_true", help="apply validation/accommodate.py to the run's copy and record it")
     a = p.parse_args()
     if not a.control and not (a.approved and a.tree and a.id):
         sys.exit("a generated candidate needs --approved, --tree and --id")
@@ -76,6 +103,7 @@ def main() -> int:
             shutil.copytree(HERE / "calibration", tree / "calibration")
         else:
             shutil.copytree(a.tree, tree, symlinks=True)
+        accommodations = accommodate.apply(tree) if a.accommodate and not a.control else []
         playbook = a.playbook or find_playbook(tree)
         summary = synthetic_env.build("authentik", work / "env", "10.99.0.2", a.also)
         print("environment:", {k: (v if k != "defined_by_spec" else len(v)) for k, v in summary.items()})
@@ -102,7 +130,9 @@ def main() -> int:
         out.mkdir(parents=True, exist_ok=True)
         pull = ssh(f"pct exec {CT} -- tar -C /root/runs/{run_id} --exclude=repo -cf - .")
         subprocess.run(["tar", "-C", str(out), "-xf", "-"], input=pull.stdout, check=True)
-        (out / "environment.json").write_text(json.dumps({**summary, "snapshot": SNAPSHOT, "playbook": playbook}, indent=1))
+        scrubbed = scrub(out, work / "env")      # synthetic values out of the logs, so feedback and archives carry none
+        (out / "environment.json").write_text(json.dumps({**summary, "snapshot": SNAPSHOT, "playbook": playbook,
+                                                          "accommodations": accommodations, "secret_values_scrubbed": scrubbed}, indent=1))
         print("results:", out)
         return 0
     finally:

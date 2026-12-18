@@ -19,7 +19,8 @@ What is asked (names come from the spec: operator, homelab-admins, lab-ldap, lda
   role            a role exists and ldapservice has it
   outpost         an outpost of type ldap serves the provider, and reports in
   token           the outpost's token can be read back
-  ldap_operator   the operator binds over LDAP with the right password and not with a wrong one
+  ldap_operator   the operator binds over LDAP with the right password; a wrong one is refused with LDAP result 49 (invalid credentials),
+                  and not by a refused connection, a TLS error or a timeout (evaluator version 2; version 1 accepted any non-zero exit)
   ldap_search     ldapservice binds and a subtree search returns the operator; the operator's own search does not return ldapservice
   no_extras       nothing was created that the task does not ask for
 """
@@ -54,14 +55,31 @@ class Api:
         return found[0] if found else None
 
 
-def ldap(url: str, bind_dn: str | None, password: str | None, base: str, ca: str | None) -> tuple[int, list[str]]:
-    """(exit code, uid values returned) of a subtree search through the ldapsearch program."""
+EVALUATOR_VERSION = 2   # 1: any non-zero exit counted as a rejected password; 2: only LDAP result 49 (invalid credentials) does
+INVALID_CREDENTIALS = 49
+
+
+def ldap_run(url: str, bind_dn: str | None, password: str | None, base: str, ca: str | None) -> tuple[int, list[str], str]:
+    """(exit code, uid values returned, stderr) of a subtree search through the ldapsearch program.
+    ldapsearch exits with the LDAP result code: 0 success, 49 invalid credentials, 255 (-1) cannot contact the server,
+    which is also what a TLS failure gives. A timeout raises subprocess.TimeoutExpired (the test is then blocked)."""
     argv = [os.environ.get("ACCEPTANCE_LDAPSEARCH", "ldapsearch"), "-LLL", "-x", "-H", url, "-b", base, "-s", "sub", "(objectClass=*)", "uid", "cn"]
     if bind_dn:
         argv[2:2] = ["-D", bind_dn, "-w", password or ""]
     env = {"PATH": "/usr/bin:/bin", **({"LDAPTLS_CACERT": ca} if ca else {})}
     run = subprocess.run(argv, capture_output=True, text=True, env=env, timeout=60)
-    return run.returncode, re.findall(r"^(?:uid|cn): (.+)$", run.stdout, re.M)
+    return run.returncode, re.findall(r"^(?:uid|cn): (.+)$", run.stdout, re.M), run.stderr
+
+
+def ldap(url: str, bind_dn: str | None, password: str | None, base: str, ca: str | None) -> tuple[int, list[str]]:
+    code, found, _stderr = ldap_run(url, bind_dn, password, base, ca)
+    return code, found
+
+
+def rejected_as_invalid_credentials(code: int, stderr: str) -> bool:
+    """A wrong password counts as rejected only when the server says so: result 49. A refused connection, a TLS error and a
+    timeout are not a rejection of anything."""
+    return code == INVALID_CREDENTIALS and "invalid credentials" in stderr.lower()
 
 
 def run_all(api: Api, cfg: dict) -> dict:
@@ -151,9 +169,11 @@ def run_all(api: Api, cfg: dict) -> dict:
 
     @test("ldap_operator")
     def _():
-        good, _found = ldap(cfg["ldap_url"], bind_dn(cfg["operator"]), cfg["operator_password"], cfg["base_dn"], cfg.get("ca"))
-        bad, _x = ldap(cfg["ldap_url"], bind_dn(cfg["operator"]), cfg["operator_password"] + "x", cfg["base_dn"], cfg.get("ca"))
-        return good == 0 and bad != 0, {"right_password_exit": good, "wrong_password_exit": bad}
+        good, _found, _err = ldap_run(cfg["ldap_url"], bind_dn(cfg["operator"]), cfg["operator_password"], cfg["base_dn"], cfg.get("ca"))
+        bad, _x, bad_err = ldap_run(cfg["ldap_url"], bind_dn(cfg["operator"]), cfg["operator_password"] + "x", cfg["base_dn"], cfg.get("ca"))
+        rejected = rejected_as_invalid_credentials(bad, bad_err)
+        return good == 0 and rejected, {"right_password_exit": good, "wrong_password_exit": bad,
+                                         "wrong_password_rejected_as_invalid_credentials": rejected}
 
     @test("ldap_search")
     def _():
@@ -191,7 +211,7 @@ def main() -> int:
            "service_password": a.service_password_file.read_text().strip(),
            "expect": json.loads(a.expect.read_text()) if a.expect else {}}
     results = run_all(Api(a.base, a.token_file.read_text().strip(), a.ca), cfg)
-    a.out.write_text(json.dumps(results, indent=1))
+    a.out.write_text(json.dumps(results, indent=1))   # the evaluator version is recorded by guest_run in the run result, not here
     for name, r in results.items():
         print(f"{r['result']:8} {name}")
     return 0 if all(r["result"] == "pass" for r in results.values()) else 1
