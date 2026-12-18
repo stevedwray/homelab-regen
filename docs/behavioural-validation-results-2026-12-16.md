@@ -282,3 +282,46 @@ The two drafts with no static failures were run unpatched in CT 921 (runs v3-G2,
 G4's failure is not an environment gap: the runner places the root certificate where the repository keeps it. Both
 drafts passed every static check and still fail on their first pass, so a clean static score did not predict a
 working deployment. Neither was patched.
+
+### G2 and G4 patched to two passes (2026-12-18)
+
+Patch-and-continue as before: one exact-text patch per blocking failure, the original draft unchanged, every patch
+labelled in `PATCHES.md` of the patched tree (`validation/patched/G2v3`, `G4v3`). The last runs are G2-p14 and G4-p14.
+
+| Draft | Patches | Pass 1 | Pass 2 | Acceptance | State diff |
+|---|---|---|---|---|---|
+| G2 | 20 + 2 diagnostic | rc 0, 81 ok / 12 changed | rc 0, 79 ok / 1 changed | 12 of 12 in both passes | none |
+| G4 | 18 + 2 diagnostic | rc 0, 84 ok / 13 changed | rc 0, 63 ok / 0 changed | 12 of 12 in both passes | none |
+
+G4's second pass changes nothing at all. G2's changes one task: the ldap container is recreated on every run.
+
+G4 defects, in the order met: root certificate guard path counted two levels up and not four; dependency addresses read
+from invented `hostvars[...]['proxy']['ip']` and not from `LAB_IP_*`; a prune task that failed on a fresh host
+(`pipefail` on an empty folder, then a folder that does not exist yet); templates in `ansible/templates/` while the
+template module searched `playbooks/templates/`; wrong status codes for group and role `add_user` (204); an invalid flow
+`layout` whose 400 was accepted, so the flow, provider, application and outpost were silently skipped; provider without
+the required `invalidation_flow` (same silent 400); a guessed permission codename and status code for the role grant;
+the outpost authenticated with the akadmin API token and dialled an address the container cannot reach; the container was
+restarted and not recreated, so the first run never connected the outpost.
+
+G2 defects, in the order met: `compose up --wait` before the LDAP token exists; server and worker never told where
+postgres and redis are (both default to localhost); the password stage missing the required `backends` (400 accepted);
+`.uuid` and `stage_uuid` where the API says `pk` and `stage`; provider with a guessed `authorization_flow` slug, a field
+(`authentication_flow`) that does not exist, and no `invalidation_flow`; `add_user` bodies with `users: [...]` where the
+field is `pk` (the 404 for roles, a silently accepted 400 for the group); the outpost token found by a guessed username
+filter and read from `long_value`/`value`, not `key`; the permission grant omitted as "no endpoint found", added by patch;
+a dump check whose redirect was never seen by `xargs`; an upgrade check that compared the postgres tag to the authentik
+version so pass 2 always ran the dump; the outpost found by the ignored `?name=` filter, so pass 2 took the embedded
+outpost (the ldap container then stopped with "no ldap provider defined"). Timing race, patched with retries and not
+counted as a clear defect: the bootstrap token is accepted a few seconds after `/ready`. Latent, found by reading and not
+exercised: `pg_dump` writes plain SQL and `pg_restore --list` cannot read it, so a real upgrade would fail that check.
+
+Three things stand out:
+- Accepted 400 replies hid defects in both drafts. A task that lists 400 as success lets an invalid request pass, and
+  every later step skips quietly; in G4 four required objects were absent while both passes reported rc 0.
+- Pass 2 surfaced defects that pass 1 could not (G2's embedded outpost, its upgrade check). One pass is not enough.
+- The same API facts recur across arms: status codes, `pk` for ids, `pk` in `add_user` bodies, the permission codename,
+  `invalidation_flow`, the ignored `?name=` filter. They belong in the documentation library, as noted before.
+
+Across the three patched arms the count of real patches to a working two-pass result is: F1 19, D2 21, D6 10 (and wrong),
+G2 20, G4 18. Counts of this size do not differ meaningfully between arms.
