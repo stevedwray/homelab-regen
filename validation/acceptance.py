@@ -115,7 +115,9 @@ def run_all(api: Api, cfg: dict) -> dict:
         # Two designs are accepted: a separate password stage between identification and login, or the password
         # check embedded in the identification stage (its password_stage field set) with only identification and login.
         # The embedded form counts only with password_stage set; ldap_operator still demands that a wrong password fails.
-        embedded = (kinds == [STAGES[0], STAGES[2]] and bool((bindings[0]["stage_obj"] or {}).get("password_stage")))
+        embedded = False
+        if kinds == [STAGES[0], STAGES[2]]:
+            embedded = bool(api.get(f"/stages/identification/{bindings[0]['stage']}/").get("password_stage"))
         return kinds == list(STAGES) or embedded, {"stages_in_order": kinds, "expected": list(STAGES), "embedded_password": embedded}
 
     @test("application")
