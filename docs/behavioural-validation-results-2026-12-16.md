@@ -226,3 +226,20 @@ Patch-and-continue (labelled copies in `validation/patched/D2v3`, `D6v3`, `Z1v3`
   derived from providers that did not exist yet; `.json.value` for the view_key reply (it is `key`).
 
 Idempotency measured so far (three drafts that complete both passes): no state difference in any, one recreated container each.
+
+## bind_flow rescore (2026-12-18)
+
+The operator chose to let `bind_flow` accept a design where the password check is embedded in the identification stage
+(flow = identification + login, with the identification stage's `password_stage` set). Wrong passwords must still fail:
+`ldap_operator` checks that separately. The criterion was changed only by this addition, not relaxed for D6.
+
+The patched trees of F1, D2 and D6 were run again in the guest, unchanged (runs F1-r2, D2-r2, D6-r2; the earlier
+F1-rescore, D2-rescore and D6-rescore runs used a first version of the test that read the field from the wrong object).
+
+| Draft | Before | After | Remaining failures |
+|---|---|---|---|
+| F1 (19 patches) | 11 of 12 | 12 of 12, both passes | none |
+| D2 (21 patches) | 11 of 12 | 12 of 12, both passes | none |
+| D6 (10 patches) | 10 of 12 | 10 of 12, both passes | `bind_flow`, `ldap_operator`: the flow has no password check and any password binds |
+
+The pass counts, changed-task counts and state diffs of the passes are unchanged from the earlier section.
