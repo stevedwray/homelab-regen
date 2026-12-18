@@ -1,6 +1,6 @@
 # Autonomous behavioural repair: readiness report (2026-12-18)
 
-Status: offline preparation done; nothing run on the GPU or in the guest for this phase. Awaiting the approvals in section 6.
+Status: offline preparation done and both dry runs done (section 8). Nothing has run on the GPU. Awaiting the approvals and decisions in section 6 for the scored experiment.
 
 ## 1. Harness and validation changes
 
@@ -95,3 +95,21 @@ Decisions I need from you (these change the outcome):
 6. **Environment accommodation is a runner transform**, so the model neither sees nor repairs `pull: always`. The transform is recorded per run. If other guest limitations appear they become new rules with a version, not model repairs.
 7. **The evaluator is frozen at version 2 before the first scored round.** Any later test change is a new version and the affected rounds are rerun under it.
 8. **Regression test of the evaluator on D6 was offline** (a fake `ldapsearch` returning D6's recorded exit 0). D6's real behaviour is recorded in runs D6-r2 and earlier; no new guest run was made.
+
+## 8. Dry runs (2026-12-18, approved; no GPU, guest CT 921 only)
+
+**(b) An original candidate through the new runner.** D6 as written, `--accommodate` (run `dry-D6`). The accommodation was applied to
+the run's copy and recorded (`pull: always` → `pull: never`, line 341 of the playbook); the original is unchanged. D6 got past the
+step it used to stop at and failed at "Start the stack". Evaluator version 2 was recorded. The scrub touched no files: D6's tasks use
+`no_log`, so no secret reached a log. Checked separately against a real synthetic environment: every secret value is removed.
+
+**(a) The loop with a stand-in model against F1, budget 1** (`validation/dry-runs/dry-F1`, runs `dry-F1-R01`, `dry-F1-R02`).
+Round 1 executed F1 in the guest (118 s) and built the diagnostics; a real Claude Code session ran in the sandbox against the
+stand-in server, with the documentation proxy attached; the new tree, diff (it replaced GAPS.md, as the stand-in is built to),
+metrics and suppression markers were captured; round 2 executed the new tree and the loop stopped at the budget. Total about 4 minutes.
+
+Defects found by the dry runs, both fixed before any scored run:
+1. The isolation check compared forbidden names against absolute paths, and the run folders sit under a folder named `validation`, so every file matched and the round was refused. It now checks names inside the workspace only. A regression test covers it.
+2. "First blocking failure" read "task not named" for failures the runner does not name. It now reads the task from the Ansible log (checked on `dry-F1-R02`: "Start the stack").
+
+Not exercised, because a stand-in cannot: the model's use of the documentation library (the proxy was attached; the stand-in makes no searches, so `doc_calls` was 0), Gufo, and the real repair quality. `harness/` suite after the fixes: 15 `test_autorepair` tests OK.

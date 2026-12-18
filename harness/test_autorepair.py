@@ -118,6 +118,21 @@ class Loop(unittest.TestCase):
         (ws / "validation").mkdir()
         self.assertEqual(autorepair.check_isolation(ws), ["output/task-09/PATCHES.md", "validation"])
 
+    def test_the_failing_task_is_read_from_the_log_when_the_runner_does_not_name_it(self):
+        run = self.tmp / "r"
+        (run / "logs").mkdir(parents=True)
+        (run / "logs/pass1.log").write_text("TASK [one] ****\nok: [h]\nTASK [step 8: bring the stack up] ****\n[ERROR]: Task failed\nfatal: [h]: FAILED!\n")
+        self.assertEqual(autorepair.first_failing_task(run, make_result(2, [])), "step 8: bring the stack up")
+        self.assertEqual(autorepair.first_failing_task(run, make_result(2, [], first="named")), "named")
+        self.assertIsNone(autorepair.first_failing_task(run, make_result(0, TESTS)))
+
+    def test_the_workspace_may_live_under_a_folder_with_a_forbidden_word(self):
+        ws = self.tmp / "validation" / "dry-runs" / "ws"          # the real run folders sit under .../validation/
+        (ws / "output/task-09").mkdir(parents=True)
+        (ws / "output/task-09/play.yml").write_text("x")
+        (ws / "PACKET.md").write_text("x")
+        self.assertEqual(autorepair.check_isolation(ws), [])
+
     def test_tree_stats_count_files_and_lines(self):
         a, b = self.tmp / "a", self.tmp / "b"
         a.mkdir(); b.mkdir()

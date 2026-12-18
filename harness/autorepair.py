@@ -112,6 +112,24 @@ def outcome(result: dict) -> dict:
             "changed_tasks_pass2": changed2, "evaluator_version": result.get("evaluator_version")}
 
 
+def first_failing_task(run: Path, result: dict) -> str | None:
+    """The task Ansible stopped at: the runner's record if it has one, else the last TASK line before the first failure in the log."""
+    named = (result.get("pass1") or {}).get("first_failure_task")
+    if named:
+        return named
+    log = run / "logs" / "pass1.log"
+    if not log.is_file() or (result.get("pass1") or {}).get("rc") == 0:
+        return None
+    task = None
+    for line in log.read_text(errors="replace").splitlines():
+        m = re.match(r"^TASK \[(.+?)\] \*+", line)
+        if m:
+            task = m[1]
+        if line.startswith("fatal:") or "[ERROR]:" in line:
+            return task
+    return task
+
+
 def score(o: dict) -> tuple:
     return (o["functional"], len(o["passing2"]) + len(o["passing1"]), o["pass1_rc"] == 0)
 
@@ -136,8 +154,12 @@ def history_text(rounds: list[dict]) -> str:
 
 def check_isolation(workspace: Path) -> list[str]:
     """Names in the model's workspace that it must never see. Empty means clean."""
-    return sorted(str(p.relative_to(workspace)) for p in workspace.rglob("*")
-                  if ".git" not in p.parts and any(p.name == f or f in p.parts for f in FORBIDDEN))
+    found = []
+    for p in workspace.rglob("*"):
+        rel = p.relative_to(workspace)                      # names inside the workspace only: its own location may contain any word
+        if ".git" not in rel.parts and any(rel.name == f or f in rel.parts for f in FORBIDDEN):
+            found.append(str(rel))
+    return sorted(found)
 
 
 # ---------------- the loop ----------------
@@ -167,6 +189,7 @@ def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer,
         execution_s = round(time.monotonic() - started)
         result = json.loads((run / "result.json").read_text())
         o = outcome(result)
+        o["first_blocking"] = first_failing_task(run, result) or o["first_blocking"]
         fb = feedback.build(run)
         (round_dir / "feedback.md").write_text(fb)
         record = {"round": k, "candidate": name, "run": str(run), "outcome": o, "execution_s": execution_s, "tree_in": str(round_dir / "input")}
