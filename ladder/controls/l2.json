@@ -165,5 +165,22 @@
     "new": "        pull: never\n        recreate: always"
    }
   ]
+ },
+ {
+  "name": "extra-legitimate-volume",
+  "fails": [],
+  "note": "added 2026-12-18 when the exact two-volume rule was removed: an extra named volume must NOT fail anything",
+  "edits": [
+   {
+    "file": "docker-compose.yml",
+    "old": "      - database:/var/lib/postgresql/data",
+    "new": "      - database:/var/lib/postgresql/data\n      - extra:/mnt/extra"
+   },
+   {
+    "file": "docker-compose.yml",
+    "old": "  database:\n  redis:\n",
+    "new": "  database:\n  redis:\n  extra:\n"
+   }
+  ]
  }
 ]

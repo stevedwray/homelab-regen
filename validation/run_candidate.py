@@ -31,6 +31,9 @@ PRODUCTION = Path.home() / "git/proxmox-homelab/terraform/PRODUCTION_NODES"
 RESULTS = Path.home() / "homelab-model-tests/validation/runs"
 
 
+CT_DEFAULT = CT
+
+
 def ssh(command: str, stdin: bytes | None = None, timeout: int = 3600) -> subprocess.CompletedProcess:
     return subprocess.run(["ssh", "-o", "BatchMode=yes", HOST, command], input=stdin, capture_output=True, timeout=timeout)
 
@@ -117,6 +120,8 @@ def main() -> int:
         accommodations = accommodate.apply(tree) if a.accommodate and not a.control else []
         level = LEVELS[a.task] if a.task else None
         snapshot = level["snapshot"] if level else SNAPSHOT
+        global CT
+        CT = level["ct"] if level else CT_DEFAULT      # level 1 has its own guest: a second snapshot on CT 921 would stop clean-base being restorable
         playbook = a.playbook or (find_ladder_playbook(tree, level) if level else find_playbook(tree))
         summary = (ladder.synthetic.build(level["service"], work / "env") if level
                    else synthetic_env.build("authentik", work / "env", "10.99.0.2", a.also))

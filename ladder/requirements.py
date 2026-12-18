@@ -20,7 +20,7 @@ L2 = {
     "redis": "Redis answers, saves its data after 60 seconds with at least one change, and runs as user 999 and group 1000.",
     "no_published_ports": "Neither container publishes a port on the host, and nothing on the host listens on the database or cache ports.",
     "secret_files": ".env is owned by root with mode 0600 and holds the database password; the compose file does not contain it; it is in no other file and in no process argument.",
-    "volumes": "The data of both containers is in named volumes, and exactly two volumes exist.",
+    "volumes": "The database's data directory and the cache's data directory are each a named volume.",
     "restart_policy": "Both containers restart unless stopped.",
     "persistence": "Data written to both survives the stack being taken down (without removing volumes) and brought up again from its compose file.",
 }

@@ -126,9 +126,13 @@ class Level2(unittest.TestCase):
                                ("any_db_password", {"db_wrong_password"}), ("bad_save", {"redis"}), ("redis_root", {"redis"}),
                                ("published", {"no_published_ports"}), ("host_listener", {"no_published_ports"}), ("env_mode", {"secret_files"}),
                                ("pw_in_compose", {"secret_files"}), ("leak_file", {"secret_files"}), ("leak_ps", {"secret_files"}),
-                               ("bind_mount", {"volumes"}), ("anon_volume", {"volumes"}), ("no_restart", {"restart_policy"})]:
+                               ("bind_mount", {"volumes"}), ("no_restart", {"restart_policy"})]:
             got, r = self.failing(defect)
             self.assertTrue(expect <= got, f"{defect}: wanted {expect} failing, got {got}: {r}")
+
+    def test_an_extra_legitimate_volume_is_not_a_failure(self):
+        r = run(destructive=True, anon_volume=True)
+        self.assertEqual({k for k, v in r.items() if v["result"] != "pass"}, set())
 
     def test_connection_failure_is_not_a_rejected_password(self):
         got, r = self.failing("conn_refused")

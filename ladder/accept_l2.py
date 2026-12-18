@@ -7,7 +7,7 @@
   redis            answers PING, `save` is 60 1, runs as 999:1000
   no_published_ports  neither container publishes a port, and nothing listens on 5432 or 6379 on the host
   secret_files     .env is root, mode 0600 and holds the password; the compose file does not; the password is in no other file and no process argument
-  volumes          the data of both is in named volumes; exactly two volumes exist
+  volumes          each container's data directory is a named volume mounted at the path the image uses (other volumes are allowed)
   restart_policy   both restart unless stopped
   persistence      (destructive, run last) data written to both survives the stack being taken down without -v and brought up again
 
@@ -119,8 +119,7 @@ def t_volumes(sh, cfg):
         found = [m for m in mounts if m.get("Destination") == want[key]]
         seen[key] = [(m.get("Type"), m.get("Name", "")[:40]) for m in found]
         ok = ok and len(found) == 1 and found[0].get("Type") == "volume"
-    volumes = sh.sh("docker volume ls -q")[1].split()
-    return result(ok and len(volumes) == 2, f"data mounts: {seen}; volumes on the guest: {len(volumes)}")
+    return result(ok, f"data mounts: {seen}")
 
 
 def t_restart_policy(sh, cfg):
