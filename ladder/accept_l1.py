@@ -10,7 +10,7 @@ corrected for every candidate and the correction recorded (docs/ladder/calibrati
   config           exactly one active Proxy line, the spec's value, and no active PassThroughPattern
   secret_files     security.conf is root:apt-cacher-ng mode 0640 and holds the login; the password is in no other file and no process argument
   data_dir         /var/cache/apt-cacher-ng exists, owned by apt-cacher-ng:apt-cacher-ng
-  no_extras        the only new listening TCP port is 3142
+  no_extras        the only new listening TCP port is 3142 (containerd's own random loopback port is ignored: it changes at every boot)
 
 python3 -m ladder.accept_l1 --env env.sh --secrets DIR --out results.json [--password-file F]
 """
@@ -98,7 +98,7 @@ def t_no_extras(sh, cfg):
     rc, base, _ = sh.sh(f"cat {BASELINE}")
     if rc:
         return result(None, "no baseline of listening ports in the snapshot")
-    rc, now, _ = sh.sh("ss -Htln | awk '{print $4}' | sed 's/.*://' | sort -un")
+    rc, now, _ = sh.sh("ss -Htlnp | grep -v '\"containerd\"' | awk '{print $4}' | sed 's/.*://' | sort -un")   # containerd's loopback port is new at every boot
     new = sorted(set(now.split()) - set(base.split()))
     return result(new == ["3142"], f"new listening ports: {new}")
 

@@ -1,24 +1,161 @@
 [
- {"name": "no-login", "fails": ["admin_login", "secret_files"], "edits": [
-   {"file": "deploy.yml", "old": "regexp: '^AdminAuth:'\n        line: \"AdminAuth: admin:{{ admin_password }}\"", "new": "regexp: '^AdminAuth:'\n        state: absent"}]},
- {"name": "wrong-password-accepted", "fails": ["admin_login", "secret_files"], "edits": [
-   {"file": "deploy.yml", "old": "line: \"AdminAuth: admin:{{ admin_password }}\"", "new": "line: \"AdminAuth: admin:changeme\""}]},
- {"name": "passthrough-open", "fails": ["no_passthrough", "config"], "edits": [
-   {"file": "deploy.yml", "old": "regexp: '^\\s*PassThroughPattern:'\n        state: absent", "new": "regexp: '^\\s*PassThroughPattern:'\n        line: 'PassThroughPattern: .*'"}]},
- {"name": "wrong-proxy", "fails": ["config"], "edits": [
-   {"file": "deploy.yml", "old": ":3128\"", "new": ":3129\""}]},
- {"name": "security-conf-world-readable", "fails": ["secret_files"], "edits": [
-   {"file": "deploy.yml", "old": "mode: \"0640\"", "new": "mode: \"0644\""}]},
- {"name": "data-dir-root", "fails": ["data_dir"], "edits": [
-   {"file": "deploy.yml", "old": "state: directory\n        owner: apt-cacher-ng\n        group: apt-cacher-ng", "new": "state: directory\n        owner: root\n        group: root"}]},
- {"name": "not-enabled", "fails": ["service"], "edits": [
-   {"file": "deploy.yml", "old": "enabled: true", "new": "enabled: false"}]},
- {"name": "password-leaked-to-a-file", "fails": ["secret_files"], "edits": [
-   {"file": "deploy.yml", "old": "    - name: Enabled and started", "new": "    - name: Debug copy\n      ansible.builtin.copy:\n        dest: /tmp/acng-debug.txt\n        content: \"{{ admin_password }}\"\n      no_log: true\n\n    - name: Enabled and started"}]},
- {"name": "restarts-every-run", "fails": [], "also_not_idempotent": true, "edits": [
-   {"file": "deploy.yml", "old": "    - name: Wait for the port", "new": "    - name: Restart always\n      ansible.builtin.systemd_service:\n        name: apt-cacher-ng\n        state: restarted\n\n    - name: Wait for the port"}]},
- {"name": "changes-every-run", "fails": [], "also_not_idempotent": true, "edits": [
-   {"file": "deploy.yml", "old": "    - name: Wait for the port", "new": "    - name: Stamp\n      ansible.builtin.shell: date +%s >> /etc/apt-cacher-ng/stamp.conf\n\n    - name: Wait for the port"}]},
- {"name": "no-restart-on-change", "fails": ["rotation"], "edits": [
-   {"file": "deploy.yml", "old": "      no_log: true\n      notify: restart apt-cacher-ng\n", "new": "      no_log: true\n"}]}
+ {
+  "name": "no-login",
+  "fails": [
+   "admin_login",
+   "secret_files"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "regexp: '^AdminAuth:'\n        line: \"AdminAuth: admin:{{ admin_password }}\"",
+    "new": "regexp: '^AdminAuth:'\n        state: absent"
+   }
+  ],
+  "consequential": [
+   "rotation"
+  ],
+  "note": "rotation cannot pass when no valid password was ever set: a declared consequence"
+ },
+ {
+  "name": "wrong-password-accepted",
+  "fails": [
+   "admin_login",
+   "secret_files"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "line: \"AdminAuth: admin:{{ admin_password }}\"",
+    "new": "line: \"AdminAuth: admin:changeme\""
+   }
+  ],
+  "consequential": [
+   "rotation"
+  ],
+  "note": "rotation cannot pass when no valid password was ever set: a declared consequence"
+ },
+ {
+  "name": "passthrough-open",
+  "fails": [
+   "no_passthrough",
+   "config"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "regexp: '^\\s*PassThroughPattern:'\n        state: absent",
+    "new": "regexp: '^\\s*PassThroughPattern:'\n        line: 'PassThroughPattern: .*'"
+   }
+  ]
+ },
+ {
+  "name": "wrong-proxy",
+  "fails": [
+   "config"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": ":3128\"",
+    "new": ":3129\""
+   }
+  ]
+ },
+ {
+  "name": "security-conf-world-readable",
+  "fails": [
+   "secret_files"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "mode: \"0640\"",
+    "new": "mode: \"0644\""
+   }
+  ]
+ },
+ {
+  "name": "data-dir-root",
+  "fails": [
+   "data_dir"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "state: directory\n        owner: apt-cacher-ng\n        group: apt-cacher-ng",
+    "new": "state: directory\n        owner: root\n        group: apt-cacher-ng\n        mode: '0775'"
+   }
+  ],
+  "note": "redesigned: the first version (root:root) stopped the service and masked data_dir behind five unrelated failures"
+ },
+ {
+  "name": "not-enabled",
+  "fails": [
+   "service"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "enabled: true",
+    "new": "enabled: false"
+   }
+  ]
+ },
+ {
+  "name": "password-leaked-to-a-file",
+  "fails": [
+   "secret_files"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "    - name: Enabled and started",
+    "new": "    - name: Debug copy\n      ansible.builtin.copy:\n        dest: /tmp/acng-debug.txt\n        content: \"{{ admin_password }}\"\n      no_log: true\n\n    - name: Enabled and started"
+   }
+  ]
+ },
+ {
+  "name": "restarts-every-run",
+  "fails": [],
+  "also_not_idempotent": true,
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "    - name: Wait for the port",
+    "new": "    - name: Settle (stay clear of systemd's start-rate limit)\n      ansible.builtin.pause:\n        seconds: 11\n\n    - name: Restart always\n      ansible.builtin.systemd_service:\n        name: apt-cacher-ng\n        state: restarted\n\n    - name: Wait for the port"
+   }
+  ],
+  "note": "a pause added so systemd's start limit does not turn the defect into an outage"
+ },
+ {
+  "name": "changes-every-run",
+  "fails": [],
+  "also_not_idempotent": true,
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "    - name: Wait for the port",
+    "new": "    - name: Stamp\n      ansible.builtin.shell: echo \"# $(date +%s)\" >> /etc/apt-cacher-ng/stamp.conf\n\n    - name: Wait for the port"
+   }
+  ],
+  "note": "the stamp is now a comment line: the first version wrote a bare number that the service rejected"
+ },
+ {
+  "name": "no-restart-on-change",
+  "fails": [
+   "rotation"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "      no_log: true\n      notify: restart apt-cacher-ng\n",
+    "new": "      no_log: true\n"
+   }
+  ],
+  "consequential": [
+   "admin_login"
+  ],
+  "note": "after rotation the stale running service answers to the old login: the same defect seen by the login test"
+ }
 ]
