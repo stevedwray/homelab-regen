@@ -36,3 +36,12 @@ Four identical reference runs from clean snapshots, same result each time. This 
 ## Left as it is
 
 The `volumes` test also fails if a third volume exists. A candidate that adds an unused named volume fails it. The spec asks for one named volume per container and says nothing about other volumes, so "exactly two" is the test's own no-extras rule, not a sentence of the spec. It is a candidate-meetable requirement but possibly stricter than the spec; flagged for review before scoring, not changed.
+
+## Update later on 2026-12-18: the exact two-volume rule removed (operator instruction)
+
+The operator asked that the exact count go unless there is an architectural reason. There is none in the spec (one named volume per container; nothing about other volumes). The `volumes`
+test now requires only that each container's data directory (`/var/lib/postgresql/data`, `/data`) is a named volume; `persistence` still proves the data survives
+the stack being taken down and brought up again. A control that adds a legitimate extra named volume (`extra-legitimate-volume`) must pass everything, and does.
+
+The whole gate was rerun with the changed test (the earlier runs are kept in `runs/gate-l2-archive-before-volume-rule/`): the reference passes every test and the repeat check; 13 of 13 controls hold; none has an unrelated failure.
+Result in `~/homelab-model-tests/ladder/gate-l2-judge.json`; the judgement before the change is `gate-l2-judge.before-volume-rule.json`.
