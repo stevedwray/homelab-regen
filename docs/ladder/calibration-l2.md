@@ -35,4 +35,4 @@ Four identical reference runs from clean snapshots, same result each time. This 
 
 ## Left as it is
 
-The `volumes` test also fails if a third volume exists. A candidate that adds an unused named volume fails it. That is the spec's "exactly two volumes", and is a requirement a candidate can meet.
+The `volumes` test also fails if a third volume exists. A candidate that adds an unused named volume fails it. The spec asks for one named volume per container and says nothing about other volumes, so "exactly two" is the test's own no-extras rule, not a sentence of the spec. It is a candidate-meetable requirement but possibly stricter than the spec; flagged for review before scoring, not changed.
