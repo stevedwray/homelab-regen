@@ -269,3 +269,16 @@ Reading:
 - n = 6 and the spread within an arm is wide, so the static difference is not established.
 - The cost is more searching, more tokens and more time per draft.
 - No behavioural run of G drafts yet.
+
+### Arm G drafts in the guest, as written (G2 and G4, 2026-12-18)
+
+The two drafts with no static failures were run unpatched in CT 921 (runs v3-G2, v3-G4).
+
+| Draft | First blocking failure | Class |
+|---|---|---|
+| G2 | step 8 `compose up --wait` (wait 300 s): the ldap container is unhealthy, because the LDAP outpost token does not exist yet | ordering defect (same class as F1, D2, Z1) |
+| G4 | the first task, "fail before any role when the root certificate is missing", looks for `terraform/lxc/certs/homelab-root.pve-lab.crt` | defect: the spec and the real repository keep the file in `certs/` at the repository root, which the runner provides; the draft counted two directory levels up and not four, so its guard would also fail on the real repository |
+
+G4's failure is not an environment gap: the runner places the root certificate where the repository keeps it. Both
+drafts passed every static check and still fail on their first pass, so a clean static score did not predict a
+working deployment. Neither was patched.
