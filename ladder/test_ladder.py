@@ -267,3 +267,23 @@ class GatesUnrelated(unittest.TestCase):
         self.assertFalse(j["holds"])
         control["consequential"] = ["db_login"]
         self.assertTrue(gates.judge_control(r, control)["holds"])
+
+
+class DocsPrep(unittest.TestCase):
+    def test_html_becomes_markdown(self):
+        from ladder import docs_prep
+        md = docs_prep.html_to_md("<html><head><title>x</title></head><body><h2>Setup</h2><p>Set <code>Proxy</code> now.</p><pre>Proxy: http://a:3128</pre><ul><li>one</li></ul></body></html>")
+        self.assertIn("## Setup", md)
+        self.assertIn("`Proxy`", md)
+        self.assertIn("```\nProxy: http://a:3128\n```", md)
+        self.assertIn("- one", md)
+        self.assertNotIn("<", md)
+
+    def test_module_page_keeps_parameters_defaults_and_examples(self):
+        from ladder import docs_prep
+        doc = {"doc": {"short_description": "Manage lines", "description": ["Use O(line) with V(present)."], "collection": "ansible.builtin",
+                       "options": {"state": {"type": "str", "default": "present", "choices": ["absent", "present"], "description": ["Whether the line is there."]}}},
+               "examples": "- ansible.builtin.lineinfile:\n    path: /x", "return": {}}
+        page = docs_prep.module_page("ansible.builtin.lineinfile", doc, "test")
+        for want in ("# ansible.builtin.lineinfile", "### `state`", "default `present`", "`absent`", "`line`", "```yaml"):
+            self.assertIn(want, page)
