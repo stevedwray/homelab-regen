@@ -243,3 +243,29 @@ F1-rescore, D2-rescore and D6-rescore runs used a first version of the test that
 | D6 (10 patches) | 10 of 12 | 10 of 12, both passes | `bind_flow`, `ldap_operator`: the flow has no password check and any password binds |
 
 The pass counts, changed-task counts and state diffs of the passes are unchanged from the earlier section.
+
+## Arm G: a checklist derived from the Prolog spec (2026-12-18)
+
+Arm G is arm D with `checklist.py` output as the research checklist (task 9, with the Authentik OpenAPI schema) in place
+of the hand-written one. Packet v3, Flash-Next Q4 on Gufo, 6 drafts, no prefill, no repair, no execution. The first
+launch failed on a relative log path before any model ran; it was relaunched with absolute paths and GLM was restored
+at the end (03:22 Framework time). Data: `~/homelab-model-tests/v3-g/`; combined summary `v3-cmp/summary.json`.
+
+| | D (hand-written) | F (D + prefill) | G (derived) |
+|---|---|---|---|
+| Wrong API calls | 5.1% | 4.9% | 10.5% |
+| Required operations correct (mean) | 15.2 | 16.3 | 13.5 |
+| Required operations omitted (mean) | 0.0 | 0.2 | 0.7 |
+| Drafts failing a static check | 6 of 6 | 6 of 6 | 4 of 6 |
+| Static failures per draft | 7, 2, 4, 7, 7, 5 | 1, 6, 5, 7, 1, 4 | 10, 0, 2, 0, 4, 7 |
+| Doc searches per draft | 26.3 | 27.0 | 30.5 |
+| Minutes per draft | 26.4 | 24.0 | 30.5 |
+
+Reading:
+- The derived checklist is worse than the hand-written one on API correctness (about twice the wrong calls, fewer correct
+  operations, some omissions). It names areas ("group; token; user; ...") and not what to look up inside them.
+- It gives the most even static result: two drafts (G2, G4) pass every static check, which no D or F draft did; but G1 and
+  G6 are the worst of any arm.
+- n = 6 and the spread within an arm is wide, so the static difference is not established.
+- The cost is more searching, more tokens and more time per draft.
+- No behavioural run of G drafts yet.
