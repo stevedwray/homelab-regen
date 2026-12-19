@@ -17,14 +17,14 @@ pve-test-vm or production.** The only network use was read-only searches of the 
 | Static check | `check.py <dir> 31`, `ladder/static.py` | Checks: playbook present and parses, no `ansible.cfg` or plugin folders, only environment names from the table, no literal address, no_log on any task that reads a secret (also through a variable), `ansible-playbook --syntax-check`. Notes: `ignore_errors`, `failed_when: false`, pulls |
 | Acceptance tests | `ladder/accept_l1.py` (9), `accept_l2.py` (8 + the destructive persistence test) | Run only in the guest; behaviour only; results pass, fail or blocked |
 | Tests of the tests | `ladder/test_accept_l1.py`, `test_accept_l2.py` | A simulated guest passes every test; 16 seeded defects at level 1 and 20 at level 2 each fail the test that names them; a refused connection never counts as a rejected login |
-| Guest runner | `ladder/guest_level.py`, `run_candidate.py --task 31\|32` | Level 1: pass 1, pass 2, pass 3 with a changed admin password. Level 2: pass 1, pass 2, then the persistence test. Not run |
+| Guest runner | `ladder/guest_level.py`, `run_candidate.py --task 31\|32` | Level 1: pass 1, pass 2, pass 3 with a changed admin password. Level 2: pass 1, pass 2, then the persistence test. **Run on the real guests for both gates, 2026-12-18** (CT 924 for level 1, CT 921 for level 2; the snapshot restored before every run). No model candidate has been run through it |
 | Synthetic environment | `ladder/synthetic.py` | Random credentials from `ladder_env/4`; tested |
 | Diagnostics and repair loop | `validation/feedback.py`, `harness/autorepair.py --task` | Level wording and labels; `functional` needs the last stage too; tested; the lab task's output is unchanged (tested) |
-| Reference implementations | `ladder/reference/l1`, `l2` | Written by hand, outside every model workspace; pass the static check; **not yet run** |
+| Reference implementations | `ladder/reference/l1`, `l2` | Written by hand, outside every model workspace; pass the static check; **run 2026-12-18**: both pass every test on their real guest, and the repeat runs were identical (gate 1) |
 | Seeded-defect controls | `ladder/controls/*.json`, `ladder/controls.py` | 11 at level 1, 12 at level 2 (13 since 2026-12-19: `extra-legitimate-volume` was added with the volume rule change and must pass everything); each applies exactly once to the reference; every test has a control that should fail it |
 | Gate runner | `ladder/gates.py` | `judge` is tested; `run` refuses without `--approved` |
 | Research checklists (arm D method) | `harness/arms/research-l1.md`, `research-l2.md`; `arms/run.sh` takes `TASK` and `CHECKLIST` | Written; arms A, E, F, G are refused for ladder tasks |
-| Offline package source for level 1 | `ladder/stage_l1_repo.sh` | Written, syntax-checked, **not run** |
+| Offline package source for level 1 | `ladder/stage_l1_repo.sh` | **Run 2026-12-18:** built on a temporary staging guest (since destroyed): 6 packages, each matching the signed Packages index; archive sha256 `9df41b1c5040f846c3b2abd212d086992c42cdf7d3b70ed69091c0fe0df09a7d`. Installed on the level 1 guest, CT 924 (snapshot `clean-l1`). Evidence: `~/homelab-model-tests/ladder/offline-apt-l1/EVIDENCE.txt` |
 | Documentation coverage | `ladder/doc_coverage.py`; result in `~/homelab-model-tests/ladder/doc-coverage.json` (before the load) and `doc-coverage-after-load-2026-12-19.json` (after) | Run twice; see Gate 4 below |
 
 ## Gate status
