@@ -1,5 +1,9 @@
 # Ladder levels 1 and 2: offline build status (2026-12-18)
 
+**Update, 2026-12-19.** Since this was written: the gates for both levels were run on guests on pve-test-vm (CT 921 for level 2, CT 924 for level 1), with no GPU; the documentation
+additions were loaded into the production documentation service and embedded, which did use the GPU (`corpus-2-record-2026-12-19.md`). No model has run. The "State" column of the table
+below, and the rest of this document, describe 2026-12-18 except where a line says otherwise.
+
 Written for the operator and Astra. Everything here was built and tested offline. **Nothing was run in a guest, nothing used the GPU, nothing touched
 pve-test-vm or production.** The only network use was read-only searches of the documentation library (gate 4).
 
@@ -17,7 +21,7 @@ pve-test-vm or production.** The only network use was read-only searches of the 
 | Synthetic environment | `ladder/synthetic.py` | Random credentials from `ladder_env/4`; tested |
 | Diagnostics and repair loop | `validation/feedback.py`, `harness/autorepair.py --task` | Level wording and labels; `functional` needs the last stage too; tested; the lab task's output is unchanged (tested) |
 | Reference implementations | `ladder/reference/l1`, `l2` | Written by hand, outside every model workspace; pass the static check; **not yet run** |
-| Seeded-defect controls | `ladder/controls/*.json`, `ladder/controls.py` | 11 at level 1, 12 at level 2; each applies exactly once to the reference; every test has a control that should fail it |
+| Seeded-defect controls | `ladder/controls/*.json`, `ladder/controls.py` | 11 at level 1, 12 at level 2 (13 since 2026-12-19: `extra-legitimate-volume` was added with the volume rule change and must pass everything); each applies exactly once to the reference; every test has a control that should fail it |
 | Gate runner | `ladder/gates.py` | `judge` is tested; `run` refuses without `--approved` |
 | Research checklists (arm D method) | `harness/arms/research-l1.md`, `research-l2.md`; `arms/run.sh` takes `TASK` and `CHECKLIST` | Written; arms A, E, F, G are refused for ladder tasks |
 | Offline package source for level 1 | `ladder/stage_l1_repo.sh` | Written, syntax-checked, **not run** |
@@ -27,12 +31,13 @@ pve-test-vm or production.** The only network use was read-only searches of the 
 
 | Gate | Level 1 | Level 2 |
 |---|---|---|
-| 1. The reference passes every test on both passes | **Not run.** Needs the offline package source and the guest | **Not run.** Needs the guest only (images are loaded) |
-| 2. Every seeded defect fails the test it names | Passes against the simulated guest; **real guest not run** | Same |
+| 1. The reference passes every test on both passes | **Holds (real guest, CT 924, 2026-12-18):** all 9 tests after both deployments and `rotation` after pass 3; pass 2 changed 0 tasks; no state difference. 3 more runs from a clean snapshot identical | **Holds (real guest, CT 921, 2026-12-18):** all 8 tests after both deployments and the persistence test; deployment 2 changed 0 tasks; no state difference. 3 more runs identical. Rerun after the volume rule change, same result |
+| 2. Every seeded defect fails the test it names | **Holds (real guest):** 11 of 11 controls fail the tests they name with no unrelated failures; three declared consequences (`no-login`, `wrong-password-accepted`, `no-restart-on-change`) | **Holds (real guest):** 13 of 13 controls, none with an unrelated failure; one declared consequence (`wrong-database-user` blocks `persistence`). 13 includes `extra-legitimate-volume`, which must pass everything and does |
 | 3. The packet comes from the spec and passes its static check | Holds | Holds |
 | 4. The documentation library answers the level's needs | **Closed 2026-12-19: 10 of 11** (was 3 of 11) | **Closed 2026-12-19: 11 of 11** (was 8 of 11) |
 
-Only gate 4 is updated in this table. The rows for gates 1 and 2 describe the state on 2026-12-18; their results are in `calibration-l1.md` and `calibration-l2.md`.
+Gates 1, 2 and 4 are updated in this table (gate 3 is unchanged). Gates 1 and 2 were written on 2026-12-18 as "not run"; they have since been run on the real guests, with the results and the corrections found
+(test and control defects; no model has run) in `calibration-l1.md` and `calibration-l2.md`. The rest of this document still describes the offline build as it stood on 2026-12-18.
 
 ### Gate 4: closed on 2026-12-19 (it was a documentation gap at level 1)
 
@@ -69,12 +74,15 @@ candidate, and it is recorded in `docs/ladder/calibration-l1.md` / `calibration-
   needs the `postgres:16-alpine` image on the guest (it is).
 - **Level 2, `docker compose up --wait`** is used by the persistence test; the guest's compose version (2.26.1) supports it.
 
-## To run the gates (each step needs your approval; nothing below has been done)
+## To run the gates (the plan of 2026-12-18, with its status on 2026-12-19; each step needed your approval)
 
 1. Level 2 first (nothing to stage): `python3 -m ladder.gates run 2 --approved`, then `python3 -m ladder.gates judge 2`. 13 guest runs (the reference and 12 controls) of 1 to 3 minutes each.
+   **Done 2026-12-18**, and rerun after the volume rule change (the reference and 13 controls); see `calibration-l2.md`.
 2. Level 1: build the offline package source on a temporary staging guest (`ladder/stage_l1_repo.sh build`), install it into CT 921 and snapshot `clean-l1` (`install`), then `python3 -m ladder.gates run 1 --approved` (12 runs: the reference and 11 controls) and `judge 1`.
-3. Resolve gate 4 for level 1 (above). Done 2026-12-19.
+   **Done 2026-12-18, with one change:** level 1 has its own guest, CT 924, with the snapshot `clean-l1`, and not a second snapshot on CT 921, because Proxmox refuses to roll back to a snapshot that is not the most recent one. See `calibration-l1.md`.
+3. Resolve gate 4 for level 1 (above). **Done 2026-12-19.**
 4. Only then the scored batch: three drafts of each level with `TASK=31|32 ARMS=D CHECKLIST=... REPEATS=3 harness/arms/run.sh <absolute results folder>`, followed by `harness/autorepair.py --task N` on each draft.
+   **Not started.** Scored inference and any GPU use for it are not approved.
 
 ## Effort
 
