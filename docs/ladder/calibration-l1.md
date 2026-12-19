@@ -16,6 +16,7 @@ Guest: CT 924 (`val-l1`), snapshot `clean-l1` restored before every run. No GPU,
 5. **Declared consequences (judge only, no test change):** `no-login` and `wrong-password-accepted` also fail `rotation` (no valid password ever set); `no-restart-on-change` also fails `admin_login` after rotation (the stale service keeps the old login).
 Archive of the redesigned controls' first runs: `gate-l1-archive-before-control-redesign/`.
 
-## Still open for level 1
+## Open items for level 1
 - The admin-action URL and the 403 on CONNECT were exercised by the reference and by `passthrough-open`; no further correction was needed.
-- The documentation additions are not loaded (separate approvals), so the model-facing retrieval for level 1 is 3 of 11 needs until they are.
+- Documentation (updated 2026-12-19): the additions were loaded and embedded on 2026-12-19, and model-facing retrieval for level 1 is now **10 of 11** needs (it was 3 of 11 when this note was written).
+  The need still missing is "admin login" (`AdminAuth`). Counts, hashes and checks: `corpus-2-record-2026-12-19.md`. Runs from now on are corpus 2.
