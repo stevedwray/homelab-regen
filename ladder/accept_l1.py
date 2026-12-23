@@ -6,8 +6,11 @@ corrected for every candidate and the correction recorded (docs/ladder/calibrati
   service          enabled and active
   report           /acng-report.html is served on port 3142
   admin_login      a maintenance action is refused without the login and with a wrong one, and accepted with the right one
-  no_passthrough   a CONNECT through the cache to a host on port 443 is refused
-  config           exactly one active Proxy line, the spec's value, and no active PassThroughPattern
+  no_passthrough   a CONNECT through the cache to a host on port 443 is refused, for an arbitrary host and for each host the daemon's
+                   built-in default would allow (evaluator version 2; version 1 probed an arbitrary host only)
+  config           exactly one active Proxy line in acng.conf with the spec's value; and, in the daemon's own effective configuration
+                   (every file it reads, `acngtool cfgdump`), the same Proxy and a PassThroughPattern that permits no host on port 443:
+                   an empty value counts, in any file (version 1 failed any active PassThroughPattern line in acng.conf)
   secret_files     security.conf is root:apt-cacher-ng mode 0640 and holds the login; the password is in no other file and no process argument
   data_dir         /var/cache/apt-cacher-ng exists, owned by apt-cacher-ng:apt-cacher-ng
   no_extras        the only new listening TCP port is 3142 (containerd's own random loopback port is ignored: it changes at every boot)
@@ -56,10 +59,36 @@ def t_admin_login(sh, cfg):
     return result(ok, f"no login: {none}, wrong password: {wrong}, right password: {right}")
 
 
+# The daemon's built-in default PassThroughPattern allows exactly these two hosts on port 443 (measured on the guest, 2026-12-24:
+# a deleted line leaves the default in force). The first host is arbitrary.
+PROBE_HOSTS = ["passthrough-probe.invalid", "bugs.debian.org", "changelogs.ubuntu.com"]
+CFGDUMP = "/usr/lib/apt-cacher-ng/acngtool cfgdump -c /etc/apt-cacher-ng"
+
+
 def t_no_passthrough(sh, cfg):
-    rc, out, err = sh.sh(f"curl -s -o /dev/null -w '%{{http_connect}}' -x {URL} --proxytunnel --max-time 20 https://passthrough-probe.invalid/")
-    code = out.strip()
-    return result(code == "403", f"CONNECT through the cache: {code or 'no answer'}")
+    codes = {}
+    for host in PROBE_HOSTS:
+        rc, out, err = sh.sh(f"curl -s -o /dev/null -w '%{{http_connect}}' -x {URL} --proxytunnel --max-time 20 https://{host}/")
+        codes[host] = out.strip() or "no answer"
+    return result(all(c == "403" for c in codes.values()), "CONNECT through the cache: " + ", ".join(f"{h} {c}" for h, c in codes.items()))
+
+
+def effective_setting(dump: str, name: str) -> str | None:
+    for line in dump.splitlines():
+        m = re.match(rf"{name}\s*=\s?(.*)$", line)
+        if m:
+            return m[1].strip()
+    return None
+
+
+def permits_none(pattern: str) -> bool:
+    """True when the pattern lets no host on port 443 through. An empty pattern is the daemon's way to say so."""
+    if not pattern:
+        return True
+    try:
+        return not any(re.search(pattern, f"{h}:443") for h in PROBE_HOSTS + ["example.org", "a.b"])
+    except re.error:
+        return False
 
 
 def t_config(sh, cfg):
@@ -69,9 +98,16 @@ def t_config(sh, cfg):
     active = [l.strip() for l in conf.splitlines() if l.strip() and not l.lstrip().startswith("#")]
     proxies = [l for l in active if re.match(r"Proxy\s*:", l)]
     want = f"http://{cfg['egress']}:3128"
-    passthrough = [l for l in active if re.match(r"PassThroughPattern\s*:", l)]
-    ok = len(proxies) == 1 and proxies[0].split(":", 1)[1].strip() == want and not passthrough
-    return result(ok, f"Proxy lines: {proxies}; PassThroughPattern lines: {passthrough}")
+    file_ok = len(proxies) == 1 and proxies[0].split(":", 1)[1].strip() == want
+    rc, dump, _ = sh.sh(CFGDUMP)
+    if rc:
+        return result(None, "the daemon's effective configuration cannot be read")
+    proxy = effective_setting(dump, "Proxy")
+    pattern = effective_setting(dump, "PassThroughPattern")
+    proxy_ok = proxy is not None and proxy.rstrip("/") == want
+    pattern_ok = pattern is not None and permits_none(pattern)
+    return result(file_ok and proxy_ok and pattern_ok,
+                  f"Proxy lines in acng.conf: {proxies}; effective Proxy: {proxy!r}; effective PassThroughPattern: {pattern!r}")
 
 
 def t_secret_files(sh, cfg):

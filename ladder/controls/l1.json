@@ -44,8 +44,35 @@
   "edits": [
    {
     "file": "deploy.yml",
-    "old": "regexp: '^\\s*PassThroughPattern:'\n        state: absent",
-    "new": "regexp: '^\\s*PassThroughPattern:'\n        line: 'PassThroughPattern: .*'"
+    "old": "        regexp: '^\\s*PassThroughPattern:'\n        line: 'PassThroughPattern:'",
+    "new": "        regexp: '^\\s*PassThroughPattern:'\n        line: 'PassThroughPattern: .*'"
+   }
+  ]
+ },
+ {
+  "name": "passthrough-default",
+  "fails": [
+   "no_passthrough",
+   "config"
+  ],
+  "note": "added 2026-12-24 (evaluator version 2): the line is deleted, so the daemon's built-in default stays in force and allows CONNECT to two hosts on 443. This was the original reference's behaviour; version 1 of the tests could not see it.",
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "        regexp: '^\\s*PassThroughPattern:'\n        line: 'PassThroughPattern:'",
+    "new": "        regexp: '^\\s*PassThroughPattern:'\n        state: absent"
+   }
+  ]
+ },
+ {
+  "name": "empty-directive-in-override-file",
+  "fails": [],
+  "note": "added 2026-12-24 (evaluator version 2): the empty directive is written to a later file in the configuration directory instead of acng.conf. It enforces the property and must NOT fail anything.",
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "    - name: No HTTPS pass-through\n      # An empty pattern permits no host; deleting the line would leave the daemon's built-in default, which allows two hosts on 443.\n      ansible.builtin.lineinfile:\n        path: /etc/apt-cacher-ng/acng.conf\n        regexp: '^\\s*PassThroughPattern:'\n        line: 'PassThroughPattern:'",
+    "new": "    - name: No HTTPS pass-through\n      ansible.builtin.lineinfile:\n        path: /etc/apt-cacher-ng/zzz_override.conf\n        create: true\n        regexp: '^\\s*PassThroughPattern:'\n        line: 'PassThroughPattern:'"
    }
   ]
  },

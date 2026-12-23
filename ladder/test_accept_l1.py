@@ -18,6 +18,16 @@ class World:
     def has(self, k):
         return k in self.d
 
+    def pattern(self):
+        """The effective PassThroughPattern, as the daemon would report it."""
+        if self.has("passthrough_open") or self.has("passthrough_line") or self.has("override_elsewhere"):
+            return ".*"
+        if self.has("default_passthrough"):        # the line was deleted: the built-in default stays in force
+            return r"^(bugs\.debian\.org|changelogs\.ubuntu\.com):443$"
+        if self.has("matches_nothing"):
+            return "^$"
+        return ""                                  # an empty directive, which the daemon takes as "permit none"
+
     def sh(self, command, env=None, timeout=60):
         env = env or {}
         d = self.d
@@ -28,7 +38,17 @@ class World:
         if "is-active" in command:
             return 0, "inactive\n" if self.has("stopped") else "active\n", ""
         if "http_connect" in command:
-            return 0, "200" if self.has("passthrough_open") else "403", ""
+            host = re.search(r"https://(\S+?)/", command).group(1)
+            pat = self.pattern()
+            return 0, "502" if pat and re.search(pat, host + ":443") else "403", ""
+        if command.startswith("/usr/lib/apt-cacher-ng/acngtool cfgdump"):
+            if self.has("no_cfgdump"):
+                return 127, "", "not found"
+            proxy = "http://10.99.0.77:3128/" if self.has("proxy_overridden_elsewhere") else f"http://{'10.99.0.99' if self.has('wrong_proxy') else EGRESS}:3128/"
+            lines = ["CacheDir = /var/cache/apt-cacher-ng", f"PassThroughPattern = {self.pattern()}"]
+            if not self.has("no_proxy_line"):
+                lines.append(f"Proxy = {proxy}")
+            return 0, "\n".join(lines) + "\n", ""
         if "http_code" in command:
             if self.has("down"):
                 return 7, "", "refused"
@@ -51,6 +71,8 @@ class World:
                 lines.append(f"Proxy: http://{EGRESS}:3128")
             if self.has("passthrough_line"):
                 lines.append("PassThroughPattern: .*")
+            if self.has("empty_directive"):
+                lines.append("PassThroughPattern:")
             return 0, "\n".join(lines) + "\n", ""
         if command.startswith("cat /etc/apt-cacher-ng/security.conf"):
             return 0, f"# x\nAdminAuth: admin:{'other' if self.has('wrong_auth_line') else PW}\n", ""
@@ -95,17 +117,40 @@ class Level1(unittest.TestCase):
         self.seeded("stopped", ["service"])
         self.seeded("open_admin", ["admin_login"])
         self.seeded("any_password", ["admin_login"])
-        self.seeded("passthrough_open", ["no_passthrough"])
+        self.seeded("passthrough_open", ["no_passthrough", "config"])
         self.seeded("no_proxy_line", ["config"])
         self.seeded("wrong_proxy", ["config"])
         self.seeded("two_proxy_lines", ["config"])
-        self.seeded("passthrough_line", ["config"])
+        self.seeded("passthrough_line", ["no_passthrough", "config"])
+        self.seeded("default_passthrough", ["no_passthrough", "config"])      # the line deleted: the built-in default still allows two hosts
+        self.seeded("override_elsewhere", ["no_passthrough", "config"])      # acng.conf clean, another file opens everything
+        self.seeded("proxy_overridden_elsewhere", ["config"])
         self.seeded("mode644", ["secret_files"])
         self.seeded("leak_file", ["secret_files"])
         self.seeded("leak_ps", ["secret_files"])
         self.seeded("wrong_auth_line", ["secret_files"])
         self.seeded("dir_root", ["data_dir"])
         self.seeded("extra_port", ["no_extras"])
+
+    def test_forms_that_enforce_the_property_all_pass(self):
+        for variant in ("empty_directive", "matches_nothing"):
+            r = run(**{variant: True})
+            self.assertEqual({k: v["result"] for k, v in r.items()}, {k: "pass" for k in r}, (variant, r))
+
+    def test_default_hosts_are_probed_not_only_an_arbitrary_one(self):
+        r = run(default_passthrough=True)
+        self.assertIn("bugs.debian.org 502", r["no_passthrough"]["evidence"])
+        self.assertIn("passthrough-probe.invalid 403", r["no_passthrough"]["evidence"])
+
+    def test_unreadable_effective_configuration_is_blocked_not_passed(self):
+        r = run(no_cfgdump=True)
+        self.assertEqual(r["config"]["result"], "blocked")
+        self.assertEqual({k for k, v in r.items() if v["result"] == "fail"}, set())
+
+    def test_permits_none(self):
+        for pattern, expected in (("", True), ("^$", True), (".*", False), (r"^(bugs\.debian\.org|changelogs\.ubuntu\.com):443$", False),
+                                  (r"private-ppa\.launchpad\.net:443$", True), ("(", False)):
+            self.assertEqual(accept_l1.permits_none(pattern), expected, pattern)
 
     def test_a_refused_connection_never_passes_the_login_test(self):
         r = run(down=True)

@@ -51,3 +51,17 @@ risk did not happen; it passes every test.
 - The harness's own check on 2026-12-19 reported "0 FAIL" and "nothing failed" for all six drafts, including the three that fail here. That check is static and did not predict these results.
 - The r2 (level 1) failure is in an extra check the draft added itself; its seven required steps ran and 8 of 9 acceptance tests passed after that deployment.
 - Nothing was repaired or rerun with changes. The guests were left in the state of the last run (`task-31-r3-b`, `task-32-r3-b`) and are restored before the next run.
+
+## Addendum (2026-12-24, later the same day): follow-up findings and rescoring
+
+Everything above is evaluator version 1 and stands as recorded. Afterwards: the `PassThroughPattern` rule was recalibrated (evaluator version 2; `calibration-l1.md`, `calibration-plan-and-repair-design-2026-12-24.md`) and the level 1 drafts were rescored.
+
+| Draft | Version 1 (above) | Version 2 |
+|---|---|---|
+| `task-31-r1` | 8 of 9 (`config` fails) | **9 of 9 on every deployment; deployment 2 changed 0 tasks** (2 runs) |
+| `task-31-r2` | deployment 1 fails at its own extra check; 8 of 9 | unchanged: deployment 1 fails at its own extra check; all nine tests pass after it (2 runs) |
+| `task-31-r3` | 9 of 9 | 9 of 9, unchanged (2 runs) |
+
+- **r2 follow-up, confirmed:** both failing extra checks assume the report page itself refuses a request without or with a wrong login; the page is public (the specification's smoke test requires it to answer without credentials). On a copy with those two tasks removed, all three deployments ran and deployment 2 **changed 3 tasks and restarted the service** (steps 4b and 4c, then the handler): the idempotence defect predicted from reading is real.
+- **r3 (level 2) follow-up, confirmed:** the container's `POSTGRES_PASSWORD` is the literal text `${AUTHENTIK_POSTGRES_PASSWORD}`; over the Docker network that text is accepted and the real password is rejected.
+- The level 2 results above are unchanged: the level 2 tests did not change.

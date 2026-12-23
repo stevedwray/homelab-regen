@@ -6,7 +6,7 @@ import os
 import subprocess
 from pathlib import Path
 
-EVALUATOR_VERSION = 1   # of the ladder's tests; the lab's acceptance.py has its own number
+EVALUATOR_VERSION = 2   # of the ladder's tests; the lab's acceptance.py has its own number. 1: level 1 `config` failed any active PassThroughPattern line in acng.conf and `no_passthrough` probed one arbitrary host; 2: both judge the effective configuration and the default hosts (docs/ladder/calibration-l1.md)
 
 
 def result(ok: bool | None, evidence: str) -> dict:

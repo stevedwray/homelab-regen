@@ -27,10 +27,11 @@
       notify: restart apt-cacher-ng
 
     - name: No HTTPS pass-through
+      # An empty pattern permits no host; deleting the line would leave the daemon's built-in default, which allows two hosts on 443.
       ansible.builtin.lineinfile:
         path: /etc/apt-cacher-ng/acng.conf
         regexp: '^\s*PassThroughPattern:'
-        state: absent
+        line: 'PassThroughPattern:'
       notify: restart apt-cacher-ng
 
     - name: Upstream proxy
