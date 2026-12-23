@@ -100,3 +100,22 @@ The host had rebooted; both guests were stopped and both snapshots intact. Every
 
 ### Decision needed before recalibrating
 Making the evaluator enforce the property means probing the two default hosts and reading the effective configuration, and **the reference then fails gate 1** until it writes an empty directive. The choice is recorded with the operator's answer in the next commit.
+
+## Repair workflow: prepared in code, not run (2026-12-24)
+
+Written and tested with stubs only. No model was asked anything, no GPU was used for it, and nothing was sent to the Framework.
+
+- `harness/remote.py`: `make_remote_repairer` has the same signature and result as the local model step. It bundles the round's input (the candidate tree, `FEEDBACK.md`, `HISTORY.md`, and the instruction file if given), runs the same isolation check as the local loop on the bundle **before** sending anything, sends one tar over an ssh command the operator supplies, runs the step, and fetches one tar back.
+  The archive reader refuses members outside the destination and anything that is not a plain file or folder. `RemoteSession` brings the Framework's model server up and always puts the previous model back, including when the start or the loop fails.
+- `harness/repair_step.py` (Framework side): reads one round folder, calls `autorepair.make_model_repairer` against Gufo on the Framework's own loopback, writes `out/tree`, `out/info.json` and the session's small logs. It reads no guest address, key or credential.
+- `harness/arms/repair-session.sh start|stop`: the same unload, 95 GiB check and Gufo flags as `arms/run.sh` (a test compares the flags), with the recorded pid and previous model kept for `stop`.
+- `harness/autorepair.py`: `--remote-ssh '<ssh command>'` (with `--remote-base`) as an alternative to `--server`; exactly one of the two is required. The local path is unchanged.
+- `test_remote.py`: 7 tests (round trip, nothing extra is sent, forbidden names stop the bundle before anything is sent, a failing step raises and fetches nothing, unsafe archive members are refused, the session always stops, same Gufo flags as the drafts). The existing 20 harness tests and 37 ladder tests pass.
+
+**What no longer goes to the Framework:** guest addresses, keys, credentials, the evaluator, the references, the controls. **What does:** the candidate's files, the diagnostics text, the history text, the packet (built on the Framework from its own repository copy, as for the drafts).
+
+### Decisions and approvals still open before a repair run
+1. **GPU for repair inference.** Not approved. The loop needs Gufo up for its whole duration (about a minute to start, GLM unloaded, restored at the end).
+2. **The ssh route.** The loop needs to run an ssh command to the Framework with the production-access wrapper, which requires an approval per task. Nothing new is opened, but each loop run needs its own approval.
+3. **`--accommodate`.** `real_executor` passes it, which rewrites `pull: always` to `pull: never` in the run's copy of a candidate. The gate runs used it; the batch 1 scoring runs did not. For one comparison to be fair, repair rounds and first-attempt scoring must use the same setting. Decide, then apply it to both.
+4. **Which drafts to repair**, how many rounds (the loop's `--budget`, default 5), and whether repaired results are reported apart from first attempts (they should be).

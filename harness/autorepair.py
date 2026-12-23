@@ -303,7 +303,9 @@ def main() -> int:
     p.add_argument("--name", required=True)
     p.add_argument("--results", type=Path, required=True)
     p.add_argument("--model", required=True)
-    p.add_argument("--server", required=True)
+    p.add_argument("--server", help="the model server URL, reachable from this machine (the local loop); not with --remote-ssh")
+    p.add_argument("--remote-ssh", help="run only the model step on the Framework through this ssh command prefix, e.g. 'ssh framework' (harness/remote.py); no port is opened")
+    p.add_argument("--remote-base", default="/home/steve/homelab-model-tests/framework/repair", help="with --remote-ssh: the Framework folder that holds the rounds")
     p.add_argument("--api-key-file", type=Path, help="file holding the model server key; omit for none")
     p.add_argument("--profile", default="flash-nothink-gufo")
     p.add_argument("--docs", default="https://docs-rag.lab.gibbsgreatly.xyz/mcp")
@@ -316,9 +318,20 @@ def main() -> int:
     if not a.approved:
         sys.exit("needs --approved: the operator approves guest execution and the GPU model first")
     from profiles import PROFILES
-    key = a.api_key_file.read_text().strip() if a.api_key_file else "none"
-    repairer = make_model_repairer(a.model, a.server, key, PROFILES[a.profile], a.limit, a.docs, a.instruction, a.task)
-    summary = loop(a.candidate.resolve(strict=True), a.name, a.results.resolve(), a.budget, lambda tree, rid: real_executor(tree, rid, a.task), repairer, a.task)
+    if bool(a.server) == bool(a.remote_ssh):
+        sys.exit("give exactly one of --server (the model server is reachable from here) or --remote-ssh (the model step runs on the Framework)")
+    executor = lambda tree, rid: real_executor(tree, rid, a.task)  # noqa: E731
+    if a.remote_ssh:
+        import shlex
+        import remote
+        ssh = shlex.split(a.remote_ssh)
+        repairer = remote.make_remote_repairer(ssh, a.remote_base, a.task, a.model, a.profile, a.limit, a.instruction)
+        with remote.RemoteSession(ssh):       # starts the Framework's model server, and always puts the previous model back
+            summary = loop(a.candidate.resolve(strict=True), a.name, a.results.resolve(), a.budget, executor, repairer, a.task)
+    else:
+        key = a.api_key_file.read_text().strip() if a.api_key_file else "none"
+        repairer = make_model_repairer(a.model, a.server, key, PROFILES[a.profile], a.limit, a.docs, a.instruction, a.task)
+        summary = loop(a.candidate.resolve(strict=True), a.name, a.results.resolve(), a.budget, executor, repairer, a.task)
     print(json.dumps(summary, indent=1))
     return 0
 
