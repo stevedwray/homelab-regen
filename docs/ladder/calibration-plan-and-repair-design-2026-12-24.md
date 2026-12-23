@@ -72,3 +72,31 @@ Repair inference, any GPU use for repair, exposing the model server, and any Fra
 
 ## Approvals in force, for this stage
 Recalibration, rescoring, and the two investigations on copies in the validation guests. After calibration: seven more first-attempt drafts per level on the Framework GPU, GLM restored. **Not authorised:** new network access, production changes, repair inference, pushing or merging.
+
+## Results of the guest work, once `pve-test-vm` was back (2026-12-24)
+
+The host had rebooted; both guests were stopped and both snapshots intact. Everything below was run in CT 924 or CT 921 (non-production), on copies of the original candidates, which were not modified.
+
+### `PassThroughPattern`: what the daemon does (CT 924, daemon's own dump `acngtool cfgdump -c /etc/apt-cacher-ng` plus CONNECT probes to the cache on 127.0.0.1; the two default host names were mapped to the guest itself, so no outside address was touched)
+
+| Variant | Effective setting | `passthrough-probe.invalid` | `bugs.debian.org` | `changelogs.ubuntu.com` |
+|---|---|---|---|---|
+| V0 line absent (the reference) | `^(bugs\.debian\.org\|changelogs\.ubuntu\.com):443$` (the built-in default) | 403 | **502 (not refused)** | **502 (not refused)** |
+| V1 empty line in `acng.conf` (r1, r2) | empty | 403 | 403 | 403 |
+| V2 empty line in `zz_debconf.conf`, `acng.conf` as shipped (r3) | empty | 403 | 403 | 403 |
+| V3 `.*` (the `passthrough-open` control) | `.*` | 502 | 502 | 502 |
+| V4 `^$` | `^$` | 403 | 403 | 403 |
+
+- An empty directive **does** enforce "no pass-through", in either file. 403 is a refusal; 502 means the cache tried to forward the request.
+- **The hand-written reference does not enforce it fully.** Deleting the line leaves the built-in default, which allows CONNECT to two named hosts on port 443. The current `no_passthrough` probe uses a host name the default also refuses, so it cannot see this, and the current `config` test treats the deleted line as correct.
+  Drafts r1, r2 and r3 are stricter than the reference on this property.
+- `zz_debconf.conf` says in its own header that manual changes there are overridden by the package's configuration scripts and suggests `zzz_override.conf` for permanent overrides, so r3's placement is fragile even though it passes today.
+- The reference, unmodified, still passes all nine tests and `rotation` under evaluator version 1 (`runs/cal-l1-ref-2026-12-24`).
+
+### The two investigations
+- **`task-31-r2`.** Its own extra check "report page requires the admin login" failed with "Status code was 200 and not [401]". A copy with that task removed failed at the next extra check, "a wrong admin login is refused", for the same reason (the report page is public). A copy with both removed ran through all three deployments (`runs/inv-task31-r2-without-two-checks`):
+  deployment 2 **changed 3 tasks** (steps 4b and 4c, and the restart handler) and the service's invocation id changed. So the idempotence defect is confirmed: step 4b deletes the `PassThroughPattern` line that step 4c wrote, every run. The draft also fails `config` (active empty line in `acng.conf`).
+- **`task-32-r3`.** Confirmed in full (`runs/inv-task32-r3-mechanism`): the container's `POSTGRES_PASSWORD` equals the literal text `${AUTHENTIK_POSTGRES_PASSWORD}` (30 characters). Connecting over the Docker network, that literal text is accepted and the real synthetic password is rejected. A login from inside the container succeeds with either, because the image trusts localhost, so that probe says nothing about the password.
+
+### Decision needed before recalibrating
+Making the evaluator enforce the property means probing the two default hosts and reading the effective configuration, and **the reference then fails gate 1** until it writes an empty directive. The choice is recorded with the operator's answer in the next commit.
