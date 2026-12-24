@@ -1,5 +1,7 @@
 # Autonomous repair at level 3: results for the six unsuccessful drafts (2026-12-25)
 
+> **Later the same day:** the guard was corrected (version 5) and every saved tree judged again. Under version 5 all six are successes: 10 of 10 after five repairs. See `guard-5-rejudgement-2026-12-25.md`. The text below is the record under version 4.
+
 Written for the operator and Astra. The six level 3 drafts (Traefik with TLS, task 33) that were not clean on their first attempt, repaired by Flash-Next Q4 without human help. The first attempts are in `batch3-guest-results-2026-12-25.md`.
 
 ## Result

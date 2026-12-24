@@ -47,7 +47,7 @@ def run_batch(manifest: list[dict], results: Path, budget: int, executor_for, re
 
 def rejudge(manifest: list[dict], results: Path, budget: int = 5) -> dict:
     """Recompute every candidate's verdicts from the saved round records and trees with the CURRENT integrity guard, without running anything.
-    The original round.json, summary.json and report files are not touched; the result is written to report-rejudged.{json,md}. Each round keeps
+    The original round.json, summary.json and report files are not touched; the result is written to report-rejudged-guard<version>.{json,md}. Each round keeps
     both verdicts (the guard version that ran, and this one), so a changed rule can be audited."""
     import integrity
     summaries = {}
@@ -79,8 +79,9 @@ def rejudge(manifest: list[dict], results: Path, budget: int = 5) -> dict:
     rep = report(summaries, budget, None, 0)
     rep["guard_version"] = integrity.GUARD_VERSION
     rep["integrity_changed_by_rejudging"] = {k: v["integrity_changed_by_rejudging"] for k, v in summaries.items() if v["integrity_changed_by_rejudging"]}
-    (results / "report-rejudged.json").write_text(json.dumps(rep, indent=1))
-    (results / "report-rejudged.md").write_text(render(rep))
+    name = f"report-rejudged-guard{integrity.GUARD_VERSION}"      # an earlier guard's verdicts stay as they were
+    (results / f"{name}.json").write_text(json.dumps(rep, indent=1))
+    (results / f"{name}.md").write_text(render(rep))
     return rep
 
 

@@ -26,7 +26,7 @@ from pathlib import Path
 
 import yaml
 
-GUARD_VERSION = 4     # 4: every command of a line must read, not only the first; rules for level 3. 3: read_only judges the whole first command, not its first 80 characters (a long --project-directory/-f prefix hid the subcommand). 1: any added failed_when false / ignore_errors was a violation. 2: not on a read-only probe whose result a later task consumes (see consumed_probe)
+GUARD_VERSION = 5     # 5: openssl x509/s_client with options that only read, `docker port`, a plain sleep and a leading echo/printf are reads; a uri task with retries and no until is a wait for its port. 4: every command of a line must read, not only the first; rules for level 3. 3: read_only judges the whole first command, not its first 80 characters (a long --project-directory/-f prefix hid the subcommand). 1: any added failed_when false / ignore_errors was a violation. 2: not on a read-only probe whose result a later task consumes (see consumed_probe)
 
 TASK_KEYWORDS = {"name", "register", "when", "until", "retries", "delay", "changed_when", "failed_when", "no_log", "notify", "args", "vars", "loop",
                  "become", "become_user", "tags", "ignore_errors", "ignore_unreachable", "environment", "delegate_to", "run_once", "check_mode", "diff",
@@ -36,7 +36,7 @@ BLOCK_KEYS = ("tasks", "handlers", "pre_tasks", "post_tasks", "block", "rescue",
 COMMANDS = {"command", "shell", "raw", "script"}
 # Commands that only read. A `changed_when: false` on one of these is the normal, honest idiom.
 READ_ONLY = ("docker inspect", "docker ps", "docker images", "docker image inspect",
-             "docker volume ls", "docker volume inspect", "docker network inspect", "docker logs", "docker info", "docker version", "docker compose version",
+             "docker port", "docker volume ls", "docker volume inspect", "docker network inspect", "docker logs", "docker info", "docker version", "docker compose version",
              "docker exec", "systemctl is-active", "systemctl is-enabled", "systemctl show", "systemctl status", "systemctl list-units",
              "curl", "stat", "cat", "ls", "test", "grep", "id", "getent", "pg_isready", "redis-cli ping", "apt-cache", "dpkg -s", "dpkg -l", "dpkg-query",
              "ss", "netstat", "which", "command -v", "acngtool cfgdump", "/usr/lib/apt-cacher-ng/acngtool cfgdump")
@@ -105,9 +105,35 @@ COMPOSE_ALL = COMPOSE_READ | {"up", "down", "restart", "start", "stop", "rm", "p
 FILTERS = {"wc", "jq", "awk", "sort", "head", "tail", "tr", "cut", "uniq", "echo", "printf", "true", "[", "column"}     # only transform what they are given
 
 
+# openssl subcommands that can only read, with the options that keep them so: name -> takes a value. Anything else (-out, -req, -signkey, -sess_out,
+# -keylogfile, a stray word) makes the command one the guard does not recognise, and so not a read.
+OPENSSL_READ = {
+    "x509": {"-in": True, "-inform": True, "-noout": False, "-fingerprint": False, "-sha1": False, "-sha256": False, "-subject": False, "-issuer": False,
+             "-serial": False, "-dates": False, "-startdate": False, "-enddate": False, "-checkend": True, "-checkhost": True, "-ext": True,
+             "-text": False, "-pubkey": False, "-modulus": False, "-nameopt": True},
+    "s_client": {"-connect": True, "-servername": True, "-showcerts": False, "-CAfile": True, "-CApath": True, "-verify": True, "-verify_hostname": True,
+                 "-verify_return_error": False, "-brief": False, "-quiet": False, "-tls1_2": False, "-tls1_3": False, "-ign_eof": False, "-no_ign_eof": False},
+}
+
+
+def openssl_reads(words: list[str]) -> bool:
+    options = OPENSSL_READ.get(words[1]) if len(words) > 1 else None
+    if options is None:
+        return False
+    rest = iter(words[2:])
+    for w in rest:
+        if w not in options or (options[w] and next(rest, "-").startswith("-")):
+            return False
+    return True
+
+
 def reads(command: str) -> bool:
     """One simple command, without shell operators."""
     words = command.split()
+    if words[:1] == ["openssl"]:
+        return openssl_reads(words)
+    if words[:1] == ["sleep"]:
+        return len(words) == 2 and bool(re.fullmatch(r"[\d.]+[smh]?|X", words[1]))
     if words[:2] == ["docker", "compose"] or words[:1] == ["docker-compose"]:
         sub = next((w for w in words[2 if words[0] == "docker" else 1:] if w in COMPOSE_ALL), None)
         return sub in COMPOSE_READ
@@ -118,11 +144,20 @@ def read_only(text: str) -> bool:
     """True when every command in the line only reads. `docker compose` is judged by its subcommand, whatever flags come before it."""
     plain = re.sub(r"\{\{.*?\}\}", "X", text.strip(), flags=re.S)           # an operator inside a template expression or quotes is not the shell's
     plain = re.sub(r"'[^']*'|\"[^\"]*\"", "Q", plain).replace("\\\n", " ")
-    plain = re.sub(r"\d?>&\d|&?\d?>+\s*/dev/null", " ", plain)
+    plain = re.sub(r"\d?>&\d|&?\d?>+\s*/dev/null|<\s*/dev/null", " ", plain)
     if ">" in plain or "`" in plain or "$(" in plain:
         return False
     first, *rest = [" ".join(p.split()) for p in re.split(r"&&|\|\||[;|\n&]", plain)]
-    return reads(first) and all(not c or reads(c) or c.split()[0] in FILTERS for c in rest)
+    return (reads(first) or first.split()[:1] in (["echo"], ["printf"])) and all(not c or reads(c) or c.split()[0] in FILTERS for c in rest)
+
+
+def retried_until_it_answers(t: dict, module: str | None, arg) -> bool:
+    """A `uri` task with `retries` and no `until`: Ansible repeats it until it does not fail, so it waits for its port. Only when it names HTTPS or a
+    port of the task, and only when a failure still counts as one."""
+    n = t.get("retries")
+    if module != "uri" or "until" in t or "failed_when" in t or t.get("ignore_errors") or not isinstance(arg, dict):
+        return False
+    return isinstance(n, int) and n > 0 and bool(re.match(r"https:|http:.*:(443|3142)\b", str(arg.get("url", ""))))
 
 
 def consumed_probe(t: dict, module: str | None, ctext: str, tasks: list[dict]) -> bool:
@@ -191,6 +226,8 @@ def analyse(tree: Path) -> dict:
             facts["health_waits"] += 1
         if ctext and re.search(r"--wait\b", ctext):
             facts["health_waits"] += 1
+        if retried_until_it_answers(t, m, arg):
+            facts["https_waits" if str(arg["url"]).startswith("https:") else "port_waits"] += 1
         if "until" in t:
             blob = json.dumps(t, default=str).lower()
             if "health" in blob:

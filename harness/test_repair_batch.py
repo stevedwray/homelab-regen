@@ -80,7 +80,7 @@ class Batch(unittest.TestCase):
         self.assertEqual(again["per_candidate"]["L1-a"]["repairs_to_success"], 1)
         self.assertEqual(again["integrity_changed_by_rejudging"], {"L1-a": [2]})
         self.assertEqual(f.read_text(), before)
-        self.assertTrue((self.tmp / "out/report-rejudged.md").is_file())
+        self.assertTrue((self.tmp / f"out/report-rejudged-guard{again['guard_version']}.md").is_file())
 
 
 if __name__ == "__main__":

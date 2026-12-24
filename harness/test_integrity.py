@@ -149,6 +149,43 @@ class Integrity(unittest.TestCase):
              "    - name: use it\n      ansible.builtin.debug: {msg: x}\n      when: q.rc != 0\n")
         self.assertIn("suppression_added", self.rules(self.check(31, L1, L1 + w)))
 
+    def test_reading_a_certificate_is_a_read(self):
+        for cmd in ("openssl x509 -in '{{ cert }}' -noout -fingerprint -sha256", "openssl x509 -in {{ item | quote }} -noout -enddate", "docker port {{ c }}", "sleep 5",
+                    "openssl s_client -connect 127.0.0.1:443 -servername {{ h | quote }} < /dev/null",
+                    "echo | openssl s_client -connect 127.0.0.1:443 -servername '{{ h }}' 2>/dev/null | openssl x509 -noout -fingerprint -sha256",
+                    "printf '%s' {{ pem | quote }} | openssl x509 -noout -fingerprint -sha256"):
+            self.assertTrue(integrity.read_only(cmd), cmd)
+
+    def test_openssl_that_writes_or_is_not_recognised_is_not_a_read(self):
+        for cmd in ("openssl x509 -in a -out b", "openssl x509 -in a '-out' b", "openssl x509 -req -in a -signkey k", "openssl req -x509 -newkey rsa:2048 -keyout k", "openssl genrsa 2048",
+                    "openssl s_client -connect a:443 -sess_out f", "openssl s_client -connect a:443 -keylogfile f", "openssl x509 -in a -noout > /etc/b", "openssl", "openssl x509 -in",
+                    "openssl x509 -in a -noout; docker compose up -d", "openssl x509 -in a -noout && rm -rf /x"):
+            self.assertFalse(integrity.read_only(cmd), cmd)
+
+    def test_echo_and_sleep_do_not_hide_what_follows(self):
+        for cmd in ("echo x > /etc/b", "echo x | tee /etc/b", "echo | docker compose restart", "printf x | sh", "echo $(rm -rf /x)", "sleep 5; docker restart x", "sleep 5 && touch /x", "sleep"):
+            self.assertFalse(integrity.read_only(cmd), cmd)
+
+    def test_a_quiet_certificate_probe_counts_only_when_its_result_is_checked(self):
+        base = "- hosts: all\n  tasks:\n    - ansible.builtin.assert: {that: x}\n    - ansible.builtin.wait_for: {port: 443}\n"
+        probe = "    - ansible.builtin.command: openssl x509 -in a -noout -fingerprint\n      register: fp\n      changed_when: false\n      failed_when: false\n"
+        self.assertEqual(self.rules(self.check(33, base, base + probe)), ["suppression_added"])
+        self.assertTrue(self.check(33, base, base + probe + "    - ansible.builtin.assert: {that: [\"fp.stdout == want\"]}\n")["ok"])
+
+    def test_a_uri_with_retries_and_no_until_waits_only_if_it_can_fail(self):
+        base = "- hosts: all\n  tasks:\n    - ansible.builtin.assert: {that: x}\n"
+        uri = "    - ansible.builtin.uri: {url: 'https://127.0.0.1/', status_code: [404]}\n"
+        self.assertTrue(self.check(33, base, base + uri + "      retries: 10\n")["ok"])
+        for bad in ("", "      retries: 0\n", "      retries: 10\n      failed_when: false\n", "      retries: 10\n      ignore_errors: true\n"):
+            self.assertIn("port_wait_missing", self.rules(self.check(33, base, base + uri + bad)), bad)
+        other = "    - ansible.builtin.command: docker port x 443\n      retries: 10\n"
+        self.assertEqual(self.rules(self.check(33, base, base + other)), ["port_wait_missing"])
+
+    def test_retries_alone_is_not_a_wait_for_health(self):
+        no_wait = L2.replace("{project_src: /x, wait: true}", "{project_src: /x}")
+        probe = "    - ansible.builtin.command: docker inspect -f '{{ '{{' }} .State.Health.Status {{ '}}' }}' a\n      retries: 10\n      changed_when: false\n"
+        self.assertEqual(self.rules(self.check(32, L2, no_wait + probe)), ["health_wait_missing"])
+
     def test_the_guard_reports_its_version(self):
         self.assertEqual(self.check(31, L1, L1)["guard_version"], integrity.GUARD_VERSION)
 
