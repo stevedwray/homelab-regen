@@ -54,7 +54,11 @@ Two corrections:
 1. The test simulates the missing guest and fails if anything tries to connect to the validation host.
 2. `validation/run_candidate.py` takes a lock per guest and refuses to restore a guest that another run on the same workstation is using. A run started from a different machine is not covered.
 
+## Gate 4: the documentation library
+
+Holds, 2026-12-25: 12 of 12 needs found in the live library, 11 at rank 1. Details, and the change in the library's search code, are in `corpus-2-record-2026-12-19.md`.
+
 ## Still open before a scored run
 
-- The documentation ranking check for level 3's twelve questions (`ladder/doc_coverage.py`), which queries the live library.
-- The scored run itself, under a new frozen configuration.
+- Installing this version on the Framework, and recording the model file's hash and the Gufo build in configuration 3.
+- The scored run itself, under configuration 3.

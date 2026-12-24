@@ -53,3 +53,32 @@ manifest `vendor-manifest.before.json` (SHA-256 `fc6ee7e6…3d`). Each of these 
 - The service's certificate is now a public one that the system trust store verifies. Run the harness scripts without `--ca`; the homelab root fails against it. Verification stays on.
 - Any comparison with a run made before this load has to say it crosses corpus 1 to corpus 2.
 - The embedding run used the Framework's embeddings server. At that time its GPU was 0% busy and no client was connected.
+
+## Addition, 2026-12-25: the search code also changed
+
+"Corpus 2" names the documents. It does not name the service's search code, which changed during the ladder runs. This was found on 2026-12-25 from the deploy records in the
+`proxmox-homelab` repo (`docs/docs-rag-vendor/test-plan.md`) and from the saved searches of our own runs.
+
+| Runs | Search |
+|---|---|
+| The checks above (2026-12-19, morning) | by meaning only |
+| Batch 1 (2026-12-19, 16:20 to 16:58) | hybrid (meaning plus rare keywords), across a redeploy at 16:33 that cost level 1 r3 three lookups |
+| Batch 2 and the repairs (2026-12-24) | hybrid, the deploy of 2026-12-23 (`bbba7af7`): faster keyword search with a 1 s limit, and chunks that share a heading no longer merged |
+
+- **Every draft and repair had hybrid search**, so no scored result used the search that the checks above measured. Batch 1 and batch 2 did not have the same version of it.
+- **Results can differ between identical searches.** A keyword search that takes over 1 s is dropped without notice. In batch 2, 33 of 228 searches both took 1 s or more and came back in
+  plain similarity order, which fits that; the service's logs were not read, so it is not confirmed.
+- **An unknown component name** returns only "Error executing tool search_vendor_docs", without the intended list of close names. Three repair searches met this.
+
+The code was merged into `proxmox-homelab` stable on 2026-12-25 (`95f00726`), identical to the last recorded deploy.
+
+**Coverage repeated on 2026-12-25 with hybrid search on** (`ladder/doc-coverage-hybrid-2026-12-25.json`): the documents are unchanged (42 components, 130,353 chunks).
+
+| Level | Needs found in the top 8 | At rank 1 |
+|---|---|---|
+| 1 | 11 of 11 (was 10) | 8 |
+| 2 | 11 of 11 | 11 |
+| 3 (first check) | 12 of 12 | 11 |
+
+Level 1 "admin login" is now found, at rank 7. "Upstream proxy" fell from rank 4 to 6 and "report page" from 2 to 6. Level 2 "redis save" rose from 2 to 1. Level 3's one need below rank 1 is the read-only mount in compose, at rank 4.
+The page that explains Traefik's certificate reload behaviour is at rank 1. As before, this shows that a passage can be found, not that a model uses it well.

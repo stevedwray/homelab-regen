@@ -117,4 +117,4 @@ It gives the same verdict as version 3 on all 54 saved trees.
 **Levels 1 and 2.** Their packets are byte-identical to the frozen configuration, and their acceptance tests are unchanged. Shared files did change, so the next scored run needs a new configuration,
 to be frozen after the gate.
 
-**Gate (later the same day):** passed in the guest; see `calibration-l3.md`. Still open: the documentation ranking check, whose twelve level 3 questions are in `ladder/doc_coverage.py`.
+**Gate (later the same day):** passed in the guest; see `calibration-l3.md`. The documentation check passed on 2026-12-25, 12 of 12.
