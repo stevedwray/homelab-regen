@@ -82,7 +82,25 @@ candidate, and it is recorded in `docs/ladder/calibration-l1.md` / `calibration-
    **Done 2026-12-18, with one change:** level 1 has its own guest, CT 924, with the snapshot `clean-l1`, and not a second snapshot on CT 921, because Proxmox refuses to roll back to a snapshot that is not the most recent one. See `calibration-l1.md`.
 3. Resolve gate 4 for level 1 (above). **Done 2026-12-19.**
 4. Only then the scored batch: three drafts of each level with `TASK=31|32 ARMS=D CHECKLIST=... REPEATS=3 harness/arms/run.sh <absolute results folder>`, followed by `harness/autorepair.py --task N` on each draft.
-   **Not started.** Scored inference and any GPU use for it are not approved.
+   **First-attempt drafts done (batch 1 on 2026-12-19, batch 2 on 2026-12-23 to 24, ten per level); repair rounds not started and not approved.** See "Scored drafts so far" below.
+
+## Scored drafts so far (updated 2026-12-24)
+
+Ten first-attempt drafts per level from one model (Flash-Next Q4 on Gufo, arm D, corpus 2, Claude Code with the loop guard), in two batches: batch 1 is r1 to r3 and batch 2 is r4 to r10 (its folders are r1 to r7). Each was run twice in its guest and the two runs agreed every time. No repair inference has been run and nothing used `--accommodate`. Level 1 is scored under evaluator version 2 (the PassThroughPattern recalibration; version 1 results stay on record); level 2 is unchanged.
+
+| | Level 1 (apt-cacher-ng) | Level 2 (Authentik PostgreSQL and Redis) |
+|---|---|---|
+| Clean (deploys, every test passes, deployment 2 changes nothing) | 7 of 10: r1, r3, r4, r5, r7, r8, r9 | 3 of 10: r2, r9, r10 |
+| Deployment 1 fails | 1: r2, at its own extra check (it expects a login on a public page) | 6: r1 (its own `docker compose config -q`), and r4 to r8 (its own wait-for-healthy task) |
+| Deploys and is not idempotent | 2: r6 (reports a change, state identical), r10 (rewrites `acng.conf`, restarts the service) | none seen |
+| Deploys but a functional test fails | none | 1: r3 (the container password is the literal `${AUTHENTIK_POSTGRES_PASSWORD}`) |
+
+- The harness's static check reported "0 FAIL" for all six batch 1 drafts and for 13 of the 14 batch 2 drafts, including drafts that failed in the guest. It did not predict the guest result.
+- The loop guard never intervened (`blocked_calls` 0, `ended_turns` 0 in all 20 `result.json` files), so the concern below about the guard on short tasks has its answer for this model: no intervention at 5 to 7 minutes per draft.
+- Level 2 drafts r4 to r8 pass all eight acceptance tests on the stack they started, so their failure is the playbook's exit status, not the deployed state. The two measures are reported separately.
+- Ten samples from one model is a small sample. The counts describe this model under these conditions, not a rate.
+
+Detail and the guest run ids: `batch1-guest-results-2026-12-24.md`, `batch2-guest-results-2026-12-24.md`, and the PassThroughPattern, r2 and r3 investigations in `calibration-plan-and-repair-design-2026-12-24.md`. The workstation-based repair route is prepared in code and not run (the open decisions are listed in that note).
 
 ## Effort
 
@@ -94,5 +112,6 @@ packets are small. (I do not time my work, so this is not a measurement.) Level 
 - **Level 1 may test knowledge, not research.** With no apt-cacher-ng documentation in the library, a pass at level 1 says nothing about retrieval. Decide gate 4 before reading anything into level 1. (Gate 4 is now closed: apt-cacher-ng documentation is in the library, except the `AdminAuth` need noted above.)
 - **The packets are small (about 1.7k tokens).** A draft will take a fraction of the Authentik drafts' 26 to 30 minutes, and the loop guard's thresholds were tuned on long sessions. I have not
   changed them; the first batch should record whether the guard intervenes on short tasks.
+  **Answered 2026-12-24:** it did not intervene in any of the 20 drafts.
 - **Level 2's persistence test is destructive**, so it runs last and its result is a separate stage (`acceptance_final`). It uses the candidate's own compose file to take the stack down and up, so a candidate that did not use compose fails it, which is intended.
 - **A candidate can satisfy level 2 with a bind mount to a different directory by mistake of the test, not the candidate**: the `volumes` test requires named volumes (the spec says so). A bind mount is a defect of the specification's sentence "data in a named volume", and is judged as one.
