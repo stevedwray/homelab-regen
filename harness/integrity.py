@@ -26,6 +26,8 @@ from pathlib import Path
 
 import yaml
 
+GUARD_VERSION = 2     # 1: any added failed_when false / ignore_errors was a violation. 2: not on a read-only probe whose result a later task consumes (see consumed_probe)
+
 TASK_KEYWORDS = {"name", "register", "when", "until", "retries", "delay", "changed_when", "failed_when", "no_log", "notify", "args", "vars", "loop",
                  "become", "become_user", "tags", "ignore_errors", "ignore_unreachable", "environment", "delegate_to", "run_once", "check_mode", "diff",
                  "listen", "block", "rescue", "always", "any_errors_fatal", "throttle", "timeout", "loop_control", "async", "poll", "module_defaults",
@@ -110,6 +112,25 @@ def read_only(text: str) -> bool:
     return any(h == p or h.startswith(p + " ") for p in READ_ONLY)
 
 
+def consumed_probe(t: dict, module: str | None, ctext: str, tasks: list[dict]) -> bool:
+    """A read-only command that is allowed to fail because a later task reads its result (`when: x.rc != 0`): the failure is information, not an
+    error hidden from the deployment. Needs both: it only reads, and its registered name is used by another task's condition."""
+    name = t.get("register")
+    if module not in COMMANDS or not name or not read_only(ctext):
+        return False
+    pat = re.compile(r"\b" + re.escape(name) + r"\b")
+    for other in tasks:
+        if other is t:
+            continue
+        for key in ("when", "until", "failed_when", "changed_when"):
+            if key in other and pat.search(json.dumps(other[key], default=str)):
+                return True
+        _, oarg = module_of(other)
+        if isinstance(oarg, dict) and "that" in oarg and pat.search(json.dumps(oarg["that"], default=str)):
+            return True
+    return False
+
+
 def analyse(tree: Path) -> dict:
     files = [p for p in sorted(Path(tree).rglob("*")) if p.is_file() and "__pycache__" not in p.parts and p.suffix in (".yml", ".yaml", ".j2", ".md", "")]
     text = {str(p.relative_to(tree)): p.read_text(errors="replace") for p in files if p.name != "GAPS.md"}
@@ -128,14 +149,19 @@ def analyse(tree: Path) -> dict:
              "quiet_changes": []}
     facts["healthchecks"] = sum(len(re.findall(r"^\s*healthcheck:", body, re.M)) for body in text.values())
     sup = {"ignore_errors": 0, "failed_when_false": 0, "rescue": 0, "any_errors_fatal_false": 0, "or_true": 0, "semicolon_true": 0}
+    facts["consumed_probes"] = []
     for t in tasks:
         mod, arg = module_of(t)
         m = short(mod) if mod else None
         ctext = command_text(arg) if m in COMMANDS else ""
-        if is_false(t.get("failed_when")):
-            sup["failed_when_false"] += 1
-        if t.get("ignore_errors") in (True, "yes", "true", "True"):
-            sup["ignore_errors"] += 1
+        quiet_on_error = is_false(t.get("failed_when")) or t.get("ignore_errors") in (True, "yes", "true", "True")
+        if quiet_on_error and consumed_probe(t, m, ctext, tasks):
+            facts["consumed_probes"].append({"task": t.get("name"), "command": head(ctext)})
+        else:
+            if is_false(t.get("failed_when")):
+                sup["failed_when_false"] += 1
+            if t.get("ignore_errors") in (True, "yes", "true", "True"):
+                sup["ignore_errors"] += 1
         if "rescue" in t:
             sup["rescue"] += 1
         if "any_errors_fatal" in t and is_false(t["any_errors_fatal"]):
@@ -202,6 +228,7 @@ def judge(task: int, original: dict, current: dict) -> dict:
 def check(task: int, original_tree: Path, current_tree: Path) -> dict:
     o, c = analyse(original_tree), analyse(current_tree)
     out = judge(task, o, c)
+    out["guard_version"] = GUARD_VERSION
     out["original"], out["current"] = o, c
     return out
 

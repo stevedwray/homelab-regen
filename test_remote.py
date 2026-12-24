@@ -142,6 +142,15 @@ class SameConditionsAsTheDrafts(unittest.TestCase):
         flags = lambda path: re.search(r"gufo serve (.*?) >", (HARNESS / path).read_text()).group(1).replace('"$D/serve.log"', "")  # noqa: E731
         self.assertEqual(flags("arms/run.sh").split(), flags("arms/repair-session.sh").split())
 
+    def test_the_restore_request_goes_where_run_sh_sends_it_and_a_failed_restore_is_an_error(self):
+        """The pilot found the restore posting to /v1/ (a 404), so nothing was reloaded and nothing said so."""
+        endpoint = lambda path: re.search(r"localhost:8099(/v1/[a-z/]*)", (HARNESS / path).read_text()).group(1)  # noqa: E731
+        self.assertEqual(endpoint("arms/repair-session.sh"), endpoint("arms/run.sh"))
+        self.assertEqual(endpoint("arms/repair-session.sh"), "/v1/chat/completions")
+        text = (HARNESS / "arms/repair-session.sh").read_text()
+        self.assertIn('[ "$code" = 200 ] ||', text)
+        self.assertIn("was not restored", text)
+
 
 if __name__ == "__main__":
     unittest.main()

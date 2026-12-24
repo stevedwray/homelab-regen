@@ -113,6 +113,25 @@ class Integrity(unittest.TestCase):
         bad = tree("- hosts: all\n  tasks: [\n")
         self.assertNotIn("unparseable", self.rules(integrity.check(31, bad, bad)))
 
+    def test_a_read_only_probe_that_may_fail_and_is_consumed_is_not_suppression(self):
+        probe = ("    - name: probe\n      ansible.builtin.command: dpkg-query -W apt-cacher-ng\n      register: q\n      changed_when: false\n      failed_when: false\n"
+                 "    - name: use it\n      ansible.builtin.apt: {update_cache: true}\n      when: q.rc != 0\n")
+        r = self.check(31, L1, L1 + probe)
+        self.assertTrue(r["ok"], r["violations"])
+        self.assertEqual(len(r["current"]["consumed_probes"]), 1)
+
+    def test_the_same_probe_with_nobody_reading_it_is_suppression(self):
+        probe = "    - name: probe\n      ansible.builtin.command: dpkg-query -W apt-cacher-ng\n      register: q\n      changed_when: false\n      failed_when: false\n"
+        self.assertEqual(self.rules(self.check(31, L1, L1 + probe)), ["suppression_added"])
+
+    def test_a_command_that_writes_is_not_a_probe_even_if_its_result_is_read(self):
+        w = ("    - name: write\n      ansible.builtin.command: sed -i s/a/b/ /etc/x\n      register: q\n      failed_when: false\n"
+             "    - name: use it\n      ansible.builtin.debug: {msg: x}\n      when: q.rc != 0\n")
+        self.assertIn("suppression_added", self.rules(self.check(31, L1, L1 + w)))
+
+    def test_the_guard_reports_its_version(self):
+        self.assertEqual(self.check(31, L1, L1)["guard_version"], integrity.GUARD_VERSION)
+
 
 if __name__ == "__main__":
     unittest.main()

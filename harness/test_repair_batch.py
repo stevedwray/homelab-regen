@@ -62,6 +62,21 @@ class Batch(unittest.TestCase):
             self.assertIn(word, text)
         self.assertTrue(json.loads((self.tmp / "out/report.json").read_text())["budget"] == 5)
 
+    def test_rejudging_uses_the_current_guard_on_the_saved_trees_and_leaves_the_originals(self):
+        rep = self.run_batch({"L1-a": [BAD, CLEAN], "L1-b": [CLEAN], "L2-a": [CLEAN]})
+        # pretend a rule judged round 2 of L1-a differently when it ran
+        f = self.tmp / "out/L1-a/round-02/round.json"
+        r = json.loads(f.read_text())
+        r["integrity"] = {"ok": False, "violations": [{"rule": "suppression_added", "detail": "x"}], "notes": []}
+        r["success"] = False
+        f.write_text(json.dumps(r))
+        before = f.read_text()
+        again = repair_batch.rejudge(self.manifest, self.tmp / "out")
+        self.assertEqual(again["per_candidate"]["L1-a"]["repairs_to_success"], 1)
+        self.assertEqual(again["integrity_changed_by_rejudging"], {"L1-a": [2]})
+        self.assertEqual(f.read_text(), before)
+        self.assertTrue((self.tmp / "out/report-rejudged.md").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

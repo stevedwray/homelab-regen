@@ -33,7 +33,11 @@ case "${1:-}" in
     fi
     pgrep -x gufo >/dev/null && { echo "a gufo is still running; the previous model was not restored" >&2; exit 1; }
     was=$(cat "$STATE/was" 2>/dev/null)
-    [ -n "$was" ] && api -m 1500 -o /dev/null -w "restore %{http_code}\n" -H "Content-Type: application/json" -d "{\"model\":\"$was\",\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}" localhost:8099/v1/
+    if [ -n "$was" ]; then
+      code=$(api -m 1500 -o /dev/null -w "%{http_code}" -H "Content-Type: application/json" -d "{\"model\":\"$was\",\"max_tokens\":1,\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}" localhost:8099/v1/chat/completions)
+      echo "restore $was $code"
+      [ "$code" = 200 ] || { echo "the previous model $was was not restored (http $code)" >&2; exit 1; }
+    fi
     rm -f "$STATE/was"; echo stopped ;;
   *) echo "usage: repair-session.sh start|stop" >&2; exit 2 ;;
 esac

@@ -45,6 +45,44 @@ def run_batch(manifest: list[dict], results: Path, budget: int, executor_for, re
     return rep
 
 
+def rejudge(manifest: list[dict], results: Path, budget: int = 5) -> dict:
+    """Recompute every candidate's verdicts from the saved round records and trees with the CURRENT integrity guard, without running anything.
+    The original round.json, summary.json and report files are not touched; the result is written to report-rejudged.{json,md}. Each round keeps
+    both verdicts (the guard version that ran, and this one), so a changed rule can be audited."""
+    import integrity
+    summaries = {}
+    for item in manifest:
+        base = results / item["name"]
+        files = sorted(base.glob("round-*/round.json"))
+        if not files:
+            continue
+        rounds = [json.loads(f.read_text()) for f in files]
+        for r in rounds:
+            now = integrity.check(item["task"], base / "start", Path(r["tree_in"]))
+            r["integrity_original"] = r.get("integrity")
+            r["integrity"] = {"ok": now["ok"], "violations": now["violations"], "notes": now["notes"], "guard_version": now["guard_version"]}
+            r["success"] = bool(r["outcome"]["clean"] and now["ok"])
+        first = next((r["repairs_applied"] for r in rounds if r["success"]), None)
+        success = first is not None
+        last = rounds[-1]
+        summaries[item["name"]] = {
+            "task": item["task"], "candidate": item["name"], "success": success, "rounds": len(rounds), "repairs_to_success": first,
+            "cumulative_success": {str(n): first is not None and first <= n for n in range(0, budget + 1)},
+            "inference_s": sum(r.get("repair_s", 0) for r in rounds), "execution_s": sum(r.get("execution_s", 0) for r in rounds),
+            "regressions": [{"round": r["round"], "broken": r.get("previously_passing_now_broken", []), "worse": r.get("worse_than_previous", False)}
+                            for r in rounds if r.get("previously_passing_now_broken") or r.get("worse_than_previous")],
+            "stopped": None if success else last.get("stopped"),
+            "integrity_violations": [{"round": r["round"], "violations": r["integrity"]["violations"]} for r in rounds if not r["integrity"]["ok"]],
+            "integrity_changed_by_rejudging": [r["round"] for r in rounds if r["integrity_original"] is not None and r["integrity_original"]["ok"] != r["integrity"]["ok"]],
+            "final": last["outcome"]}
+    rep = report(summaries, budget, None, 0)
+    rep["guard_version"] = integrity.GUARD_VERSION
+    rep["integrity_changed_by_rejudging"] = {k: v["integrity_changed_by_rejudging"] for k, v in summaries.items() if v["integrity_changed_by_rejudging"]}
+    (results / "report-rejudged.json").write_text(json.dumps(rep, indent=1))
+    (results / "report-rejudged.md").write_text(render(rep))
+    return rep
+
+
 def report(summaries: dict, budget: int, error: str | None, wall_s: float) -> dict:
     def cumulative(names):
         return {str(n): sum(1 for k in names if summaries[k]["cumulative_success"].get(str(n))) for n in REPORT_AT if n <= budget}
@@ -77,9 +115,10 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--manifest", type=Path, required=True)
     p.add_argument("--results", type=Path, required=True)
-    p.add_argument("--remote-ssh", required=True, help="the ssh command prefix that reaches the Framework (with its approval), e.g. '/path/with-secrets-prod-framework ssh framework'")
+    p.add_argument("--rejudge", action="store_true", help="recompute verdicts from the saved rounds with the current guard; runs nothing, needs no approval or ssh")
+    p.add_argument("--remote-ssh", help="the ssh command prefix that reaches the Framework (with its approval), e.g. '/path/with-secrets-prod-framework ssh framework'")
     p.add_argument("--remote-base", default="/home/steve/homelab-model-tests/framework/repair-2026-12-24")
-    p.add_argument("--model", required=True)
+    p.add_argument("--model")
     p.add_argument("--profile", default="flash-nothink-gufo")
     p.add_argument("--budget", type=int, default=5)
     p.add_argument("--limit", type=int, default=3600, help="seconds per repair session")
@@ -87,6 +126,11 @@ def main() -> int:
     p.add_argument("--accommodate", action="store_true", help="off unless given; first-attempt scoring used none")
     p.add_argument("--approved", action="store_true", help="the operator has approved guest execution and the GPU model for this run")
     a = p.parse_args()
+    if a.rejudge:
+        print(render(rejudge(json.loads(a.manifest.read_text()), a.results.resolve(), a.budget)))
+        return 0
+    if not a.remote_ssh or not a.model:
+        sys.exit("--remote-ssh and --model are required unless --rejudge")
     if not a.approved:
         sys.exit("needs --approved: the operator approves guest execution and the GPU model first")
     import remote
