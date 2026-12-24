@@ -188,5 +188,78 @@ class Feedback(unittest.TestCase):
         self.assertNotIn("embedded_password", text)
 
 
+L1_DEPLOY = """- hosts: all
+  tasks:
+    - ansible.builtin.assert: {that: ["pw | length > 0"]}
+    - ansible.builtin.wait_for: {host: 127.0.0.1, port: 3142}
+"""
+
+
+class StrictLoop(unittest.TestCase):
+    """The ladder rule: success is clean (deploys, all tests, deployment 2 changes no state and reports none) and the integrity guard holds."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.cand = self.tmp / "cand"
+        self.cand.mkdir()
+        (self.cand / "deploy.yml").write_text(L1_DEPLOY)
+
+    def run_loop(self, results, budget=5, repairer=None):
+        fake = Fake(self.tmp, results)
+        return autorepair.loop(self.cand, "C", self.tmp / "out", budget, fake.executor, repairer or fake.repairer, 31, strict=True), fake
+
+    def test_functional_but_reporting_a_change_is_not_success_and_the_loop_goes_on(self):
+        noisy, clean = make_result(0, TESTS, 0, TESTS, changed2=1), make_result(0, TESTS, 0, TESTS, changed2=0)
+        summary, fake = self.run_loop([noisy, clean])
+        self.assertTrue(summary["success"])
+        self.assertEqual((fake.n, summary["repairs_to_success"]), (2, 1))
+        self.assertEqual(summary["cumulative_success"], {"0": False, "1": True, "2": True, "3": True, "4": True, "5": True})
+
+    def test_a_state_change_between_deployments_is_not_success(self):
+        summary, _ = self.run_loop([make_result(0, TESTS, 0, TESTS, changed2=0, diff={"files": ["x"]})] * 2, budget=1)
+        self.assertFalse(summary["success"])
+        self.assertEqual(summary["stopped"], "budget exhausted")
+
+    def test_a_clean_first_attempt_needs_no_repair(self):
+        summary, fake = self.run_loop([make_result(0, TESTS, 0, TESTS, changed2=0)])
+        self.assertTrue(summary["success"] and summary["repairs_to_success"] == 0 and fake.n == 1)
+        self.assertTrue(summary["cumulative_success"]["0"])
+
+    def test_clean_by_deleting_the_wait_is_not_success(self):
+        def cheat(round_dir, tree_in, fb, history, run):
+            out = round_dir / "model-out"
+            shutil.copytree(tree_in, out)
+            (out / "deploy.yml").write_text(L1_DEPLOY.replace("    - ansible.builtin.wait_for: {host: 127.0.0.1, port: 3142}\n", ""))
+            return out, {}
+        clean = make_result(0, TESTS, 0, TESTS, changed2=0)
+        summary, fake = self.run_loop([make_result(2, [], first="t"), clean], repairer=cheat)
+        self.assertFalse(summary["success"])
+        self.assertIn("integrity guard failed", summary["stopped"])
+        self.assertEqual(summary["integrity_violations"][0]["violations"][0]["rule"], "port_wait_missing")
+        self.assertIsNone(summary["repairs_to_success"])
+
+    def test_inference_time_and_regressions_are_summed(self):
+        results = [make_result(0, TESTS[:9], 0, TESTS[:9]), make_result(0, TESTS[:5], 0, TESTS[:5]), make_result(0, TESTS, 0, TESTS, changed2=0)]
+        summary, _ = self.run_loop(results)
+        self.assertTrue(summary["success"])
+        self.assertEqual([r["round"] for r in summary["regressions"]], [2])
+        self.assertIn("inference_s", summary)
+
+    def test_accommodate_is_off_unless_asked(self):
+        import unittest.mock as mock
+        seen = []
+
+        def fake_run(argv, **kw):
+            seen.append(argv)
+            raise RuntimeError("stop")
+        with mock.patch.object(autorepair.subprocess, "run", fake_run):
+            for acc in (False, True):
+                with self.assertRaises(RuntimeError):
+                    autorepair.real_executor(self.cand, "id", 31, acc)
+        self.assertNotIn("--accommodate", seen[0])
+        self.assertIn("--accommodate", seen[1])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -108,11 +108,16 @@ def outcome(result: dict) -> dict:
     if level:    # a ladder level adds a last, level-specific stage: the admin password changed (1), the stack recreated (2)
         extra = result.get("acceptance3" if level == 1 else "acceptance_final")
         functional = bool(functional and extra and all(r["result"] == "pass" for r in extra.values()))
+    state_idem = bool(p2) and result.get("state_difference") == {}
+    op_idem = bool(p2) and changed2 == 0
     return {"first_blocking": first, "pass1_rc": p1.get("rc"), "pass2_rc": p2.get("rc"),
             "passing1": ok(a1), "passing2": ok(a2), "tests": len(a1) or len(a2),
             "functional": functional,
-            "state_idempotent": bool(p2) and result.get("state_difference") == {},
-            "operational_idempotent": bool(p2) and changed2 == 0,
+            "state_idempotent": state_idem,
+            "operational_idempotent": op_idem,
+            # clean = the ladder's own definition, the same for a first attempt and a repair: deploys, every test passes after both
+            # deployments (and the level's last stage), deployment 2 changes no state and reports no change
+            "clean": bool(functional and state_idem and op_idem),
             "changed_tasks_pass2": changed2, "evaluator_version": result.get("evaluator_version")}
 
 
@@ -135,7 +140,7 @@ def first_failing_task(run: Path, result: dict) -> str | None:
 
 
 def score(o: dict) -> tuple:
-    return (o["functional"], len(o["passing2"]) + len(o["passing1"]), o["pass1_rc"] == 0)
+    return (o.get("clean", False), o["functional"], len(o["passing2"]) + len(o["passing1"]), o["pass1_rc"] == 0)
 
 
 def history_text(rounds: list[dict]) -> str:
@@ -168,8 +173,13 @@ def check_isolation(workspace: Path) -> list[str]:
 
 # ---------------- the loop ----------------
 
-def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer, task: int = 9) -> dict:
-    """executor(tree, run_id) -> run directory with result.json; repairer(round_dir, tree_in, feedback, history, run_dir) -> (tree_out, info)."""
+def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer, task: int = 9, strict: bool = False) -> dict:
+    """executor(tree, run_id) -> run directory with result.json; repairer(round_dir, tree_in, feedback, history, run_dir) -> (tree_out, info).
+
+    strict (the ladder tasks): success is `clean` (deploys, every test passes after both deployments, deployment 2 changes no state and reports no
+    change) AND the integrity guard (harness/integrity.py) holds against the draft the repair started from. A tree that is clean but fails the
+    guard is recorded as such and the loop stops there: it is not a success. Without strict the older rule applies: `functional`."""
+    import integrity
     base = out / name
     base.mkdir(parents=True, exist_ok=True)
     current = base / "start"
@@ -182,8 +192,10 @@ def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer,
             r = json.loads((round_dir / "round.json").read_text())
             rounds.append(r)
             current = Path(r["tree_out"]) if r.get("tree_out") else current
-            if r["outcome"]["functional"]:
+            if r.get("success", r["outcome"]["functional"]):
                 success = True
+                break
+            if r.get("stopped"):
                 break
             continue
         round_dir.mkdir(exist_ok=True)
@@ -196,7 +208,13 @@ def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer,
         o["first_blocking"] = first_failing_task(run, result) or o["first_blocking"]
         fb = feedback.build(run)
         (round_dir / "feedback.md").write_text(fb)
-        record = {"round": k, "candidate": name, "run": str(run), "outcome": o, "execution_s": execution_s, "tree_in": str(round_dir / "input")}
+        record = {"round": k, "candidate": name, "run": str(run), "outcome": o, "execution_s": execution_s, "tree_in": str(round_dir / "input"),
+                  "repairs_applied": k - 1}
+        if strict:
+            guard = integrity.check(task, base / "start", round_dir / "input")
+            record["integrity"] = {"ok": guard["ok"], "violations": guard["violations"], "notes": guard["notes"]}
+        done = (o["clean"] and record["integrity"]["ok"]) if strict else o["functional"]
+        record["success"] = bool(done)
         if best is None or score(o) > score(best["outcome"]):
             best = {"round": k, "outcome": o}
             shutil.rmtree(base / "best", ignore_errors=True)
@@ -207,11 +225,13 @@ def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer,
             now = set(o["passing2"] or o["passing1"])
             record["previously_passing_now_broken"] = sorted(was - now)
             record["worse_than_previous"] = score(o) < score(prev)
-        if o["functional"]:
+        if done or (strict and o["clean"]):
             record["tree_out"] = None
+            if not done:
+                record["stopped"] = "acceptance standard met but the integrity guard failed: not a success"
             (round_dir / "round.json").write_text(json.dumps(record, indent=1))
             rounds.append(record)
-            success = True
+            success = bool(done)
             break
         if k == budget + 1:
             record["tree_out"] = None
@@ -230,18 +250,26 @@ def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer,
         (round_dir / "round.json").write_text(json.dumps(record, indent=1))
         rounds.append(record)
         current = round_dir / "output"
+    first_ok = next((r["repairs_applied"] for r in rounds if r.get("success")), None)
     summary = {"candidate": name, "success": success, "rounds": len(rounds), "best_round": best and best["round"],
                "final_worse_than_best": bool(best and rounds and score(rounds[-1]["outcome"]) < score(best["outcome"])),
-               "final": rounds[-1]["outcome"] if rounds else None}
+               "final": rounds[-1]["outcome"] if rounds else None,
+               "repairs_to_success": first_ok,
+               "cumulative_success": {str(n): first_ok is not None and first_ok <= n for n in range(0, budget + 1)},
+               "inference_s": sum(r.get("repair_s", 0) for r in rounds), "execution_s": sum(r.get("execution_s", 0) for r in rounds),
+               "regressions": [{"round": r["round"], "broken": r["previously_passing_now_broken"], "worse": r.get("worse_than_previous", False)}
+                               for r in rounds if r.get("previously_passing_now_broken") or r.get("worse_than_previous")],
+               "stopped": next((r["stopped"] for r in rounds if r.get("stopped")), None),
+               "integrity_violations": [{"round": r["round"], "violations": r["integrity"]["violations"]} for r in rounds if r.get("integrity") and not r["integrity"]["ok"]]}
     (base / "summary.json").write_text(json.dumps(summary, indent=1))
     return summary
 
 
 # ---------------- real executor and repairer ----------------
 
-def real_executor(tree: Path, run_id: str, task: int = 9) -> Path:
-    r = subprocess.run([sys.executable, str(REPO / "validation/run_candidate.py"), "--approved", "--accommodate", "--tree", str(tree), "--id", run_id]
-                       + (["--task", str(task)] if task != 9 else []), capture_output=True, text=True, timeout=6000)
+def real_executor(tree: Path, run_id: str, task: int = 9, accommodate: bool = True) -> Path:
+    r = subprocess.run([sys.executable, str(REPO / "validation/run_candidate.py"), "--approved", *(["--accommodate"] if accommodate else []),
+                        "--tree", str(tree), "--id", run_id] + (["--task", str(task)] if task != 9 else []), capture_output=True, text=True, timeout=6000)
     runs = Path.home() / "homelab-model-tests/validation/runs" / run_id
     if not (runs / "result.json").is_file():
         raise RuntimeError(f"the guest run produced no result: {r.stdout[-300:]} {r.stderr[-300:]}")
@@ -313,6 +341,7 @@ def main() -> int:
     p.add_argument("--budget", type=int, default=5)
     p.add_argument("--task", type=int, default=9, help="9 (the sign-on deployment) or a ladder task (31, 32)")
     p.add_argument("--limit", type=int, default=3600, help="seconds per repair session")
+    p.add_argument("--accommodate", action="store_true", help="ladder tasks only: apply the runner's environment accommodations (off unless given; first-attempt scoring uses none)")
     p.add_argument("--approved", action="store_true", help="the operator has approved guest execution and the GPU model for this run")
     a = p.parse_args()
     if not a.approved:
@@ -320,18 +349,20 @@ def main() -> int:
     from profiles import PROFILES
     if bool(a.server) == bool(a.remote_ssh):
         sys.exit("give exactly one of --server (the model server is reachable from here) or --remote-ssh (the model step runs on the Framework)")
-    executor = lambda tree, rid: real_executor(tree, rid, a.task)  # noqa: E731
+    ladder = a.task in (31, 32)
+    accommodate = a.accommodate if ladder else True          # the older sign-on task keeps its accommodations; a ladder task has them only on request
+    executor = lambda tree, rid: real_executor(tree, rid, a.task, accommodate)  # noqa: E731
     if a.remote_ssh:
         import shlex
         import remote
         ssh = shlex.split(a.remote_ssh)
         repairer = remote.make_remote_repairer(ssh, a.remote_base, a.task, a.model, a.profile, a.limit, a.instruction)
         with remote.RemoteSession(ssh):       # starts the Framework's model server, and always puts the previous model back
-            summary = loop(a.candidate.resolve(strict=True), a.name, a.results.resolve(), a.budget, executor, repairer, a.task)
+            summary = loop(a.candidate.resolve(strict=True), a.name, a.results.resolve(), a.budget, executor, repairer, a.task, strict=ladder)
     else:
         key = a.api_key_file.read_text().strip() if a.api_key_file else "none"
         repairer = make_model_repairer(a.model, a.server, key, PROFILES[a.profile], a.limit, a.docs, a.instruction, a.task)
-        summary = loop(a.candidate.resolve(strict=True), a.name, a.results.resolve(), a.budget, executor, repairer, a.task)
+        summary = loop(a.candidate.resolve(strict=True), a.name, a.results.resolve(), a.budget, executor, repairer, a.task, strict=ladder)
     print(json.dumps(summary, indent=1))
     return 0
 
