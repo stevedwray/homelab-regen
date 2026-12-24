@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Runs inside the validation guest. Applies one ladder candidate and measures it. Not run on the workstation.
 
-cd /root/validation && python3 -m ladder.guest_level --id ID --task 31|32 --tree DIR --env env.sh --secrets DIR
+cd /root/validation && python3 -m ladder.guest_level --id ID --task 31|32|33 --tree DIR --env env.sh --secrets DIR
 
 Level 1: pass 1, pass 2 (must change nothing and restart nothing), pass 3 with a different admin password (must change the
 configuration and restart the service). Level 2: pass 1, pass 2 (must change nothing and recreate nothing), then the destructive
-persistence test. Acceptance runs after each pass. Writes /root/runs/ID/result.json; no secret is written to it.
+persistence test. Level 3 has its own order of stages (guest_l3.py). Acceptance runs after each pass. Writes /root/runs/ID/result.json; no secret is written to it.
 """
 import argparse
 import hashlib
@@ -19,10 +19,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import guest_run  # noqa: E402  (same folder in the guest: apply(), layout(), sh())
-from ladder import accept_l1, accept_l2  # noqa: E402
+from ladder import accept_l1, accept_l2, guest_l3  # noqa: E402
 from ladder.accept_common import EVALUATOR_VERSION, Shell, read_env  # noqa: E402
 
-LEVEL = {31: 1, 32: 2}
+LEVEL = {31: 1, 32: 2, 33: 3}
 
 
 def file_state(roots: list[str]) -> dict:
@@ -83,6 +83,14 @@ def main() -> int:
     env = read_env(a.env)
     shell = Shell()
     result = {"id": a.id, "level": level, "task": a.task, "playbook": playbook, "evaluator_version": EVALUATOR_VERSION}
+
+    if level == 3:
+        guest_l3.run(shell, env, lambda name: guest_run.apply(repo, playbook, a.env, run / "logs" / f"{name}.log", host="target"), diff, run, result)
+        (run / "result.json").write_text(json.dumps(result, indent=1))
+        for k in ("acceptance1", "acceptance2", "acceptance_restart", "acceptance3"):
+            if k in result:
+                print(k, {n: r["result"] for n, r in result[k].items()})
+        return 0
 
     def accept(cfg, name, destructive=False):
         out = run / f"{name}.json"

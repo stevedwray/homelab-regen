@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Framework side of the workstation-orchestrated repair loop (harness/remote.py). One round, one model session. Not run yet.
 
-    python3 harness/repair_step.py --round DIR --task 31|32 --model ID --profile NAME [--limit S] [--instruction in/INSTRUCTION.md]
+    python3 harness/repair_step.py --round DIR --task 31|32|33 --model ID --profile NAME [--limit S] [--instruction in/INSTRUCTION.md]
 
 Reads DIR/in/tree (the candidate), DIR/in/FEEDBACK.md and DIR/in/HISTORY.md; repairs it with the same function the local loop uses
 (autorepair.make_model_repairer) against the Gufo server on this machine's loopback, which `arms/repair-session.sh start` has brought up;
@@ -41,7 +41,7 @@ def step(round_dir: Path, task: int, model: str, profile: str, limit: int, instr
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--round", type=Path, required=True)
-    p.add_argument("--task", type=int, required=True, choices=[31, 32])
+    p.add_argument("--task", type=int, required=True, choices=[31, 32, 33])
     p.add_argument("--model", required=True)
     p.add_argument("--profile", required=True)
     p.add_argument("--limit", type=int, default=3600)

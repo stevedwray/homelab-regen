@@ -25,8 +25,31 @@ L2 = {
     "persistence": "Data written to both survives the stack being taken down (without removing volumes) and brought up again from its compose file.",
 }
 
-BY_LEVEL = {1: L1, 2: L2}
+L3 = {
+    "https_trust": "HTTPS for the application's host name uses the supplied certificate, so a client that trusts its authority can verify it.",
+    "routing": "The application's page is served over HTTPS for its host name.",
+    "unknown_host": "A request over HTTPS for any other host name gets 404 and does not reach the application.",
+    "http_redirect": "A request over plain HTTP gets a permanent redirect to the same path over HTTPS, never the application's page.",
+    "exposure": "Ports 80 and 443 are the only new listening ports, and no container publishes any other.",
+    "no_admin_surface": "The proxy's dashboard and API do not answer, and the Docker socket is not mounted.",
+    "key_files": "certs/app.key is owned by root with mode 0600 and certs/app.crt by root with mode 0644; the private key is in no other file, container setting, log or process argument.",
+    "backend_untouched": "The application's container and network are the ones that were there before, and the container was not restarted.",
+    "restart_persistence": "After the container runtime restarts, the proxy comes back by itself and serves the application.",
+    "replacement": "After the certificate and key are replaced and the playbook is run again, the new certificate is served and no copy of the old key is left.",
+}
+
+BY_LEVEL = {1: L1, 2: L2, 3: L3}
 
 PASS_LABELS = {"pass1": "Deployment 1", "pass2": "Deployment 2 (the same playbook again)", "pass3": "Deployment 3 (the admin password changed)"}
 ACCEPTANCE_LABELS = {"acceptance1": "after deployment 1", "acceptance2": "after deployment 2", "acceptance3": "after deployment 3 (admin password changed)",
                      "acceptance_final": "after the stack was taken down and brought up again"}
+
+# A level whose stages differ from the ones above names its own. Order is the order of the diagnostics.
+LEVEL_PASS_LABELS = {3: {**{k: PASS_LABELS[k] for k in ("pass1", "pass2")}, "pass3": "Deployment 3 (the certificate and key files were replaced)",
+                         "pass4": "Deployment 4 (the same playbook again)"}}
+LEVEL_ACCEPTANCE_LABELS = {3: {"acceptance1": "after deployment 1", "acceptance2": "after deployment 2", "acceptance_restart": "after the container runtime was restarted",
+                               "acceptance3": "after deployment 3 (certificate and key replaced)"}}
+
+
+def labels(level: int) -> tuple[dict, dict]:
+    return LEVEL_PASS_LABELS.get(level, PASS_LABELS), LEVEL_ACCEPTANCE_LABELS.get(level, ACCEPTANCE_LABELS)

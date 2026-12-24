@@ -102,7 +102,7 @@ def main() -> int:
     p.add_argument("--id")
     p.add_argument("--also", nargs="*", default=[], help="extra variables for a lenient reading")
     p.add_argument("--settle", type=int, default=60)
-    p.add_argument("--task", type=int, choices=sorted(LEVELS), help="a ladder task (31, 32): its snapshot, environment, guest runner and tests")
+    p.add_argument("--task", type=int, choices=sorted(LEVELS), help="a ladder task (31, 32, 33): its snapshot, environment, guest runner and tests")
     p.add_argument("--accommodate", action="store_true", help="apply validation/accommodate.py to the run's copy and record it")
     a = p.parse_args()
     if not a.control and not (a.approved and a.tree and a.id):
@@ -119,6 +119,8 @@ def main() -> int:
             shutil.copytree(a.tree, tree, symlinks=True)
         accommodations = accommodate.apply(tree) if a.accommodate and not a.control else []
         level = LEVELS[a.task] if a.task else None
+        if level and level["ct"] is None:
+            sys.exit(f"task {a.task} has no validation guest yet (ladder/levels.py)")
         snapshot = level["snapshot"] if level else SNAPSHOT
         global CT
         CT = level["ct"] if level else CT_DEFAULT      # level 1 has its own guest: a second snapshot on CT 921 would stop clean-base being restorable
@@ -137,7 +139,7 @@ def main() -> int:
         vtar = work / "validation.tar"
         subprocess.run(["tar", "cf", str(vtar), "-C", str(HERE), "acceptance.py", "guest_run.py", "standins"], check=True)
         subprocess.run(["tar", "rf", str(vtar), "-C", str(HERE.parent), "ladder/__init__.py", "ladder/accept_common.py", "ladder/accept_l1.py",
-                        "ladder/accept_l2.py", "ladder/guest_level.py"], check=True)
+                        "ladder/accept_l2.py", "ladder/accept_l3.py", "ladder/guest_l3.py", "ladder/guest_level.py"], check=True)
         ssh(f"cat > /root/validation-stage/x.tar && pct push {CT} /root/validation-stage/x.tar /root/validation.tar", vtar.read_bytes())
         guest(f"mkdir -p /root/validation /root/in/{run_id} && tar -C /root/validation -xf /root/validation.tar && "
               f"tar -C /root/in/{run_id} -xf /root/in-{run_id}.tar && tar -C /root/in/{run_id} -xf /root/inenv-{run_id}.tar")

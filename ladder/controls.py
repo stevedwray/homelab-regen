@@ -1,6 +1,6 @@
 """Seeded-defect controls (gate 2 of the ladder proposal): each is the hand-written reference with one deliberate defect.
 
-python3 -m ladder.controls <level 1|2> <out folder>      writes <out>/<control name>/ for each control
+python3 -m ladder.controls <level 1|2|3> <out folder>      writes <out>/<control name>/ for each control
 
 A level's tests are admitted only if every control fails the tests it names (`fails`) when run in the guest, and the reference
 passes everything. `also_not_idempotent` marks the controls whose defect is a repeat-run difference, not a test failure.
@@ -11,8 +11,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-CONTROLS = {1: json.loads((HERE / "controls/l1.json").read_text()), 2: json.loads((HERE / "controls/l2.json").read_text())}
-REFERENCE = {1: HERE / "reference/l1", 2: HERE / "reference/l2"}
+CONTROLS = {1: json.loads((HERE / "controls/l1.json").read_text()), 2: json.loads((HERE / "controls/l2.json").read_text()),
+            3: json.loads((HERE / "controls/l3.json").read_text())}
+REFERENCE = {1: HERE / "reference/l1", 2: HERE / "reference/l2", 3: HERE / "reference/l3"}
 
 
 def build(level: int, name: str, out: Path) -> Path:

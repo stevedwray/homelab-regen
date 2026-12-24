@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import autorepair  # noqa: E402
 
-REPORT_AT = (1, 2, 3, 5)
+REPORT_AT = (0, 1, 2, 3, 4, 5)
 
 
 def run_batch(manifest: list[dict], results: Path, budget: int, executor_for, repairer_for, only: list[str] | None = None) -> dict:
@@ -68,6 +68,7 @@ def rejudge(manifest: list[dict], results: Path, budget: int = 5) -> dict:
         summaries[item["name"]] = {
             "task": item["task"], "candidate": item["name"], "success": success, "rounds": len(rounds), "repairs_to_success": first,
             "cumulative_success": {str(n): first is not None and first <= n for n in range(0, budget + 1)},
+            "repair_seconds": [r["repair_s"] for r in rounds if r.get("repair_s") is not None],
             "inference_s": sum(r.get("repair_s", 0) for r in rounds), "execution_s": sum(r.get("execution_s", 0) for r in rounds),
             "regressions": [{"round": r["round"], "broken": r.get("previously_passing_now_broken", []), "worse": r.get("worse_than_previous", False)}
                             for r in rounds if r.get("previously_passing_now_broken") or r.get("worse_than_previous")],
@@ -83,12 +84,23 @@ def rejudge(manifest: list[dict], results: Path, budget: int = 5) -> dict:
     return rep
 
 
+def cost_by_repair(summaries: dict, budget: int) -> dict:
+    """For each repair number: the inference spent on it over all candidates, the candidates that became a success with it, and seconds per success."""
+    out = {}
+    for n in range(1, budget + 1):
+        spent = sum(v["repair_seconds"][n - 1] for v in summaries.values() if len(v["repair_seconds"]) >= n)
+        won = sum(1 for v in summaries.values() if v["repairs_to_success"] == n)
+        out[str(n)] = {"inference_s": spent, "additional_successes": won, "s_per_success": round(spent / won) if won else None}
+    return out
+
+
 def report(summaries: dict, budget: int, error: str | None, wall_s: float) -> dict:
     def cumulative(names):
         return {str(n): sum(1 for k in names if summaries[k]["cumulative_success"].get(str(n))) for n in REPORT_AT if n <= budget}
-    levels = {1: [k for k, v in summaries.items() if v["task"] == 31], 2: [k for k, v in summaries.items() if v["task"] == 32]}
+    levels = {n: [k for k, v in summaries.items() if v["task"] == 30 + n] for n in (1, 2, 3)}
     return {"candidates": len(summaries), "budget": budget, "error": error, "wall_s": round(wall_s),
             "inference_s": sum(v["inference_s"] for v in summaries.values()), "execution_s": sum(v["execution_s"] for v in summaries.values()),
+            "cost_by_repair": cost_by_repair(summaries, budget),
             "succeeded": sorted(k for k, v in summaries.items() if v["success"]),
             "failed": sorted(k for k, v in summaries.items() if not v["success"]),
             "cumulative_success": {"all": cumulative(list(summaries)), **{f"level {lv}": cumulative(names) for lv, names in levels.items() if names}},
@@ -105,6 +117,8 @@ def render(rep: dict) -> str:
     out += ["", "## Cumulative success after n repair rounds", "", "| Set | " + " | ".join(f"after {n}" for n in REPORT_AT if str(n) in rep["cumulative_success"]["all"]) + " | of |", "|---|" + "---|" * (len(rep["cumulative_success"]["all"]) + 1)]
     for k, v in rep["cumulative_success"].items():
         out.append(f"| {k} | " + " | ".join(str(x) for x in v.values()) + f" | {rep['of'][k]} |")
+    out += ["", "## What each repair cost", "", "| Repair | Inference s | Additional successes | Inference s per success |", "|---|---|---|---|"]
+    out += [f"| {n} | {c['inference_s']} | {c['additional_successes']} | {c['s_per_success'] if c['s_per_success'] is not None else 'none'} |" for n, c in rep["cost_by_repair"].items()]
     out += ["", "## Per candidate", "", "| Candidate | Success | Repairs to success | Rounds run | Regressions | Integrity violations | Inference s | Stopped |", "|---|---|---|---|---|---|---|---|"]
     for k, v in rep["per_candidate"].items():
         out.append(f"| {k} | {v['success']} | {v['repairs_to_success']} | {v['rounds_run']} | {len(v['regressions'])} | {len(v['integrity_violations'])} | {v['inference_s']} | {v['stopped'] or ''} |")

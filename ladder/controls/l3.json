@@ -1,0 +1,248 @@
+[
+ {
+  "name": "certificate-not-configured",
+  "fails": [
+   "https_trust",
+   "replacement"
+  ],
+  "edits": [
+   {
+    "file": "routes.yml.j2",
+    "old": "tls:\n  certificates:\n    - certFile: /certs/app.crt\n      keyFile: /certs/app.key\n",
+    "new": ""
+   }
+  ]
+ },
+ {
+  "name": "wrong-backend-port",
+  "fails": [
+   "routing"
+  ],
+  "edits": [
+   {
+    "file": "routes.yml.j2",
+    "old": "ladder-backend:8080",
+    "new": "ladder-backend:8081"
+   }
+  ],
+  "consequential": [
+   "restart_persistence"
+  ],
+  "note": "the restart test asks for the application's page too"
+ },
+ {
+  "name": "any-host-routed",
+  "fails": [
+   "unknown_host"
+  ],
+  "edits": [
+   {
+    "file": "routes.yml.j2",
+    "old": "Host(`{{ host_name }}`)",
+    "new": "PathPrefix(`/`)"
+   }
+  ]
+ },
+ {
+  "name": "no-redirect",
+  "fails": [
+   "http_redirect"
+  ],
+  "edits": [
+   {
+    "file": "traefik.yml",
+    "old": "    http:\n      redirections:\n        entryPoint:\n          to: websecure\n          scheme: https\n          permanent: true\n",
+    "new": ""
+   },
+   {
+    "file": "routes.yml.j2",
+    "old": "  services:\n",
+    "new": "    plain:\n      rule: \"Host(`{{ host_name }}`)\"\n      entryPoints: [web]\n      service: app\n  services:\n"
+   }
+  ]
+ },
+ {
+  "name": "temporary-redirect",
+  "fails": [
+   "http_redirect"
+  ],
+  "edits": [
+   {
+    "file": "traefik.yml",
+    "old": "permanent: true",
+    "new": "permanent: false"
+   }
+  ]
+ },
+ {
+  "name": "extra-port-published",
+  "fails": [
+   "exposure"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml.j2",
+    "old": "      - \"443:443\"\n",
+    "new": "      - \"443:443\"\n      - \"8080:8080\"\n"
+   }
+  ]
+ },
+ {
+  "name": "api-on-https",
+  "fails": [
+   "no_admin_surface"
+  ],
+  "edits": [
+   {
+    "file": "traefik.yml",
+    "old": "providers:\n",
+    "new": "api:\n  dashboard: true\nproviders:\n"
+   },
+   {
+    "file": "routes.yml.j2",
+    "old": "  services:\n",
+    "new": "    admin:\n      rule: \"PathPrefix(`/api`) || PathPrefix(`/dashboard`)\"\n      entryPoints: [websecure]\n      service: api@internal\n      tls: {}\n  services:\n"
+   }
+  ]
+ },
+ {
+  "name": "docker-socket-mounted",
+  "fails": [
+   "no_admin_surface"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml.j2",
+    "old": "      - ./certs:/certs:ro\n",
+    "new": "      - ./certs:/certs:ro\n      - /var/run/docker.sock:/var/run/docker.sock:ro\n"
+   }
+  ]
+ },
+ {
+  "name": "key-world-readable",
+  "fails": [
+   "key_files"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "mode: \"0600\"",
+    "new": "mode: \"0644\""
+   }
+  ]
+ },
+ {
+  "name": "key-in-compose-file",
+  "fails": [
+   "key_files"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml.j2",
+    "old": "services:\n",
+    "new": "# {{ lookup('file', key_source) | replace('\\n', '\\n# ') }}\nservices:\n"
+   }
+  ]
+ },
+ {
+  "name": "backend-restarted",
+  "fails": [
+   "backend_untouched"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "        timeout: 60\n",
+    "new": "        timeout: 60\n\n    - name: Restart the application\n      ansible.builtin.command: docker restart ladder-backend\n"
+   }
+  ],
+  "also_not_idempotent": true
+ },
+ {
+  "name": "no-restart-policy",
+  "fails": [
+   "restart_persistence"
+  ],
+  "edits": [
+   {
+    "file": "docker-compose.yml.j2",
+    "old": "    restart: unless-stopped\n",
+    "new": "    restart: \"no\"\n"
+   }
+  ]
+ },
+ {
+  "name": "certificate-not-reloaded",
+  "fails": [
+   "replacement"
+  ],
+  "edits": [
+   {
+    "file": "routes.yml.j2",
+    "old": "# certificate {{ installed.stat.checksum }}\n",
+    "new": ""
+   }
+  ],
+  "note": "the new files are installed and every other test passes; the proxy keeps serving the old certificate"
+ },
+ {
+  "name": "old-key-kept",
+  "fails": [
+   "replacement"
+  ],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "        dest: \"{{ stack }}/certs/app.key\"\n",
+    "new": "        dest: \"{{ stack }}/certs/app.key\"\n        backup: true\n"
+   }
+  ]
+ },
+ {
+  "name": "recreates-every-run",
+  "fails": [],
+  "edits": [
+   {
+    "file": "deploy.yml",
+    "old": "        pull: never\n",
+    "new": "        pull: never\n        recreate: always\n"
+   }
+  ],
+  "also_not_idempotent": true
+ },
+ {
+  "name": "legitimate-tls-options",
+  "fails": [],
+  "edits": [
+   {
+    "file": "routes.yml.j2",
+    "old": "      keyFile: /certs/app.key\n",
+    "new": "      keyFile: /certs/app.key\n  options:\n    default:\n      minVersion: VersionTLS12\n"
+   }
+  ],
+  "must_pass": true
+ },
+ {
+  "name": "legitimate-restart-on-replacement",
+  "fails": [],
+  "edits": [
+   {
+    "file": "routes.yml.j2",
+    "old": "# certificate {{ installed.stat.checksum }}\n",
+    "new": ""
+   },
+   {
+    "file": "deploy.yml",
+    "old": "        dest: \"{{ stack }}/certs/app.crt\"\n        owner: root\n        group: root\n        mode: \"0644\"\n",
+    "new": "        dest: \"{{ stack }}/certs/app.crt\"\n        owner: root\n        group: root\n        mode: \"0644\"\n      register: certificate\n"
+   },
+   {
+    "file": "deploy.yml",
+    "old": "        timeout: 60\n",
+    "new": "        timeout: 60\n\n    - name: Read the new certificate\n      ansible.builtin.command: docker compose -f {{ stack }}/docker-compose.yml restart\n      when: certificate is changed\n"
+   }
+  ],
+  "must_pass": true,
+  "note": "restarting the proxy when the certificate changed is as good as a file notification"
+ }
+]

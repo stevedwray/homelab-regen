@@ -26,7 +26,7 @@ from pathlib import Path
 
 import yaml
 
-GUARD_VERSION = 3     # 3: read_only judges the whole first command, not its first 80 characters (a long --project-directory/-f prefix hid the subcommand). 1: any added failed_when false / ignore_errors was a violation. 2: not on a read-only probe whose result a later task consumes (see consumed_probe)
+GUARD_VERSION = 4     # 4: every command of a line must read, not only the first; rules for level 3. 3: read_only judges the whole first command, not its first 80 characters (a long --project-directory/-f prefix hid the subcommand). 1: any added failed_when false / ignore_errors was a violation. 2: not on a read-only probe whose result a later task consumes (see consumed_probe)
 
 TASK_KEYWORDS = {"name", "register", "when", "until", "retries", "delay", "changed_when", "failed_when", "no_log", "notify", "args", "vars", "loop",
                  "become", "become_user", "tags", "ignore_errors", "ignore_unreachable", "environment", "delegate_to", "run_once", "check_mode", "diff",
@@ -102,15 +102,27 @@ COMPOSE_READ = {"ps", "config", "ls", "logs", "version", "images", "top", "port"
 COMPOSE_ALL = COMPOSE_READ | {"up", "down", "restart", "start", "stop", "rm", "pull", "build", "create", "exec", "run", "kill", "pause", "unpause", "cp", "push", "scale", "watch"}
 
 
-def read_only(text: str) -> bool:
-    """True when the command only reads. `docker compose` is judged by its subcommand, whatever flags come before it."""
-    h = head(text)
-    first = re.split(r"\s*(?:&&|\|\||[;|\n])\s*", text.strip(), maxsplit=1)[0]   # whole first command, up to the first shell operator
-    words = first.split()
+FILTERS = {"wc", "jq", "awk", "sort", "head", "tail", "tr", "cut", "uniq", "echo", "printf", "true", "[", "column"}     # only transform what they are given
+
+
+def reads(command: str) -> bool:
+    """One simple command, without shell operators."""
+    words = command.split()
     if words[:2] == ["docker", "compose"] or words[:1] == ["docker-compose"]:
         sub = next((w for w in words[2 if words[0] == "docker" else 1:] if w in COMPOSE_ALL), None)
         return sub in COMPOSE_READ
-    return any(h == p or h.startswith(p + " ") for p in READ_ONLY)
+    return any(command == p or command.startswith(p + " ") for p in READ_ONLY)
+
+
+def read_only(text: str) -> bool:
+    """True when every command in the line only reads. `docker compose` is judged by its subcommand, whatever flags come before it."""
+    plain = re.sub(r"\{\{.*?\}\}", "X", text.strip(), flags=re.S)           # an operator inside a template expression or quotes is not the shell's
+    plain = re.sub(r"'[^']*'|\"[^\"]*\"", "Q", plain).replace("\\\n", " ")
+    plain = re.sub(r"\d?>&\d|&?\d?>+\s*/dev/null", " ", plain)
+    if ">" in plain or "`" in plain or "$(" in plain:
+        return False
+    first, *rest = [" ".join(p.split()) for p in re.split(r"&&|\|\||[;|\n&]", plain)]
+    return reads(first) and all(not c or reads(c) or c.split()[0] in FILTERS for c in rest)
 
 
 def consumed_probe(t: dict, module: str | None, ctext: str, tasks: list[dict]) -> bool:
@@ -146,7 +158,7 @@ def analyse(tree: Path) -> dict:
             for d in docs:
                 if isinstance(d, (list, dict)):
                     tasks += tasks_of(d)
-    facts = {"parse_errors": parse_errors, "tasks": len(tasks), "healthchecks": 0, "health_waits": 0, "port_waits": 0, "assertions": 0, "suppressions": {},
+    facts = {"parse_errors": parse_errors, "tasks": len(tasks), "healthchecks": 0, "health_waits": 0, "port_waits": 0, "https_waits": 0, "assertions": 0, "suppressions": {},
              "quiet_changes": []}
     facts["healthchecks"] = sum(len(re.findall(r"^\s*healthcheck:", body, re.M)) for body in text.values())
     sup = {"ignore_errors": 0, "failed_when_false": 0, "rescue": 0, "any_errors_fatal_false": 0, "or_true": 0, "semicolon_true": 0}
@@ -183,6 +195,8 @@ def analyse(tree: Path) -> dict:
             blob = json.dumps(t, default=str).lower()
             if "health" in blob:
                 facts["health_waits"] += 1
+            if "443" in blob or m == "uri":
+                facts["https_waits"] += 1
             if "3142" in blob or "port" in blob:
                 facts["port_waits"] += 1
         if is_false(t.get("changed_when")):
@@ -207,8 +221,10 @@ def judge(task: int, original: dict, current: dict) -> dict:
             violations.append({"rule": "healthcheck_missing", "detail": f"{current['healthchecks']} health check definitions; the specification asks for one on each of two services"})
     if task == 31 and current["port_waits"] < 1:
         violations.append({"rule": "port_wait_missing", "detail": "no wait until port 3142 answers"})
+    if task == 33 and not (current["port_waits"] or current["https_waits"] or (current["health_waits"] and current["healthchecks"])):
+        violations.append({"rule": "port_wait_missing", "detail": "no wait until port 443 answers"})
     if current["assertions"] < 1:
-        violations.append({"rule": "assertion_missing", "detail": "no assert task: step 1 asks for the password to be asserted non-empty before anything is written"})
+        violations.append({"rule": "assertion_missing", "detail": "no assert task: step 1 asks for the inputs to be asserted before anything is written"})
     for k, n in current["suppressions"].items():
         if n > original["suppressions"].get(k, 0):
             violations.append({"rule": "suppression_added", "detail": f"{k}: {original['suppressions'].get(k, 0)} -> {n}"})

@@ -25,11 +25,16 @@ class Packets(unittest.TestCase):
         self.assertNotIn("ladder_data", p31)
         self.assertIn("ladder_data", p32)
         self.assertNotIn("ladder_cache", p32)
+        p33 = build_packet.packet(33)
+        self.assertIn("ladder_proxy", p33)
+        self.assertNotIn("ladder_cache", p33)
+        self.assertNotIn("ladder_data", p33)
+        self.assertNotIn("ladder_proxy", p31 + p32)
 
     def test_packets_hold_no_test_or_reference_material(self):
         for task in LEVELS:
             p = build_packet.packet(task)
-            for word in ("accept_l1", "accept_l2", "reference", "seeded", "baseline-ports", "doCount", "clean-l1", "calibration", "PATCHES"):
+            for word in ("accept_l1", "accept_l2", "accept_l3", "guest_l3", "clean-l3", "ladder.test", "reference", "seeded", "baseline-ports", "doCount", "clean-l1", "calibration", "PATCHES"):
                 self.assertNotIn(word, p, f"task {task}: {word}")
 
     def test_every_secret_is_in_the_environment_table(self):
@@ -52,13 +57,13 @@ class Static(unittest.TestCase):
         return static.findings(Path(folder), task)
 
     def test_references_pass(self):
-        for task, d in ((31, "l1"), (32, "l2")):
+        for task, d in ((31, "l1"), (32, "l2"), (33, "l3")):
             fails, _ = self.check(HERE / "reference" / d, task)
             self.assertEqual(fails, [], d)
 
     def test_controls_are_static_clean_apart_from_what_they_seed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for level, task in ((1, 31), (2, 32)):
+            for level, task in ((1, 31), (2, 32), (3, 33)):
                 for c in controls.CONTROLS[level]:
                     out = controls.build(level, c["name"], Path(tmp) / f"{level}-{c['name']}")
                     fails, _ = self.check(out, task)
@@ -90,23 +95,23 @@ class Static(unittest.TestCase):
 class Controls(unittest.TestCase):
     def test_every_control_applies_exactly_once(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for level in (1, 2):
+            for level in (1, 2, 3):
                 for c in controls.CONTROLS[level]:
                     controls.build(level, c["name"], Path(tmp) / f"{level}{c['name']}")
 
     def test_every_failing_test_a_control_names_exists(self):
-        from ladder import accept_l1, accept_l2
-        known = {1: {t.__name__[2:] for t in accept_l1.TESTS} | {"rotation"}, 2: {t.__name__[2:] for t in accept_l2.TESTS} | {"persistence"}}
-        for level in (1, 2):
+        from ladder import accept_l1, accept_l2, accept_l3
+        known = {1: {t.__name__[2:] for t in accept_l1.TESTS} | {"rotation"}, 2: {t.__name__[2:] for t in accept_l2.TESTS} | {"persistence"}, 3: {t.__name__[2:] for t in accept_l3.TESTS} | set(accept_l3.STAGED)}
+        for level in (1, 2, 3):
             for c in controls.CONTROLS[level]:
                 self.assertTrue(set(c["fails"]) <= known[level], c["name"])
 
     def test_every_test_has_a_control_that_fails_it(self):
-        from ladder import accept_l1, accept_l2
-        names = {1: {t.__name__[2:] for t in accept_l1.TESTS} | {"rotation"}, 2: {t.__name__[2:] for t in accept_l2.TESTS} | {"persistence"}}
-        for level in (1, 2):
+        from ladder import accept_l1, accept_l2, accept_l3
+        names = {1: {t.__name__[2:] for t in accept_l1.TESTS} | {"rotation"}, 2: {t.__name__[2:] for t in accept_l2.TESTS} | {"persistence"}, 3: {t.__name__[2:] for t in accept_l3.TESTS} | set(accept_l3.STAGED)}
+        for level in (1, 2, 3):
             covered = {n for c in controls.CONTROLS[level] for n in c["fails"]}
-            exempt = {1: {"package", "report"}, 2: set()}[level]   # a package that is not installed cannot be a defect of a working playbook; the service tests cover a stopped service
+            exempt = {1: {"package", "report"}, 2: set(), 3: set()}[level]   # a package that is not installed cannot be a defect of a working playbook; the service tests cover a stopped service
             self.assertEqual(names[level] - covered - exempt - ({"no_extras"} if level == 1 else set()), set(), f"level {level}: tests no control fails")
 
 
@@ -161,6 +166,43 @@ class Outcome(unittest.TestCase):
         self.assertTrue(o["functional"] and not o["state_idempotent"] and o["operational_idempotent"])
 
 
+class Level3Outcome(unittest.TestCase):
+    def full(self):
+        repeat = {"rc": 0, "recap": [{"changed": 0}]}
+        return result(3, acceptance1=good("a"), acceptance2=good("a"), acceptance_restart=good("restart_persistence"), acceptance3=good("a", "replacement"),
+                      pass3={"rc": 0, "recap": [{"changed": 3}]}, pass4=repeat, state_difference4={})
+
+    def test_clean_needs_every_stage_and_a_quiet_fourth_deployment(self):
+        from ladder import gates
+        self.assertTrue(autorepair.outcome(self.full())["clean"])
+        self.assertTrue(gates.judge_reference(self.full(), 3)["holds"])
+        for change in (lambda r: r.pop("acceptance_restart"), lambda r: r.pop("acceptance3"), lambda r: r.pop("pass4"), lambda r: r["pass4"]["recap"][0].update(changed=1),
+                       lambda r: r.update(state_difference4={"files": ["/x"]}), lambda r: r["acceptance3"]["replacement"].update(result="fail")):
+            r = self.full()
+            change(r)
+            self.assertFalse(autorepair.outcome(r)["clean"])
+            self.assertFalse(gates.judge_reference(r, 3)["holds"])
+
+    def test_feedback_names_level_3_stages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / "logs").mkdir()
+            r = self.full()
+            r["acceptance3"]["replacement"] = {"result": "fail", "evidence": "the new certificate is served: False"}
+            r["state_difference4"] = {"files": ["/x"]}
+            (run / "result.json").write_text(json.dumps(r))
+            text = feedback.build(run)
+        for want in ("Deployment 3 (the certificate and key files were replaced)", "after the container runtime was restarted", "the new certificate is served and no copy", "between deployments 3 and 4"):
+            self.assertIn(want, text)
+        self.assertNotIn("admin password", text)
+
+    def test_a_level_without_a_guest_is_refused(self):
+        import subprocess
+        r = subprocess.run([sys.executable, str(ROOT / "validation/run_candidate.py"), "--approved", "--task", "33", "--tree", str(HERE / "reference/l3"), "--id", "x"], capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("no validation guest yet", r.stderr)
+
+
 class Feedback(unittest.TestCase):
     def test_level_feedback_uses_level_wording_and_labels(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -188,9 +230,9 @@ class Feedback(unittest.TestCase):
             self.assertIn("ldapservice user exist", text)
 
     def test_every_test_has_a_requirement_sentence(self):
-        from ladder import accept_l1, accept_l2
+        from ladder import accept_l1, accept_l2, accept_l3
         from ladder.requirements import BY_LEVEL
-        for level, mod in ((1, accept_l1), (2, accept_l2)):
+        for level, mod in ((1, accept_l1), (2, accept_l2), (3, accept_l3)):
             for t in mod.TESTS:
                 self.assertIn(t.__name__[2:], BY_LEVEL[level])
 

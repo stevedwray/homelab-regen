@@ -39,6 +39,18 @@ NEEDS = [
     (2, "compose restart", 'docker-engine-compose', "docker compose restart policy unless-stopped", r"unless-stopped"),
     (2, "compose ports", 'docker-engine-compose', "docker compose publish ports and not publishing them", r"(?i)\bports\b"),
     (2, "ansible docker_compose_v2", 'ansible-community-docker', "community.docker.docker_compose_v2 project_src state present pull wait", r"(?i)docker_compose_v2"),
+    (3, "traefik entry points", 'traefik', "traefik static configuration entryPoints address port 80 and 443", r"(?i)entryPoints"),
+    (3, "http to https redirect", 'traefik', "traefik redirect the web entry point to websecure permanently", r"(?i)redirections"),
+    (3, "file provider", 'traefik', "traefik file provider directory and watch", r"(?i)providers.{0,20}file|watch"),
+    (3, "router by host", 'traefik', "traefik router rule Host with TLS in a dynamic configuration file", r"Host\(`"),
+    (3, "service address", 'traefik', "traefik service loadBalancer servers url", r"(?i)loadBalancer"),
+    (3, "certificate from files", 'traefik', "traefik tls certificates certFile keyFile", r"certFile"),
+    (3, "certificate reload", 'traefik', "traefik certificate file contents changed but the new certificate is not served", r"(?i)not reloaded|update is _not_ triggered|touch"),
+    (3, "dashboard and api off", 'traefik', "traefik disable the dashboard and API", r"(?i)dashboard"),
+    (3, "compose external network", 'docker-engine-compose', "docker compose join a network that already exists external", r"(?i)external"),
+    (3, "compose read-only mount", 'docker-engine-compose', "docker compose bind mount a directory read-only", r"(?i)read_only|:ro\b"),
+    (3, "ansible copy on the machine", 'ansible-core', "ansible.builtin.copy remote_src copy a file already on the managed node", r"remote_src"),
+    (3, "ansible stat", 'ansible-core', "ansible.builtin.stat check that a file exists", r"(?i)stat"),
 ]
 
 
@@ -51,7 +63,7 @@ def main() -> int:
         rank = next((n for n, h in enumerate(hits, 1) if re.search(marker, f"{h.get('heading_path')}\n{h.get('chunk_text')}")), 0)
         rows.append({"level": level, "need": need, "component": component, "query": query, "rank": rank, "results": len(hits), "files": [h["file_path"] for h in hits[:3]]})
         print(f"level {level} {need:36} rank {rank or '-'} of {len(hits)}  {', '.join(h['file_path'].split('/')[0] for h in hits[:3])}")
-    for level in (1, 2):
+    for level in (1, 2, 3):
         sub = [r for r in rows if r["level"] == level]
         print(f"level {level}: {sum(bool(r['rank']) for r in sub)} of {len(sub)} needs found in the top results")
     Path(sys.argv[2]).write_text(json.dumps(rows, indent=1))

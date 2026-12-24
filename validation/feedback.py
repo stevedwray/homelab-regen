@@ -86,7 +86,8 @@ def build(run: Path, container_tail: int = 40) -> str:
     level = result.get("level")
     reqs = requirements(level)
     if level:
-        from ladder.requirements import ACCEPTANCE_LABELS, PASS_LABELS
+        from ladder.requirements import labels
+        PASS_LABELS, ACCEPTANCE_LABELS = labels(level)
     else:
         ACCEPTANCE_LABELS = {k: f"after deployment {k[-1]}" for k in ("acceptance1", "acceptance2")}
         PASS_LABELS = {k: f"Deployment {k[-1]}" for k in ("pass1", "pass2")}
@@ -122,6 +123,8 @@ def build(run: Path, container_tail: int = 40) -> str:
         out.append("")
     if result.get("state_difference"):
         out += ["## The application state changed between the two deployments", json.dumps(result["state_difference"])[:800], ""]
+    if result.get("state_difference4"):
+        out += ["## The application state changed between deployments 3 and 4", json.dumps(result["state_difference4"])[:800], ""]
     containers = run / "logs" / "containers.log"
     if containers.is_file():
         tail = collapse(clean(containers.read_text(errors="replace")))[-container_tail:]

@@ -1,0 +1,100 @@
+# Hand-written reference for ladder level 3. NOT shown to a model.
+- hosts: all
+  gather_facts: false
+  vars:
+    host_name: "{{ lookup('env', 'APP_HOST_NAME') }}"
+    cert_source: "{{ lookup('env', 'APP_TLS_CERT_FILE') }}"
+    key_source: "{{ lookup('env', 'APP_TLS_KEY_FILE') }}"
+    stack: /opt/proxy-stack
+  tasks:
+    - name: Require the inputs
+      ansible.builtin.assert:
+        that:
+          - host_name | length > 0
+          - cert_source | length > 0
+          - key_source | length > 0
+
+    - name: Look at the supplied files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: ["{{ cert_source }}", "{{ key_source }}"]
+      register: supplied
+
+    - name: Require the supplied files
+      ansible.builtin.assert:
+        that: supplied.results | rejectattr('stat.exists') | list | length == 0
+
+    - name: Directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "{{ stack }}", mode: "0750"}
+        - {path: "{{ stack }}/dynamic", mode: "0755"}
+        - {path: "{{ stack }}/certs", mode: "0750"}
+
+    - name: Certificate
+      ansible.builtin.copy:
+        src: "{{ cert_source }}"
+        remote_src: true
+        dest: "{{ stack }}/certs/app.crt"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Private key
+      ansible.builtin.copy:
+        src: "{{ key_source }}"
+        remote_src: true
+        dest: "{{ stack }}/certs/app.key"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Checksum of the installed certificate
+      ansible.builtin.stat:
+        path: "{{ stack }}/certs/app.crt"
+        checksum_algorithm: sha256
+      register: installed
+
+    - name: Static configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/traefik.yml"
+        dest: "{{ stack }}/traefik.yml"
+        mode: "0644"
+
+    # Traefik rereads a certificate only when a watched file changes, so the routes file carries the certificate's checksum.
+    - name: Routes
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/routes.yml.j2"
+        dest: "{{ stack }}/dynamic/routes.yml"
+        mode: "0644"
+
+    - name: Compose file
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/docker-compose.yml.j2"
+        dest: "{{ stack }}/docker-compose.yml"
+        mode: "0644"
+
+    - name: Compose file is valid
+      ansible.builtin.command: docker compose -f {{ stack }}/docker-compose.yml config -q
+      changed_when: false
+
+    - name: Start the stack
+      community.docker.docker_compose_v2:
+        project_src: "{{ stack }}"
+        project_name: proxy-stack
+        state: present
+        pull: never
+        wait: true
+        wait_timeout: 60
+
+    - name: Wait for the proxy
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 443
+        timeout: 60

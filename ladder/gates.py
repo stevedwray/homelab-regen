@@ -17,16 +17,16 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from ladder import controls  # noqa: E402
-from ladder.levels import LEVELS  # noqa: E402
+from ladder.levels import EXTRA_STAGES, repeats_quiet  # noqa: E402
 
 RUNS = Path.home() / "homelab-model-tests/validation/runs"
-TASK = {1: 31, 2: 32}
+TASK = {1: 31, 2: 32, 3: 33}
 
 
 def stage_results(result: dict, level: int) -> dict:
     """Every test result of a run, keyed 'stage/test'."""
     out = {}
-    for stage in ("acceptance1", "acceptance2", "acceptance3", "acceptance_final"):
+    for stage in ("acceptance1", "acceptance2", "acceptance_restart", "acceptance3", "acceptance_final"):
         for n, r in (result.get(stage) or {}).items():
             out[f"{stage}/{n}"] = r["result"]
     return out
@@ -38,9 +38,9 @@ def failing_names(result: dict) -> set:
 
 def judge_reference(result: dict, level: int) -> dict:
     all_pass = all(v == "pass" for v in stage_results(result, level).values())
-    extra = "acceptance3" if level == 1 else "acceptance_final"
-    return {"holds": bool(result.get("pass1", {}).get("rc") == 0 and result.get("pass2", {}).get("rc") == 0 and extra in result and all_pass
-                          and result.get("state_difference") == {}
+    state_quiet, told_quiet = repeats_quiet(result)
+    return {"holds": bool(result.get("pass1", {}).get("rc") == 0 and result.get("pass2", {}).get("rc") == 0 and all(s in result for s in EXTRA_STAGES[level]) and all_pass
+                          and result.get("state_difference") == {} and state_quiet and told_quiet
                           and (result["pass2"]["recap"][0]["changed"] == 0 if result.get("pass2", {}).get("recap") else False)),
             "failing": sorted(k for k, v in stage_results(result, level).items() if v != "pass"),
             "state_difference": result.get("state_difference"), "changed_pass2": (result.get("pass2", {}).get("recap") or [{}])[0].get("changed")}
@@ -54,10 +54,11 @@ def judge_control(result: dict, control: dict) -> dict:
     caught = named <= failing
     repeat_defect = bool(control.get("also_not_idempotent"))
     p2 = (result.get("pass2", {}).get("recap") or [{}])[0].get("changed")
-    seen_repeat = bool(result.get("state_difference")) or bool(p2)
+    seen_repeat = bool(result.get("state_difference")) or bool(p2) or bool(result.get("state_difference4"))
     return {"name": control["name"], "caught": caught if named else True, "named": sorted(named), "failing": sorted(failing),
             "unrelated_failures": unrelated, "repeat_defect_seen": seen_repeat if repeat_defect else None,
-            "holds": (caught if named else True) and not unrelated and (seen_repeat if repeat_defect else True)}
+            "holds": (caught if named else True) and not unrelated and (seen_repeat if repeat_defect else True)
+            and (judge_reference(result, result["level"])["holds"] if control.get("must_pass") else True)}
 
 
 def judge(level: int, runs: Path) -> dict:
@@ -84,7 +85,7 @@ def run(level: int) -> None:
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("mode", choices=["run", "judge"])
-    p.add_argument("level", type=int, choices=[1, 2])
+    p.add_argument("level", type=int, choices=[1, 2, 3])
     p.add_argument("runs", nargs="?", type=Path, default=RUNS)
     p.add_argument("--approved", action="store_true")
     a = p.parse_args()

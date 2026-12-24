@@ -8,12 +8,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from speclib import query  # noqa: E402
 
 
+# What a variable of kind `value` holds in a run: a name under a reserved domain and paths the guest runner fills (ladder/guest_l3.py).
+VALUES = {"APP_HOST_NAME": "app.ladder.test", "APP_TLS_CERT_FILE": "/etc/ladder-tls/app.crt", "APP_TLS_KEY_FILE": "/etc/ladder-tls/app.key"}
+
+
 def build(service: str, out: Path) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     keys = {name: key for key, name in query("[K, V]", f"secret_variable({service}, K, V)")}
     lines, written = [], []
     for name, kind, _note in query("[N, K, T]", f"ladder_env({service}, N, K, T)"):
-        value = secrets.token_urlsafe(24) if kind == "secret" else "10.99.0.30"
+        value = secrets.token_urlsafe(24) if kind == "secret" else VALUES[name] if kind == "value" else "10.99.0.30"
         lines.append(f"export {name}='{value}'")
         if name in keys:
             (out / f"{keys[name]}.secret").write_text(value)

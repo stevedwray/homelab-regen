@@ -18,17 +18,17 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(REPO), str(REPO / "harness")]
 
 GROUPS = {
-    "evaluator": ["ladder/accept_common.py", "ladder/accept_l1.py", "ladder/accept_l2.py", "ladder/guest_level.py", "ladder/requirements.py", "ladder/levels.py",
+    "evaluator": ["ladder/accept_common.py", "ladder/accept_l1.py", "ladder/accept_l2.py", "ladder/accept_l3.py", "ladder/guest_level.py", "ladder/guest_l3.py", "ladder/synthetic.py", "ladder/requirements.py", "ladder/levels.py",
                   "validation/guest_run.py", "validation/run_candidate.py"],
     "integrity_guard": ["harness/integrity.py"],
-    "model_input": ["validation/feedback.py", "harness/autorepair.py", "harness/arms/research-l1.md", "harness/arms/research-l2.md", "docs/ladder/common.md",
-                    "docs/ladder/level-1.md", "docs/ladder/level-2.md", "spec/ladder.pl", "packet.py", "ladder/build_packet.py"],
+    "model_input": ["validation/feedback.py", "harness/autorepair.py", "harness/arms/research-l1.md", "harness/arms/research-l2.md", "harness/arms/research-l3.md", "docs/ladder/common.md",
+                    "docs/ladder/level-1.md", "docs/ladder/level-2.md", "docs/ladder/level-3.md", "spec/ladder.pl", "packet.py", "ladder/build_packet.py"],
     "orchestration": ["harness/repair_batch.py", "harness/remote.py", "harness/repair_step.py", "harness/repair.py", "harness/run.py", "harness/profiles.py",
                       "harness/loop_guard.py", "harness/docsproxy.py", "harness/proxy.py", "harness/arms/run.sh", "harness/arms/repair-session.sh"],
-    "calibration": ["ladder/controls/l1.json", "ladder/controls/l2.json", "ladder/controls.py", "ladder/gates.py"],
+    "calibration": ["ladder/controls/l1.json", "ladder/controls/l2.json", "ladder/controls/l3.json", "ladder/controls.py", "ladder/gates.py"],
 }
 PROFILE = "flash-nothink-gufo"
-TASKS = (31, 32)
+TASKS = (31, 32, 33)
 
 
 def sha(data: bytes) -> str:
@@ -59,8 +59,9 @@ def flat(d: dict, prefix: str = "") -> dict:
 
 
 def differences(frozen: dict, now: dict) -> list[str]:
+    """Judged on what the frozen configuration recorded: a file or level added since is not a change to it."""
     a, b = flat(frozen), flat(now)
-    return [f"{k}: frozen {a.get(k)!r}, now {b.get(k)!r}" for k in sorted(a.keys() | b.keys()) if a.get(k) != b.get(k)]
+    return [f"{k}: frozen {a.get(k)!r}, now {b.get(k)!r}" for k in sorted(a) if a.get(k) != b.get(k)]
 
 
 def main() -> int:

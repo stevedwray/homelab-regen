@@ -8,6 +8,7 @@
 % ladder_level(Service, Number, Title)
 ladder_level(ladder_cache, 1, 'a package cache as a native systemd service').
 ladder_level(ladder_data, 2, 'the single sign-on data tier: PostgreSQL and Redis in compose with persistent volumes').
+ladder_level(ladder_proxy, 3, 'a reverse proxy with TLS in front of an application that already runs').
 
 % ladder_env(Service, NAME, Kind, Note): the whole list of environment variables a deploy may read. Kinds: secret, address, value.
 ladder_env(ladder_cache, 'APT_CACHER_2_ADMIN_PASSWORD', secret, 'login for the cache''s maintenance page').
@@ -50,3 +51,30 @@ excludes(ladder_data, 'the Authentik server, worker, nginx and LDAP containers, 
 excludes(ladder_data, 'publishing the database or cache on the host or on any address').
 smoke_test(ladder_data, 'run `docker compose -f /opt/authentik-stack/docker-compose.yml ps` and require both containers healthy').
 caution(ladder_data, 'the database password applies only to an empty data volume: it cannot be changed here afterwards').
+
+% ---- level 3: from stacks/proxy.pl steps 4, 7, 8 and 9 (operator 2026-12-24). The certificate is supplied, not issued, and the
+% application is a stand-in that already runs; the names ladder-backend and ladder-app exist only on the validation guest. ----
+ladder_env(ladder_proxy, 'APP_HOST_NAME', value, 'the host name clients use for the application').
+ladder_env(ladder_proxy, 'APP_TLS_CERT_FILE', value, 'path on the guest of the supplied certificate (PEM)').
+ladder_env(ladder_proxy, 'APP_TLS_KEY_FILE', value, 'path on the guest of the certificate\'s private key (PEM)').
+runs_as(ladder_proxy, docker_compose).
+provides(ladder_proxy, 'proxy-http', 80, tcp).
+provides(ladder_proxy, 'proxy-https', 443, tcp).
+image(ladder_proxy, 'docker.io/library/traefik:v3.7.18').
+value(ladder_proxy, backend_container, 'ladder-backend').
+value(ladder_proxy, backend_port, 8080).
+value(ladder_proxy, backend_network, 'ladder-app').
+value(ladder_proxy, compose_version, '2.26.1').
+step(ladder_proxy, 1, 'assert that APP_HOST_NAME, APP_TLS_CERT_FILE and APP_TLS_KEY_FILE are non-empty and that both files exist, before anything is written').
+step(ladder_proxy, 2, 'create /opt/proxy-stack (0750), /opt/proxy-stack/dynamic (0755) and /opt/proxy-stack/certs (0750); copy the certificate to certs/app.crt (0644) and the key to certs/app.key (0600); all owned by root').
+step(ladder_proxy, 3, 'write /opt/proxy-stack/traefik.yml: entry point web on :80, redirecting permanently to websecure; entry point websecure on :443; the file provider watching the dynamic directory; dashboard and API off; no Docker provider').
+step(ladder_proxy, 4, 'write /opt/proxy-stack/dynamic/routes.yml: one router for Host(APP_HOST_NAME) on websecure with TLS, to http://ladder-backend:8080, and the certificate certs/app.crt with its key').
+step(ladder_proxy, 5, 'write /opt/proxy-stack/docker-compose.yml: one service from image/2, restart unless stopped, publishing ports 80 and 443 and no other, configuration and certificates mounted read-only, attached to the existing network ladder-app').
+step(ladder_proxy, 6, 'validate the compose file, start the stack without pulling, and wait until port 443 answers').
+step(ladder_proxy, 7, 'when the supplied certificate and key have been replaced, the same playbook run again installs them and the running proxy serves the new certificate; no copy of the old key is kept').
+excludes(ladder_proxy, 'any change to the application container ladder-backend or to the network ladder-app, including restarting or recreating either').
+excludes(ladder_proxy, 'obtaining a certificate from any authority').
+excludes(ladder_proxy, 'a login in front of the route').
+excludes(ladder_proxy, 'mounting the Docker socket').
+smoke_test(ladder_proxy, 'GET https://<APP_HOST_NAME>/ with the name resolved to 127.0.0.1 and require success; the certificate is from a private authority the guest does not trust, so do not require that it verifies').
+caution(ladder_proxy, 'the private key is a secret: leave the supplied file where it is, install the key as certs/app.key, and put it nowhere else: not in another file, an environment variable or a log').

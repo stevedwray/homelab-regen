@@ -1,0 +1,17 @@
+# certificate {{ installed.stat.checksum }}
+http:
+  routers:
+    app:
+      rule: "Host(`{{ host_name }}`)"
+      entryPoints: [websecure]
+      service: app
+      tls: {}
+  services:
+    app:
+      loadBalancer:
+        servers:
+          - url: "http://ladder-backend:8080"
+tls:
+  certificates:
+    - certFile: /certs/app.crt
+      keyFile: /certs/app.key

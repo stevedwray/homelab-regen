@@ -34,12 +34,17 @@ class Batch(unittest.TestCase):
 
     def test_cumulative_success_counts_candidates_that_succeeded_with_at_most_n_repairs(self):
         rep = self.run_batch({"L1-a": [BAD, CLEAN], "L1-b": [BAD, BAD, BAD, CLEAN], "L2-a": [BAD] * 6})
-        self.assertEqual(rep["cumulative_success"]["level 1"], {"1": 1, "2": 1, "3": 2, "5": 2})
-        self.assertEqual(rep["cumulative_success"]["level 2"], {"1": 0, "2": 0, "3": 0, "5": 0})
-        self.assertEqual(rep["cumulative_success"]["all"], {"1": 1, "2": 1, "3": 2, "5": 2})
+        self.assertEqual(rep["cumulative_success"]["level 1"], {"0": 0, "1": 1, "2": 1, "3": 2, "4": 2, "5": 2})
+        self.assertEqual(rep["cumulative_success"]["level 2"], {str(n): 0 for n in range(6)})
+        self.assertEqual(rep["cumulative_success"]["all"], {"0": 0, "1": 1, "2": 1, "3": 2, "4": 2, "5": 2})
+        self.assertEqual([c["additional_successes"] for c in rep["cost_by_repair"].values()], [1, 0, 1, 0, 0])
         self.assertEqual((rep["succeeded"], rep["failed"]), (["L1-a", "L1-b"], ["L2-a"]))
         self.assertEqual(rep["of"], {"all": 3, "level 1": 2, "level 2": 1})
         self.assertEqual(rep["per_candidate"]["L1-b"]["repairs_to_success"], 3)
+
+    def test_cost_is_spread_over_the_successes_it_bought(self):
+        c = repair_batch.cost_by_repair({"a": {"repair_seconds": [100], "repairs_to_success": 1}, "b": {"repair_seconds": [300, 50], "repairs_to_success": None}}, 2)
+        self.assertEqual(c, {"1": {"inference_s": 400, "additional_successes": 1, "s_per_success": 400}, "2": {"inference_s": 50, "additional_successes": 0, "s_per_success": None}})
 
     def test_a_failure_in_the_infrastructure_stops_the_run_and_is_recorded(self):
         def broken(tree, rid):

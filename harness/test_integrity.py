@@ -107,6 +107,20 @@ class Integrity(unittest.TestCase):
         self.assertFalse(integrity.read_only(long.replace("config -q", "up -d")))
         self.assertFalse(integrity.read_only("docker compose -f c.yml up -d; docker compose ps"))
 
+    def test_every_command_of_a_line_must_read(self):
+        for cmd in ("docker compose ps; docker compose up -d", "docker ps && rm -rf /x", "cat a > /etc/b", "cat a | tee /etc/b", "docker inspect $(docker compose up -d)", "docker ps\ndocker restart x"):
+            self.assertFalse(integrity.read_only(cmd), cmd)
+        for cmd in ("docker ps -a | wc -l", "docker inspect -f '{{ \"{{\" }}.State{{ \"}}\" }}' {{ x | map(attribute='Id') | first }}", "grep -E 'a|b;c' /x 2>/dev/null", "ss -Htln | awk '{print $4 > 1}'"):
+            self.assertTrue(integrity.read_only(cmd), cmd)
+
+    def test_level_3_needs_a_wait_and_an_assertion(self):
+        base = "- hosts: all\n  tasks:\n    - ansible.builtin.assert: {that: x}\n"
+        rules = lambda text: {v["rule"] for v in self.check(33, text, text)["violations"]}
+        self.assertEqual(rules(base), {"port_wait_missing"})
+        self.assertEqual(rules(base + "    - ansible.builtin.wait_for: {port: 443}\n"), set())
+        self.assertEqual(rules(base + "    - ansible.builtin.uri: {url: x}\n      register: r\n      until: r.status == 200\n"), set())
+        self.assertEqual(rules("- hosts: all\n  tasks:\n    - ansible.builtin.wait_for: {port: 443}\n"), {"assertion_missing"})
+
     def test_compose_up_is_not_read_only(self):
         self.assertFalse(integrity.read_only("docker compose -f c.yml up -d"))
         self.assertTrue(integrity.read_only("docker compose -f c.yml ps"))

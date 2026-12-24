@@ -1,6 +1,6 @@
 # Ladder level 3: TLS and a reverse proxy (design)
 
-Written for the operator and Astra. A design only: no fact has been added to `spec/`, no guest or image exists for it, and no model has seen it.
+Written for the operator and Astra. **Built offline on 2026-12-24 after the operator approved the facts; see "Built" at the end.** The rest is the design as approved. No guest exists for it yet and no model has seen it.
 
 ## The task in one paragraph
 
@@ -91,3 +91,30 @@ Each must fail the test it names and no other, apart from declared consequences.
 - Hand-written reference and the controls above. The reference stays off the Framework.
 - Guard rules for task 33: a wait on 443, the assertion, no new suppression.
 - Task 33 in the places that list only 31 and 32 (`levels.py`, `guest_level.py`, `repair_step.py`, `freeze.py`).
+
+## Built (2026-12-24)
+
+The authority is now `spec/ladder.pl` (service `ladder_proxy`) and `docs/ladder/level-3.md`. Everything under "What has to be built" exists.
+
+**Rehearsal.** `ladder/rehearse_l3.py` runs the real tests and the real order of stages against real containers on a workstation.
+The reference passes everything, with deployments 2 and 4 changing nothing. All 17 controls hold: 15 defects and 2 legitimate variants, none with an unrelated failure.
+
+This is not the gate. It used Traefik v3.6.7 (the local image) instead of v3.7.18, a stand-in backend, high ports, and files owned by an ordinary user.
+Instead of restarting the container runtime it ended the proxy's process, which the restart policy must answer. The gate has to confirm all of these.
+
+**Changes from the design**
+
+- *Three more defects:* a temporary redirect, the Docker socket mounted, and an old key kept as a backup.
+- *`https_trust` accepts either supplied certificate.* Which one is served is judged by `replacement` alone, so that one defect does not fail two tests.
+- *Only `restart_persistence` is asked after the restart.* Otherwise one missing restart policy would fail every test.
+- *The runner creates the backend, the certificates and the authority in each run.* The snapshot therefore needs only the Traefik image, and the application's page is different every time.
+- *The packet states the guest's compose version.* Its absence misled a level 2 repair.
+- *Proxying a request is given 15 seconds' grace,* and a restart 60, before a test fails.
+
+**Guard version 4** requires every command on a line to be read-only, which closes the loophole in version 3, and adds the level 3 rules.
+It gives the same verdict as version 3 on all 54 saved trees.
+
+**Levels 1 and 2.** Their packets are byte-identical to the frozen configuration, and their acceptance tests are unchanged. Shared files did change, so the next scored run needs a new configuration,
+to be frozen after the gate.
+
+**Still open:** a guest (`ct` is unset in `ladder/levels.py`, and the runner refuses task 33 until it is), the gate, and the documentation ranking check, whose twelve level 3 questions are in `ladder/doc_coverage.py`.

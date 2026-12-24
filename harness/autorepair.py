@@ -29,7 +29,7 @@ sys.path.insert(0, str(REPO / "validation"))
 import feedback  # noqa: E402
 
 FORBIDDEN = ("PATCHES.md", "acceptance.py", "calibration", "run_candidate.py", "guest_run.py", "feedback.py", "synthetic_env.py",
-             "accommodate.py", "validation", "standins", "ladder", "reference", "accept_l1.py", "accept_l2.py", "guest_level.py")
+             "accommodate.py", "validation", "standins", "ladder", "reference", "accept_l1.py", "accept_l2.py", "accept_l3.py", "guest_l3.py", "rehearse_l3.py", "guest_level.py")
 REPAIR_PROMPT = """You are repairing an infrastructure implementation generated from a formal specification. The implementation has been executed in an isolated environment and the resulting diagnostics are supplied.
 
 Read PACKET.md (the task), the files in output/task-{task:02d}/ (the implementation), FEEDBACK.md (the diagnostics of the last execution) and HISTORY.md (what earlier rounds did and what happened).
@@ -105,11 +105,14 @@ def outcome(result: dict) -> dict:
         first = next((f"acceptance: {n}" for n, r in a1.items() if r["result"] != "pass"), None)
     functional = bool(p1.get("rc") == 0 and p2.get("rc") == 0 and a1 and a2 and len(ok(a1)) == len(a1) == len(ok(a2)) == len(a2))
     level = result.get("level")
-    if level:    # a ladder level adds a last, level-specific stage: the admin password changed (1), the stack recreated (2)
-        extra = result.get("acceptance3" if level == 1 else "acceptance_final")
-        functional = bool(functional and extra and all(r["result"] == "pass" for r in extra.values()))
-    state_idem = bool(p2) and result.get("state_difference") == {}
-    op_idem = bool(p2) and changed2 == 0
+    state_quiet = told_quiet = True
+    if level:    # a ladder level adds its own later stages: the admin password changed (1), the stack recreated (2), a restart and a new certificate (3)
+        from ladder.levels import EXTRA_STAGES, repeats_quiet
+        extra = [result.get(s) for s in EXTRA_STAGES[level]]
+        functional = bool(functional and all(extra) and all(r["result"] == "pass" for a in extra for r in a.values()))
+        state_quiet, told_quiet = repeats_quiet(result)
+    state_idem = bool(p2) and result.get("state_difference") == {} and state_quiet
+    op_idem = bool(p2) and changed2 == 0 and told_quiet
     return {"first_blocking": first, "pass1_rc": p1.get("rc"), "pass2_rc": p2.get("rc"),
             "passing1": ok(a1), "passing2": ok(a2), "tests": len(a1) or len(a2),
             "functional": functional,
@@ -256,6 +259,7 @@ def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer,
                "final": rounds[-1]["outcome"] if rounds else None,
                "repairs_to_success": first_ok,
                "cumulative_success": {str(n): first_ok is not None and first_ok <= n for n in range(0, budget + 1)},
+               "repair_seconds": [r["repair_s"] for r in rounds if r.get("repair_s") is not None],
                "inference_s": sum(r.get("repair_s", 0) for r in rounds), "execution_s": sum(r.get("execution_s", 0) for r in rounds),
                "regressions": [{"round": r["round"], "broken": r["previously_passing_now_broken"], "worse": r.get("worse_than_previous", False)}
                                for r in rounds if r.get("previously_passing_now_broken") or r.get("worse_than_previous")],
@@ -339,7 +343,7 @@ def main() -> int:
     p.add_argument("--docs", default="https://docs-rag.lab.gibbsgreatly.xyz/mcp")
     p.add_argument("--instruction", type=Path)
     p.add_argument("--budget", type=int, default=5)
-    p.add_argument("--task", type=int, default=9, help="9 (the sign-on deployment) or a ladder task (31, 32)")
+    p.add_argument("--task", type=int, default=9, help="9 (the sign-on deployment) or a ladder task (31, 32, 33)")
     p.add_argument("--limit", type=int, default=3600, help="seconds per repair session")
     p.add_argument("--accommodate", action="store_true", help="ladder tasks only: apply the runner's environment accommodations (off unless given; first-attempt scoring uses none)")
     p.add_argument("--approved", action="store_true", help="the operator has approved guest execution and the GPU model for this run")
@@ -349,7 +353,7 @@ def main() -> int:
     from profiles import PROFILES
     if bool(a.server) == bool(a.remote_ssh):
         sys.exit("give exactly one of --server (the model server is reachable from here) or --remote-ssh (the model step runs on the Framework)")
-    ladder = a.task in (31, 32)
+    ladder = a.task in (31, 32, 33)
     accommodate = a.accommodate if ladder else True          # the older sign-on task keeps its accommodations; a ladder task has them only on request
     executor = lambda tree, rid: real_executor(tree, rid, a.task, accommodate)  # noqa: E731
     if a.remote_ssh:
