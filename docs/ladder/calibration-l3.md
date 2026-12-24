@@ -60,5 +60,4 @@ Holds, 2026-12-25: 12 of 12 needs found in the live library, 11 at rank 1. Detai
 
 ## Still open before a scored run
 
-- Installing this version on the Framework, and recording the model file's hash and the Gufo build in configuration 3.
-- The scored run itself, under configuration 3.
+- The scored run itself, under configuration 3. The code is installed on the Framework, and the model file's hashes and the Gufo build are in the configuration (2026-12-25).

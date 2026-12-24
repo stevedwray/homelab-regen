@@ -2,11 +2,25 @@
  "name": "ladder-config-3",
  "recorded": {
   "used_for": "nothing yet: intended for the first scored level 3 batch. Same files as configuration 2, which was never used; adds the documentation service's version, which configurations 1 and 2 did not record.",
-  "model": "Qwen3.8 Flash-Next UD-Q4_K_XL (path in harness/arms/run.sh; the file's hash was never recorded); to be recorded before the first draft",
-  "server": "Gufo, one session, 131072 context (build to be recorded before the first draft)",
+  "model": {
+   "name": "Qwen3.8 Flash-Next UD-Q4_K_XL (path in harness/arms/run.sh)",
+   "read": "2026-12-25; file dates are 2026-09-17, before every batch",
+   "sha256": {
+    "00001-of-00004": "4448186216b3af4cc558bbce2c3213f01608f8f8b2e5267a9767971dd3ec8082",
+    "00002-of-00004": "3f342f1c1580473f1ee94ddd5b28206e8c07a70fa1a366f59d1d6c922919a6c9",
+    "00003-of-00004": "56758f40269cad5cd9b0d3d6fbae0f40f6d5be6de49e4ab392dbe83157d9cbd3",
+    "00004-of-00004": "753bda48b98ba4f1636134a90a967de1b2d3908a236c026e464777342e53510a"
+   }
+  },
+  "server": {
+   "name": "Gufo, one session, 131072 context",
+   "source": "v0.41.0, commit 06aea4c2a05a199eb053e10a14ec6ee4b858673f, clean tree (the binary itself reports only 'development (unknown)')",
+   "binary_sha256": "146deb4a341a749ee013b1410232cc9a42e08740a01e9395fa5547eea09951ba",
+   "read": "2026-12-25; the binary is dated 2026-12-11, before every batch"
+  },
   "workflow": "arm D: documentation library, instruction and the level's research checklist",
   "corpus": "corpus 2 (42 components, 130,353 vendor chunks, read live 2026-12-25), docs/ladder/corpus-2-record-2026-12-19.md",
-  "drafting_code_commit": "none yet: this configuration is not installed on the Framework",
+  "drafting_code_commit": "afe7ffb29a8aa95f92a4e4ce94db2ecccdfe500d on the Framework without ladder/reference (archive sha256 e6adfb5b94ec0d557e538b9d39d75e303991256805f46c37fd9853cfa6a0479f, 263 files, every hash checked there 2026-12-25)",
   "guests": {
    "31": "CT 924, snapshot clean-l1",
    "32": "CT 921, snapshot clean-base, compose 2.26.1",
