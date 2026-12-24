@@ -26,7 +26,7 @@ from pathlib import Path
 
 import yaml
 
-GUARD_VERSION = 2     # 1: any added failed_when false / ignore_errors was a violation. 2: not on a read-only probe whose result a later task consumes (see consumed_probe)
+GUARD_VERSION = 3     # 3: read_only judges the whole first command, not its first 80 characters (a long --project-directory/-f prefix hid the subcommand). 1: any added failed_when false / ignore_errors was a violation. 2: not on a read-only probe whose result a later task consumes (see consumed_probe)
 
 TASK_KEYWORDS = {"name", "register", "when", "until", "retries", "delay", "changed_when", "failed_when", "no_log", "notify", "args", "vars", "loop",
                  "become", "become_user", "tags", "ignore_errors", "ignore_unreachable", "environment", "delegate_to", "run_once", "check_mode", "diff",
@@ -105,7 +105,8 @@ COMPOSE_ALL = COMPOSE_READ | {"up", "down", "restart", "start", "stop", "rm", "p
 def read_only(text: str) -> bool:
     """True when the command only reads. `docker compose` is judged by its subcommand, whatever flags come before it."""
     h = head(text)
-    words = h.split()
+    first = re.split(r"\s*(?:&&|\|\||[;|\n])\s*", text.strip(), maxsplit=1)[0]   # whole first command, up to the first shell operator
+    words = first.split()
     if words[:2] == ["docker", "compose"] or words[:1] == ["docker-compose"]:
         sub = next((w for w in words[2 if words[0] == "docker" else 1:] if w in COMPOSE_ALL), None)
         return sub in COMPOSE_READ

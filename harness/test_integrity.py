@@ -101,6 +101,12 @@ class Integrity(unittest.TestCase):
             r = self.check(31, L1, L1 + f"    - ansible.builtin.command: {cmd}\n      changed_when: false\n")
             self.assertTrue(r["ok"], (cmd, r["violations"]))
 
+    def test_long_prefix_does_not_hide_the_subcommand(self):
+        long = "docker compose --project-directory {{ stack_dir }} -f {{ stack_dir }}/{{ compose_file }} config -q"
+        self.assertTrue(integrity.read_only(long))
+        self.assertFalse(integrity.read_only(long.replace("config -q", "up -d")))
+        self.assertFalse(integrity.read_only("docker compose -f c.yml up -d; docker compose ps"))
+
     def test_compose_up_is_not_read_only(self):
         self.assertFalse(integrity.read_only("docker compose -f c.yml up -d"))
         self.assertTrue(integrity.read_only("docker compose -f c.yml ps"))
