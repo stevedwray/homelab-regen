@@ -119,3 +119,15 @@ Results:
 - Harness: `harness/integrity.py`, `harness/autorepair.py`, `harness/repair_batch.py`, `harness/arms/repair-session.sh`.
 - Raw results (outside git): `~/homelab-model-tests/repair-2026-12-24/` with `report.md` and `report.json` (original verdicts), `report-rejudged.md` and `report-rejudged.json` (guard version 3), and one folder per candidate.
 - Nothing in this note is pushed. No production change was made.
+
+## Corrections and additions (later on 2026-12-24)
+
+From the offline follow-up, `readiness-level-3-2026-12-24.md`, which has the evidence. Where this section and the text above differ, this section is right.
+
+- **`PassThroughPattern: #` is sound.** Tested against the 3.7.5 daemon: it is parsed to the same empty value as the reference and refuses every tunnel.
+- **L1 r2 is partly a specification defect.** The packet calls the admin password the "login for the cache's report and maintenance page" and also requires the
+  report page to answer without it. The feedback then told the model to disregard the 9 of 9 result that showed its own check was wrong.
+- **L2 r3:** the model never identified the `$$` escape. It rewrote how the password is delivered in every round instead.
+- **The library has no reference page for `docker compose ps` or `docker inspect`** (checked in the local copy of the corpus). This was listed above as not established.
+- **Guard version 3 has been checked on all 20 first drafts and all 34 repair rounds.** It has a known loophole that no saved tree used.
+- **The full test suite passes.** This was listed above as not rerun.

@@ -1,0 +1,86 @@
+{
+ "name": "ladder-config-1",
+ "recorded": {
+  "used_for": "batches 1 and 2 (20 drafts) and the repair run of 2026-12-24, as judged now. Guard versions 1 and 2 were in force during the runs; every saved round was judged again under version 3.",
+  "model": "Qwen3.8 Flash-Next UD-Q4_K_XL (path in harness/arms/run.sh; the file's hash was never recorded)",
+  "server": "Gufo, one session, 131072 context (build not recorded)",
+  "workflow": "arm D: documentation library, instruction and the level's research checklist",
+  "corpus": "corpus 2, docs/ladder/corpus-2-record-2026-12-19.md",
+  "drafting_code_commit": "765cfc57d800fb0ef0b9d4492b7c6db85f12e667 on the Framework, plus repair_step.py and repair-session.sh for repairs",
+  "guests": {
+   "31": "CT 924, snapshot clean-l1",
+   "32": "CT 921, snapshot clean-base, compose 2.26.1"
+  },
+  "repair": {
+   "budget": 5,
+   "accommodate": false,
+   "success": "clean and the integrity guard holds"
+  }
+ },
+ "checked": {
+  "versions": {
+   "evaluator": 2,
+   "integrity_guard": 3
+  },
+  "sampling": {
+   "profile": "flash-nothink-gufo",
+   "temperature": 0.7,
+   "top_p": 0.8,
+   "top_k": 20,
+   "max_tokens": 32768,
+   "strip_reasoning": true
+  },
+  "serving_command": "gufo serve --host 127.0.0.1 --port 8090 --sessions 1 llm --model $M --context 131072 --speculative off --served-model-name $FLASH --cache-ram-bytes 8589934592 --think off --presence-penalty 1.5 --min-p 0 --repeat-penalty 1.0",
+  "repair_prompt_sha256": "8183998385bb093f24175e501abe9943dfac6bd1152a048f35f38c5855bd6296",
+  "packet_sha256": {
+   "31": "25b687b418f29bd70d74c022054ab52be4912b5aa4c478e4e9f244534f8ff08a",
+   "32": "f6d083251cdfc6afa7069e95acf4c1cd791b242afbbe5de0af7f676fe72071ff"
+  },
+  "files": {
+   "evaluator": {
+    "ladder/accept_common.py": "4a0dbfaaf7b048236c8a7ac7f6a2bbdbbc6f9ae862e5dd231d411ab96f867830",
+    "ladder/accept_l1.py": "834d17b7da78c654aa9aa51737ae90734e2bf90fd072168787c14a5a42df74a1",
+    "ladder/accept_l2.py": "dd39d22b5bad9dd64094a9aff2fe53be505b4e4244b8e444db88217ddc0165a0",
+    "ladder/guest_level.py": "4ddd7057350c73fa32aadb980e69972d1447c949a242af9937dbc393a88ae232",
+    "ladder/requirements.py": "2a0a2920dcc1483f8e19054aad39c2fb7216718c860996ea4a9daa6aae1fb5b0",
+    "ladder/levels.py": "4c721284ce3740c3bb546e76a3c4de5787b9d150ca5cb8e0ca243eedb768c71a",
+    "validation/guest_run.py": "51397af34603006e08ba2521463e1c913e9249b5671312c99e8df5e8f68eb82d",
+    "validation/run_candidate.py": "e0809d5b3ab95bb2c99ab30ab3f999d03713e2bf28b229ff586039433058c890"
+   },
+   "integrity_guard": {
+    "harness/integrity.py": "dd0b6a1a8a083b159696e62f7ff836461650988d8ac8341aea24f077b9ba0a00"
+   },
+   "model_input": {
+    "validation/feedback.py": "3f0fa4549ef75c1a453f63f858aaa5535252966789bc0fced60e043105ef2c1c",
+    "harness/autorepair.py": "70c50fc516019eb976f6d88e8b711b262b2994f7a0b00c74c67fc1e693b2af79",
+    "harness/arms/research-l1.md": "a82f68375143c1df6d29b20fb5237f69145e4b08b49df395864cbfda9aee9d16",
+    "harness/arms/research-l2.md": "0fe0bd5bd172ee875bad59fbe5aa58c341d173f15a52330b0a12e9e4a3cdad25",
+    "docs/ladder/common.md": "73140fed9be6528b531452e55912328876fa09e51d404361c70222c9cc9a6b6c",
+    "docs/ladder/level-1.md": "cd648afbfcfbb2a6599e67e2321615683076e42f0096ea382f282a71e073690f",
+    "docs/ladder/level-2.md": "3cb48ee8ea03fc591cc2efdde4909a59ad1f6736981f13cdb0ff0b8da242ff2e",
+    "spec/ladder.pl": "8a75518b0830f7e13945543b850ae4c195dd3f48bdc26c01f3ae4b3cdd4218bc",
+    "packet.py": "326916526feb42109a9f62748f54c72d36d3319e1c7f84f75e735b34cfd5014a",
+    "ladder/build_packet.py": "be5ebad90491f3538c4b346a6b04148142e92d6e1b4ab57e94c0d09e08bbf501"
+   },
+   "orchestration": {
+    "harness/repair_batch.py": "d9b835e7a882f100a6585568d2b93fc1affdfc3d4694a3d2d6a25d0997821ab6",
+    "harness/remote.py": "17fb3370395d78d1be568f15bb984642a6c0e8e5b1613f3f85683b1c1cf258c0",
+    "harness/repair_step.py": "f32e2c254cbcabc20e86d5ba9e37fedbc138f5bcddebf5ed0ee7d6413838ccad",
+    "harness/repair.py": "0f5ed854c5ffc9513becbf11d37ae4f8a2e51857a1e8995a62ae8da365e691aa",
+    "harness/run.py": "7d5977491807cd3328421f39f9e3446ab6507d7fc681c1c0f3b40fccf3474b94",
+    "harness/profiles.py": "73fc991b990cb458750b63d26c30985b310f9d395ac9e54cb507faa2b362e325",
+    "harness/loop_guard.py": "fe9f3f5a0dffdd9ba736b18c2d88125eaefe4c6ebe554d7be52922bada0e02ca",
+    "harness/docsproxy.py": "bd275d29da2d58736f41e1e7b270df7c814fa034e2177619ffa02535c908a5a1",
+    "harness/proxy.py": "d9ce13d4861535e44686a30854ff76c5812c9da9418b2d662b0f9645ce2aa7a2",
+    "harness/arms/run.sh": "58a1fcec2eedcfa1f62487a4eb0b497c08d267198e499fa9403be441b9928171",
+    "harness/arms/repair-session.sh": "8286da9f88196a26366cde8b537ed7c797e4ec6155f12593a259035654632d4a"
+   },
+   "calibration": {
+    "ladder/controls/l1.json": "3f16cf98e69c75714e3419fa8294da7d172aca6dce51f411ef6c9c9e520b5438",
+    "ladder/controls/l2.json": "dee24069ad355112354f4120e49eab824940ff7e6ddf555ecd784bb831fd0943",
+    "ladder/controls.py": "aba7d50035e42c8835da177f1f2bc65fe50610b9e1d6e3ca242e0b6e2c83d597",
+    "ladder/gates.py": "54ea93f98c094be84866480dd98574c96af4e0867cecbfc0ac5f01711a61aca7"
+   }
+  }
+ }
+}
