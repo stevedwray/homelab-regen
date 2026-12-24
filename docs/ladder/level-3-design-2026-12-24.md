@@ -1,6 +1,6 @@
 # Ladder level 3: TLS and a reverse proxy (design)
 
-Written for the operator and Astra. **Built offline on 2026-12-24 after the operator approved the facts; see "Built" at the end.** The rest is the design as approved. No guest exists for it yet and no model has seen it.
+Written for the operator and Astra. **Built offline on 2026-12-24 after the operator approved the facts; see "Built" at the end.** The rest is the design as approved. Its gate passed in the validation guest the same day (`calibration-l3.md`). No model has seen it.
 
 ## The task in one paragraph
 
@@ -99,8 +99,8 @@ The authority is now `spec/ladder.pl` (service `ladder_proxy`) and `docs/ladder/
 **Rehearsal.** `ladder/rehearse_l3.py` runs the real tests and the real order of stages against real containers on a workstation.
 The reference passes everything, with deployments 2 and 4 changing nothing. All 17 controls hold: 15 defects and 2 legitimate variants, none with an unrelated failure.
 
-This is not the gate. It used Traefik v3.6.7 (the local image) instead of v3.7.18, a stand-in backend, high ports, and files owned by an ordinary user.
-Instead of restarting the container runtime it ended the proxy's process, which the restart policy must answer. The gate has to confirm all of these.
+The rehearsal is not the gate. It used Traefik v3.6.7 (the local image) instead of v3.7.18, a stand-in backend, high ports, and files owned by an ordinary user.
+Instead of restarting the container runtime it ended the proxy's process, which the restart policy must answer. The gate has since confirmed all of these.
 
 **Changes from the design**
 
@@ -117,4 +117,4 @@ It gives the same verdict as version 3 on all 54 saved trees.
 **Levels 1 and 2.** Their packets are byte-identical to the frozen configuration, and their acceptance tests are unchanged. Shared files did change, so the next scored run needs a new configuration,
 to be frozen after the gate.
 
-**Still open:** a guest (`ct` is unset in `ladder/levels.py`, and the runner refuses task 33 until it is), the gate, and the documentation ranking check, whose twelve level 3 questions are in `ladder/doc_coverage.py`.
+**Gate (later the same day):** passed in the guest; see `calibration-l3.md`. Still open: the documentation ranking check, whose twelve level 3 questions are in `ladder/doc_coverage.py`.

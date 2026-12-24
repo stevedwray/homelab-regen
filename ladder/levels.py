@@ -11,8 +11,8 @@ LEVELS = {
     32: {"level": 2, "service": "ladder_data", "doc": "docs/ladder/level-2.md", "ct": 921, "snapshot": "clean-base", "playbook": "deploy.yml",
          "state_roots": ["/opt/authentik-stack"], "stack_dir": "/opt/authentik-stack",
          "checklist": "harness/arms/research-l2.md", "acceptance": "ladder.accept_l2"},
-    # ct None: the guest does not exist yet, and run_candidate.py refuses. It is a copy of level 2's with the Traefik image loaded (operator approval).
-    33: {"level": 3, "service": "ladder_proxy", "doc": "docs/ladder/level-3.md", "ct": None, "snapshot": "clean-l3", "playbook": "deploy.yml",
+    # A copy of level 2's guest at clean-base with the Traefik image loaded. The runner makes the backend and the certificates in each run.
+    33: {"level": 3, "service": "ladder_proxy", "doc": "docs/ladder/level-3.md", "ct": 925, "snapshot": "clean-l3", "playbook": "deploy.yml",
          "state_roots": ["/opt/proxy-stack"], "stack_dir": "/opt/proxy-stack",
          "checklist": "harness/arms/research-l3.md", "acceptance": "ladder.accept_l3"},
 }

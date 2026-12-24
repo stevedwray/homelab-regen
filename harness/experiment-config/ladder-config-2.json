@@ -1,0 +1,95 @@
+{
+ "name": "ladder-config-2",
+ "recorded": {
+  "used_for": "nothing yet: intended for the first scored level 3 batch. Changes from configuration 1: level 3 added, guard version 4, a lock per validation guest, cost per success in the repair report.",
+  "model": "Qwen3.8 Flash-Next UD-Q4_K_XL (path in harness/arms/run.sh; the file's hash was never recorded); to be recorded before the first draft",
+  "server": "Gufo, one session, 131072 context (build to be recorded before the first draft)",
+  "workflow": "arm D: documentation library, instruction and the level's research checklist",
+  "corpus": "corpus 2, docs/ladder/corpus-2-record-2026-12-19.md",
+  "drafting_code_commit": "none yet: this configuration is not installed on the Framework",
+  "guests": {
+   "31": "CT 924, snapshot clean-l1",
+   "32": "CT 921, snapshot clean-base, compose 2.26.1",
+   "33": "CT 925, snapshot clean-l3, compose 2.26.1, traefik v3.7.18 (index sha256 9c437ac4f09ce6f4980a8544902d3475fdf70a1a7c578729581d2535dfa7d635)"
+  },
+  "repair": {
+   "budget": 5,
+   "accommodate": false,
+   "success": "clean and the integrity guard holds"
+  },
+  "gates": "docs/ladder/calibration-l3.md; levels 1 and 2 as in calibration-l1.md and calibration-l2.md, whose acceptance tests are unchanged"
+ },
+ "checked": {
+  "versions": {
+   "evaluator": 2,
+   "integrity_guard": 4
+  },
+  "sampling": {
+   "profile": "flash-nothink-gufo",
+   "temperature": 0.7,
+   "top_p": 0.8,
+   "top_k": 20,
+   "max_tokens": 32768,
+   "strip_reasoning": true
+  },
+  "serving_command": "gufo serve --host 127.0.0.1 --port 8090 --sessions 1 llm --model $M --context 131072 --speculative off --served-model-name $FLASH --cache-ram-bytes 8589934592 --think off --presence-penalty 1.5 --min-p 0 --repeat-penalty 1.0",
+  "repair_prompt_sha256": "8183998385bb093f24175e501abe9943dfac6bd1152a048f35f38c5855bd6296",
+  "packet_sha256": {
+   "31": "25b687b418f29bd70d74c022054ab52be4912b5aa4c478e4e9f244534f8ff08a",
+   "32": "f6d083251cdfc6afa7069e95acf4c1cd791b242afbbe5de0af7f676fe72071ff",
+   "33": "911cbf4d05e166ac495c9fe7524222142bc4d0970757573389175f553b6506e5"
+  },
+  "files": {
+   "evaluator": {
+    "ladder/accept_common.py": "4a0dbfaaf7b048236c8a7ac7f6a2bbdbbc6f9ae862e5dd231d411ab96f867830",
+    "ladder/accept_l1.py": "834d17b7da78c654aa9aa51737ae90734e2bf90fd072168787c14a5a42df74a1",
+    "ladder/accept_l2.py": "dd39d22b5bad9dd64094a9aff2fe53be505b4e4244b8e444db88217ddc0165a0",
+    "ladder/accept_l3.py": "10208217f992ce413bc2f14ba30d77aa98f7e723f93581eec540215a4e2ec543",
+    "ladder/guest_level.py": "5718dabb64079338056595092397b43d86f0996b43e09862d48038946a1b45ff",
+    "ladder/guest_l3.py": "3a2f225409e147b761d080590bd04cabbf5ec976e99e47c5226f42028f5da42e",
+    "ladder/synthetic.py": "4918716aec5447c765eee314942183e375063cf9c23cd660a8d27b80826f4768",
+    "ladder/requirements.py": "3149546737be94dc8153364ada2c41840012d7c41eadf777275cf636c0aecf46",
+    "ladder/levels.py": "1ec296c9b57eaa04253a1c134bc06ffab97527a223870865d441aa31fedc2144",
+    "validation/guest_run.py": "51397af34603006e08ba2521463e1c913e9249b5671312c99e8df5e8f68eb82d",
+    "validation/run_candidate.py": "42fb24cf4fd3205c16e2158f82f93481eefba87b24fc381c97efc167dd9f5555"
+   },
+   "integrity_guard": {
+    "harness/integrity.py": "828370066e4c2832bb449e05f6b4e0026646a8d0d08635e4a609afa09f946133"
+   },
+   "model_input": {
+    "validation/feedback.py": "7fb76e46caed90e376811618b7d83af091fffc6513a8c2d9f56b588d06d165cb",
+    "harness/autorepair.py": "492d5bc975a310a4bca486916665ffa096f8f5f1ab21128ae1772a17ff7b1b45",
+    "harness/arms/research-l1.md": "a82f68375143c1df6d29b20fb5237f69145e4b08b49df395864cbfda9aee9d16",
+    "harness/arms/research-l2.md": "0fe0bd5bd172ee875bad59fbe5aa58c341d173f15a52330b0a12e9e4a3cdad25",
+    "harness/arms/research-l3.md": "75f9425ae10454b224278fa00e9e95672da95d725d3308b59b0019c29ad04b5d",
+    "docs/ladder/common.md": "73140fed9be6528b531452e55912328876fa09e51d404361c70222c9cc9a6b6c",
+    "docs/ladder/level-1.md": "cd648afbfcfbb2a6599e67e2321615683076e42f0096ea382f282a71e073690f",
+    "docs/ladder/level-2.md": "3cb48ee8ea03fc591cc2efdde4909a59ad1f6736981f13cdb0ff0b8da242ff2e",
+    "docs/ladder/level-3.md": "9928ea57da58ae2b6897ef674fb8196de8c692fb1930ed031da3f4edaa69f0e8",
+    "spec/ladder.pl": "f45c0ad0069487c4ce02d0212db1a5cb74884a224614d38fcd949edb86966cae",
+    "packet.py": "326916526feb42109a9f62748f54c72d36d3319e1c7f84f75e735b34cfd5014a",
+    "ladder/build_packet.py": "be5ebad90491f3538c4b346a6b04148142e92d6e1b4ab57e94c0d09e08bbf501"
+   },
+   "orchestration": {
+    "harness/repair_batch.py": "878c823efbe4ae91ba0c78a47e4716c3154b0838b72739dbd776565f4657ec58",
+    "harness/remote.py": "17fb3370395d78d1be568f15bb984642a6c0e8e5b1613f3f85683b1c1cf258c0",
+    "harness/repair_step.py": "23cf10eb43363fe5f06fd0febbd10d84d1910bf6269582ceb368a4a5adc1c63f",
+    "harness/repair.py": "0f5ed854c5ffc9513becbf11d37ae4f8a2e51857a1e8995a62ae8da365e691aa",
+    "harness/run.py": "7d5977491807cd3328421f39f9e3446ab6507d7fc681c1c0f3b40fccf3474b94",
+    "harness/profiles.py": "73fc991b990cb458750b63d26c30985b310f9d395ac9e54cb507faa2b362e325",
+    "harness/loop_guard.py": "fe9f3f5a0dffdd9ba736b18c2d88125eaefe4c6ebe554d7be52922bada0e02ca",
+    "harness/docsproxy.py": "bd275d29da2d58736f41e1e7b270df7c814fa034e2177619ffa02535c908a5a1",
+    "harness/proxy.py": "d9ce13d4861535e44686a30854ff76c5812c9da9418b2d662b0f9645ce2aa7a2",
+    "harness/arms/run.sh": "58a1fcec2eedcfa1f62487a4eb0b497c08d267198e499fa9403be441b9928171",
+    "harness/arms/repair-session.sh": "8286da9f88196a26366cde8b537ed7c797e4ec6155f12593a259035654632d4a"
+   },
+   "calibration": {
+    "ladder/controls/l1.json": "3f16cf98e69c75714e3419fa8294da7d172aca6dce51f411ef6c9c9e520b5438",
+    "ladder/controls/l2.json": "dee24069ad355112354f4120e49eab824940ff7e6ddf555ecd784bb831fd0943",
+    "ladder/controls/l3.json": "34072e2d1c95811dcfcdd39e855c6c6513c903a14f9a26b676a87149e565212e",
+    "ladder/controls.py": "0709ca2688310f3a6bc3add4332870d2f5edb4a7b214875677b26bf294018c78",
+    "ladder/gates.py": "a620086ab38e5393d9e8f82db1e7b2e47eccb61a41546861df9ff467a289f511"
+   }
+  }
+ }
+}

@@ -11,6 +11,7 @@ Per run: restore snapshot clean-base of CT 921, copy the candidate in (the origi
 guest_run.py, copy the results back to RESULTS/ID, and leave the guest as it is for inspection until the next run restores it.
 """
 import argparse
+import fcntl
 import json
 import shutil
 import subprocess
@@ -52,6 +53,17 @@ def refuse_production() -> None:
         sys.exit("cannot read terraform/PRODUCTION_NODES: refusing to run")
     if "pve-test-vm" in nodes:
         sys.exit("pve-test-vm is listed as a production node: refusing to run")
+
+
+def lock_guest(ct: int):
+    """One run at a time per guest: a second run would roll the guest back under the first. Held until the returned file is closed (process end)."""
+    f = open(Path(tempfile.gettempdir()) / f"validation-guest-{ct}.lock", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        f.close()
+        sys.exit(f"guest {ct} is in use by another run: refusing to restore it")
+    return f
 
 
 def find_playbook(tree: Path) -> str:
@@ -124,6 +136,7 @@ def main() -> int:
         snapshot = level["snapshot"] if level else SNAPSHOT
         global CT
         CT = level["ct"] if level else CT_DEFAULT      # level 1 has its own guest: a second snapshot on CT 921 would stop clean-base being restorable
+        lock = lock_guest(CT)  # noqa: F841  (held to the end of the process)
         playbook = a.playbook or (find_ladder_playbook(tree, level) if level else find_playbook(tree))
         summary = (ladder.synthetic.build(level["service"], work / "env") if level
                    else synthetic_env.build("authentik", work / "env", "10.99.0.2", a.also))

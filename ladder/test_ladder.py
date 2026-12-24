@@ -196,11 +196,29 @@ class Level3Outcome(unittest.TestCase):
             self.assertIn(want, text)
         self.assertNotIn("admin password", text)
 
+    def refused(self, level: dict) -> str:
+        """run_candidate.py's refusal for a level 3 run, in this process, with every connection to the validation host made an error: a test must never reach a guest."""
+        from unittest import mock
+        sys.path.insert(0, str(ROOT / "validation"))
+        import run_candidate
+        argv = ["run_candidate.py", "--approved", "--task", "33", "--tree", str(HERE / "reference/l3"), "--id", "x"]
+        with mock.patch.dict(run_candidate.LEVELS, {33: {**run_candidate.LEVELS[33], **level}}), mock.patch.object(run_candidate, "refuse_production"), \
+                mock.patch.object(run_candidate, "ssh", side_effect=AssertionError("connected to the validation host")), mock.patch.object(sys, "argv", argv), \
+                self.assertRaises(SystemExit) as stop:
+            run_candidate.main()
+        return str(stop.exception)
+
     def test_a_level_without_a_guest_is_refused(self):
-        import subprocess
-        r = subprocess.run([sys.executable, str(ROOT / "validation/run_candidate.py"), "--approved", "--task", "33", "--tree", str(HERE / "reference/l3"), "--id", "x"], capture_output=True, text=True)
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("no validation guest yet", r.stderr)
+        self.assertIn("no validation guest yet", self.refused({"ct": None}))
+
+    def test_a_guest_in_use_is_not_restored_under_the_other_run(self):
+        sys.path.insert(0, str(ROOT / "validation"))
+        import run_candidate
+        held = run_candidate.lock_guest(999999)
+        try:
+            self.assertIn("in use by another run", self.refused({"ct": 999999}))
+        finally:
+            held.close()
 
 
 class Feedback(unittest.TestCase):
