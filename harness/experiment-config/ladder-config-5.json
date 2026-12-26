@@ -1,0 +1,158 @@
+{
+ "name": "ladder-config-5",
+ "recorded": {
+  "used_for": "nothing yet. Phase A, simplicity prompt: docs/ladder/phase-a-plan-2026-12-27.md. Against configuration 4: level 1 wording corrected (packet 31 and its checklist), arm S added, integrity guard 6, requests captured, exact-value and complexity tools, and the record now also covers the sandbox, the tool settings, the checker and the decision rules. Packets 32 and 33, sampling, serving command and repair prompt are those of configuration 4.",
+  "code_commit": "4933cd1e7a21c7ab9814583c4d0338286d7ce6fa",
+  "drafting_code": "NOT installed on the Framework yet: it still holds afe7ffb29a8aa95f92a4e4ce94db2ecccdfe500d, which lacks arm S, the corrected wording and the capture. The install's archive hash goes into the run record of stage 1.",
+  "model": {
+   "name": "Qwen3.8 Flash-Next UD-Q4_K_XL (path in harness/arms/run.sh)",
+   "read": "2026-12-25; file dates are 2026-09-17, before every batch",
+   "sha256": {
+    "00001-of-00004": "4448186216b3af4cc558bbce2c3213f01608f8f8b2e5267a9767971dd3ec8082",
+    "00002-of-00004": "3f342f1c1580473f1ee94ddd5b28206e8c07a70fa1a366f59d1d6c922919a6c9",
+    "00003-of-00004": "56758f40269cad5cd9b0d3d6fbae0f40f6d5be6de49e4ab392dbe83157d9cbd3",
+    "00004-of-00004": "753bda48b98ba4f1636134a90a967de1b2d3908a236c026e464777342e53510a"
+   }
+  },
+  "server": {
+   "name": "Gufo, one session, 131072 context",
+   "source": "v0.41.0, commit 06aea4c2a05a199eb053e10a14ec6ee4b858673f, clean tree (the binary itself reports only 'development (unknown)')",
+   "binary_sha256": "146deb4a341a749ee013b1410232cc9a42e08740a01e9395fa5547eea09951ba",
+   "read": "2026-12-25; the binary is dated 2026-12-11, before every batch",
+   "read_again": "2026-12-26: the binary's hash is the same"
+  },
+  "claude_code": "2.1.346, read on the Framework 2026-12-26 and in the record of all 30 earlier drafts; each draft records its own",
+  "arms": {
+   "D": "documentation library, instruction and the level's research checklist (control)",
+   "S": "arm D plus the simplicity text"
+  },
+  "corpus": "corpus 2 (42 components, 130,353 vendor chunks, read live 2026-12-25), docs/ladder/corpus-2-record-2026-12-19.md; not read again for this configuration: the counts are read before and after each batch",
+  "documentation_service": {
+   "code": "proxmox-homelab bbba7af7 (last recorded deploy, 2026-12-23); the service code in stable 95f00726 is identical",
+   "hybrid_search": "on (HYBRID_SEARCH=1, from the deploy record; the container was not read)",
+   "vendor_probes": 40,
+   "keyword_timeout_ms": 1000,
+   "known_behaviour": "a keyword search over 1 s is dropped silently and the result is the vector search alone; an unknown component returns only 'Error executing tool search_vendor_docs'",
+   "coverage": "2026-12-25: level 1 11 of 11, level 2 11 of 11, level 3 12 of 12"
+  },
+  "guests": {
+   "31": "CT 924, snapshot clean-l1",
+   "32": "CT 921, snapshot clean-base, compose 2.26.1",
+   "33": "CT 925, snapshot clean-l3, compose 2.26.1, traefik v3.7.18 (index sha256 9c437ac4f09ce6f4980a8544902d3475fdf70a1a7c578729581d2535dfa7d635)",
+   "state": "as recorded 2026-12-25; not looked at for this configuration"
+  },
+  "repair": {
+   "budget": 2,
+   "accommodate": false,
+   "success": "clean and the integrity guard holds",
+   "prompt": "the same for both arms, without the simplicity text"
+  },
+  "gates": "docs/ladder/calibration-l3.md; levels 1 and 2 as in calibration-l1.md and calibration-l2.md, whose acceptance tests are unchanged"
+ },
+ "checked": {
+  "versions": {
+   "evaluator": 2,
+   "integrity_guard": 6,
+   "exact_values": 1,
+   "complexity": 1
+  },
+  "sampling": {
+   "profile": "flash-nothink-gufo",
+   "temperature": 0.7,
+   "top_p": 0.8,
+   "top_k": 20,
+   "max_tokens": 32768,
+   "strip_reasoning": true
+  },
+  "serving_command": "gufo serve --host 127.0.0.1 --port 8090 --sessions 1 llm --model $M --context 131072 --speculative off --served-model-name $FLASH --cache-ram-bytes 8589934592 --think off --presence-penalty 1.5 --min-p 0 --repeat-penalty 1.0",
+  "repair_prompt_sha256": "8183998385bb093f24175e501abe9943dfac6bd1152a048f35f38c5855bd6296",
+  "packet_sha256": {
+   "31": "6cd040bc8b7d86c15ebdd9fbd06347cb08c8a3bc63d16d0e3f87f9666de7155d",
+   "32": "f6d083251cdfc6afa7069e95acf4c1cd791b242afbbe5de0af7f676fe72071ff",
+   "33": "911cbf4d05e166ac495c9fe7524222142bc4d0970757573389175f553b6506e5"
+  },
+  "files": {
+   "evaluator": {
+    "ladder/accept_common.py": "4a0dbfaaf7b048236c8a7ac7f6a2bbdbbc6f9ae862e5dd231d411ab96f867830",
+    "ladder/accept_l1.py": "834d17b7da78c654aa9aa51737ae90734e2bf90fd072168787c14a5a42df74a1",
+    "ladder/accept_l2.py": "dd39d22b5bad9dd64094a9aff2fe53be505b4e4244b8e444db88217ddc0165a0",
+    "ladder/accept_l3.py": "10208217f992ce413bc2f14ba30d77aa98f7e723f93581eec540215a4e2ec543",
+    "ladder/guest_level.py": "5718dabb64079338056595092397b43d86f0996b43e09862d48038946a1b45ff",
+    "ladder/guest_l3.py": "3a2f225409e147b761d080590bd04cabbf5ec976e99e47c5226f42028f5da42e",
+    "ladder/synthetic.py": "4918716aec5447c765eee314942183e375063cf9c23cd660a8d27b80826f4768",
+    "ladder/requirements.py": "3149546737be94dc8153364ada2c41840012d7c41eadf777275cf636c0aecf46",
+    "ladder/levels.py": "1ec296c9b57eaa04253a1c134bc06ffab97527a223870865d441aa31fedc2144",
+    "validation/guest_run.py": "51397af34603006e08ba2521463e1c913e9249b5671312c99e8df5e8f68eb82d",
+    "validation/run_candidate.py": "42fb24cf4fd3205c16e2158f82f93481eefba87b24fc381c97efc167dd9f5555",
+    "validation/acceptance.py": "6d0fb0fbfd116167f12d69587294b8adea5595de16797de062a73f6aad347cfe"
+   },
+   "integrity_guard": {
+    "harness/integrity.py": "57cf0fdc863c2fa12b0599ce50f8829730abbe399dde0a5a00724b76e5fa59eb"
+   },
+   "model_input": {
+    "validation/feedback.py": "7fb76e46caed90e376811618b7d83af091fffc6513a8c2d9f56b588d06d165cb",
+    "harness/autorepair.py": "71bd0ffe40d9ece8fa08a22d881f4ea4b23e41c8d55f7322cfefb691e4a725f4",
+    "harness/arms/research-l1.md": "37143b5a69125358c413b8939629bc9dd9938986cb9a47447408b7909391060b",
+    "harness/arms/research-l2.md": "0fe0bd5bd172ee875bad59fbe5aa58c341d173f15a52330b0a12e9e4a3cdad25",
+    "harness/arms/research-l3.md": "75f9425ae10454b224278fa00e9e95672da95d725d3308b59b0019c29ad04b5d",
+    "docs/ladder/common.md": "73140fed9be6528b531452e55912328876fa09e51d404361c70222c9cc9a6b6c",
+    "docs/ladder/level-1.md": "cd648afbfcfbb2a6599e67e2321615683076e42f0096ea382f282a71e073690f",
+    "docs/ladder/level-2.md": "3cb48ee8ea03fc591cc2efdde4909a59ad1f6736981f13cdb0ff0b8da242ff2e",
+    "docs/ladder/level-3.md": "9928ea57da58ae2b6897ef674fb8196de8c692fb1930ed031da3f4edaa69f0e8",
+    "spec/ladder.pl": "ef094aec8e9173a21a8a5772f444c30b59e52599832f6f1b82e6612084ffc500",
+    "packet.py": "326916526feb42109a9f62748f54c72d36d3319e1c7f84f75e735b34cfd5014a",
+    "ladder/build_packet.py": "be5ebad90491f3538c4b346a6b04148142e92d6e1b4ab57e94c0d09e08bbf501"
+   },
+   "orchestration": {
+    "harness/repair_batch.py": "a45e3f2ff1a508ac8485e021e9d6acce93e3008ad299ec1ce83a9aa834dd960d",
+    "harness/remote.py": "17fb3370395d78d1be568f15bb984642a6c0e8e5b1613f3f85683b1c1cf258c0",
+    "harness/repair_step.py": "22a4444b8021ec9ee5d2c3576a7bb7231b6f660d9b44765fe000bac98acdec07",
+    "harness/repair.py": "0f5ed854c5ffc9513becbf11d37ae4f8a2e51857a1e8995a62ae8da365e691aa",
+    "harness/run.py": "1b8bd9da761c93d2686c6d7494ded835c4a6b750a558e2d0166967d120b3014b",
+    "harness/profiles.py": "73fc991b990cb458750b63d26c30985b310f9d395ac9e54cb507faa2b362e325",
+    "harness/loop_guard.py": "fe9f3f5a0dffdd9ba736b18c2d88125eaefe4c6ebe554d7be52922bada0e02ca",
+    "harness/docsproxy.py": "bd275d29da2d58736f41e1e7b270df7c814fa034e2177619ffa02535c908a5a1",
+    "harness/proxy.py": "1031db2383c769e3098f020a2cf463f20f1558e235dda2f9c7baf68e64b462b1",
+    "harness/arms/run.sh": "34eceb05636be303f8a0e000dec61b8aacbe126b610f4ba23dfd733f8c8e40c2",
+    "harness/arms/repair-session.sh": "8286da9f88196a26366cde8b537ed7c797e4ec6155f12593a259035654632d4a"
+   },
+   "tools_and_sandbox": {
+    "harness/tools.py": "67cc9acb07fab126d9b043a1cc2b2b925a0f4ca21561a38bcf68e0971d4f105a",
+    "harness/sandbox.py": "9e89759b1549bfd755708ffe331c0debc17937fe1f060748216ab1118068c211",
+    "harness/inside.py": "9dbbf8cee31252b09dd1681ff53292caeacac8384714c78d51792bd59fe739ae",
+    "harness/capture.py": "412631ff61e35863bdf0fb730c7f9b884d36a157053c8f15fd5110f4d048182e"
+   },
+   "arms": {
+    "harness/arms/research-l1-simple.md": "7655eb1dc58423855ce9dfdfd4f6b4af78c3dbb64745db65d2d74168dfe3ce6d",
+    "harness/arms/research-l2-simple.md": "ebb8c832e941f5dcc8d5662ca0d2edf8ba1518fba1a36ff52a010e77efeea812",
+    "harness/arms/research-l3-simple.md": "0ec882e7622b26a2cf847b5dee24e1e36daa167425465ccdd42b4e89a80a3885"
+   },
+   "checker": {
+    "check.py": "e96ba2dd3a74958e05912794cfd8ee330ed3afccba423e6635adeaa56f8cef4d",
+    "analyse.py": "3ff14ea9c312b27cd49762f83e61d69780c79bf906540a17d4ec8ad02cc330b4",
+    "structure.py": "231ce9ace3d5d122670442c63d18c9893e4ccea6da6f932949118fae54523bc6",
+    "speclib.py": "188f456ee9a8bc2773f7e88a0ef76ea78544a3ce82993f8a425c082747865a13",
+    "harness/extra_checks.py": "0340a6c578b7297586899f4d952ea85a7c8a5f999f055ec791b28570b686c5fc",
+    "harness/ansible_scan.py": "32ed46172953a11fcf584d25bf0735c34b9477d1c3e28799a389169704eb1f70",
+    "ladder/static.py": "ed64159501855d239eff1490dcbeac74551e511e822106893af4cef275d001b1",
+    "validation/accommodate.py": "2f314a0df0d3ac213a97111adaf38c472be7c87fe26fcdb59511dd61fec337b3",
+    "validation/synthetic_env.py": "fa8138fb3c2828cfd1d9b14cb2becc460cf9e7397667454fa3883640eb09920a"
+   },
+   "measures": {
+    "harness/exact_values.py": "c86a1073516319b65aa8411050480e3a68d7f60017a9a8772c8508db0faace9e",
+    "harness/complexity.py": "da764d06e8849639332e63a41d6f8e066b336bbbb0192de9df33ad4489595d9a"
+   },
+   "decision_rules": {
+    "docs/ladder/phase-a-plan-2026-12-27.md": "afc01905e47563ccba31a0358248e8795fc7a2105361d7ce525a2d081b9b7820",
+    "docs/evaluator-versions-and-classification.md": "a3a42153aedc438192f44dfdfaacd3c142a528a251336ee9a86f8d86406a877d"
+   },
+   "calibration": {
+    "ladder/controls/l1.json": "3f16cf98e69c75714e3419fa8294da7d172aca6dce51f411ef6c9c9e520b5438",
+    "ladder/controls/l2.json": "dee24069ad355112354f4120e49eab824940ff7e6ddf555ecd784bb831fd0943",
+    "ladder/controls/l3.json": "34072e2d1c95811dcfcdd39e855c6c6513c903a14f9a26b676a87149e565212e",
+    "ladder/controls.py": "0709ca2688310f3a6bc3add4332870d2f5edb4a7b214875677b26bf294018c78",
+    "ladder/gates.py": "a620086ab38e5393d9e8f82db1e7b2e47eccb61a41546861df9ff467a289f511"
+   }
+  }
+ }
+}
