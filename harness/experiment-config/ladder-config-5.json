@@ -19,9 +19,9 @@
    "source": "v0.41.0, commit 06aea4c2a05a199eb053e10a14ec6ee4b858673f, clean tree (the binary itself reports only 'development (unknown)')",
    "binary_sha256": "146deb4a341a749ee013b1410232cc9a42e08740a01e9395fa5547eea09951ba",
    "read": "2026-12-25; the binary is dated 2026-12-11, before every batch",
-   "read_again": "2026-12-26: the binary's hash is the same"
+   "read_again": "2026-12-27: the binary's hash is the same"
   },
-  "claude_code": "2.1.346, read on the Framework 2026-12-26 and in the record of all 30 earlier drafts; each draft records its own",
+  "claude_code": "2.1.346, read on the Framework 2026-12-27 and in the record of all 30 earlier drafts; each draft records its own",
   "arms": {
    "D": "documentation library, instruction and the level's research checklist (control)",
    "S": "arm D plus the simplicity text"
