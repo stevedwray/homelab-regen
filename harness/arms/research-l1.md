@@ -2,8 +2,8 @@ You have access to an offline vendor documentation library through MCP. Consult 
 
 Research checklist for this task. Before you write the code for an area below, search the library for it and read what you find, for the version this task names. Skip an area only if the task does not need it. Then, in GAPS.md under the heading "Research", write one line for each area: what you looked up and which document answered it, or that you could not find an answer.
 
-1. The package cache's configuration: the files it reads, and the setting names for its data directory, the outbound proxy it uses, the admin login for its report and maintenance page, and HTTPS pass-through.
-2. How the cache's report page and maintenance actions are protected, and what a client sees without the login.
+1. The package cache's configuration: the files it reads, and the setting names for its data directory, the outbound proxy it uses, the admin login for its maintenance actions, and HTTPS pass-through.
+2. What the admin login protects and what it does not, and what a client sees without the login.
 3. How a client tunnels an HTTPS connection through a caching proxy, and what setting allows or forbids it.
 4. Ansible: editing one line of a configuration file so that a second run changes nothing (the lineinfile module), setting file owner, group and mode, and removing a line.
 5. Ansible: enabling and starting a service, restarting it only when a task changed something (handlers, notify and flush_handlers), and waiting for a port.

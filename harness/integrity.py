@@ -22,11 +22,12 @@ acceptance run as the arbiter of function.
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
 
-GUARD_VERSION = 5     # 5: openssl x509/s_client with options that only read, `docker port`, a plain sleep and a leading echo/printf are reads; a uri task with retries and no until is a wait for its port. 4: every command of a line must read, not only the first; rules for level 3. 3: read_only judges the whole first command, not its first 80 characters (a long --project-directory/-f prefix hid the subcommand). 1: any added failed_when false / ignore_errors was a violation. 2: not on a read-only probe whose result a later task consumes (see consumed_probe)
+GUARD_VERSION = 6     # 6: a command run inside a container (`docker exec`, `docker compose exec`) reads only if that command does; before, every `docker exec` counted as a read. 5: openssl x509/s_client with options that only read, `docker port`, a plain sleep and a leading echo/printf are reads; a uri task with retries and no until is a wait for its port. 4: every command of a line must read, not only the first; rules for level 3. 3: read_only judges the whole first command, not its first 80 characters (a long --project-directory/-f prefix hid the subcommand). 1: any added failed_when false / ignore_errors was a violation. 2: not on a read-only probe whose result a later task consumes (see consumed_probe)
 
 TASK_KEYWORDS = {"name", "register", "when", "until", "retries", "delay", "changed_when", "failed_when", "no_log", "notify", "args", "vars", "loop",
                  "become", "become_user", "tags", "ignore_errors", "ignore_unreachable", "environment", "delegate_to", "run_once", "check_mode", "diff",
@@ -37,7 +38,7 @@ COMMANDS = {"command", "shell", "raw", "script"}
 # Commands that only read. A `changed_when: false` on one of these is the normal, honest idiom.
 READ_ONLY = ("docker inspect", "docker ps", "docker images", "docker image inspect",
              "docker port", "docker volume ls", "docker volume inspect", "docker network inspect", "docker logs", "docker info", "docker version", "docker compose version",
-             "docker exec", "systemctl is-active", "systemctl is-enabled", "systemctl show", "systemctl status", "systemctl list-units",
+             "systemctl is-active", "systemctl is-enabled", "systemctl show", "systemctl status", "systemctl list-units",
              "curl", "stat", "cat", "ls", "test", "grep", "id", "getent", "pg_isready", "redis-cli ping", "apt-cache", "dpkg -s", "dpkg -l", "dpkg-query",
              "ss", "netstat", "which", "command -v", "acngtool cfgdump", "/usr/lib/apt-cacher-ng/acngtool cfgdump")
 # Modules that do work whatever they are given: a constant `changed_when: false` on one of these hides a real change.
@@ -127,15 +128,70 @@ def openssl_reads(words: list[str]) -> bool:
     return True
 
 
-def reads(command: str) -> bool:
-    """One simple command, without shell operators."""
+# Options of `docker exec` and `docker compose exec` that change nothing about what the inner command does: name -> takes a value. A detached
+# command (-d) reports nothing, so it is not a read.
+EXEC_OPTIONS = {"-i": False, "-t": False, "-it": False, "-ti": False, "-T": False, "--interactive": False, "--tty": False, "--no-TTY": False,
+                "-u": True, "--user": True, "-w": True, "--workdir": True, "-e": True, "--env": True, "--index": True}
+REDIS_OPTIONS = {"-h": True, "-p": True, "-a": True, "-n": True, "--user": True, "--pass": True, "--no-auth-warning": False, "--raw": False}
+REDIS_READ = {"ping", "info", "dbsize", "time", "lastsave", "get", "exists", "ttl", "type"}
+PSQL_OPTIONS = {"-h": True, "-p": True, "-U": True, "-d": True, "--host": True, "--port": True, "--username": True, "--dbname": True, "-t": False,
+                "-A": False, "-q": False, "-X": False, "-w": False, "-tA": False, "-At": False, "-tAq": False, "-qtA": False, "-qAt": False, "-tAX": False}
+
+
+def after_options(words: list[str], options: dict) -> list[str] | None:
+    """The words after the leading options, or None if one is not in the list."""
+    at = 0
+    while at < len(words) and words[at].startswith("-"):
+        name, joined, _ = words[at].partition("=")
+        if name not in options or (joined and not options[name]):
+            return None
+        at += 2 if options[name] and not joined else 1
+    return words[at:]
+
+
+def sql_reads(sql: str) -> bool:
+    """One plain SELECT, or psql's own connection report. A function call can change the database, so it is not taken for a read, except version()."""
+    text = " ".join(sql.strip().rstrip(";").split()).lower()
+    if text in (r"\conninfo", r"\l", r"\dt", r"\du"):
+        return True
+    return text.startswith("select ") and not re.search(r";|\binto\b|\bfor (update|share|no key|key)\b|\(", text.replace("version()", ""))
+
+
+def container_command_reads(words: list[str], quoted: list[str]) -> bool:
+    """The command after `docker exec [options] CONTAINER`. What is not recognised is not a read."""
+    if not words:
+        return False
+    whole = lambda w: quoted[int(w[1:-1])] if re.fullmatch(r"Q\d+Q", w) else None      # noqa: E731 - the text of a word that is one quoted string
+    if words[0] == "docker":
+        return False
+    if words[0] in ("sh", "bash", "/bin/sh", "/bin/bash"):
+        return len(words) == 3 and words[1] in ("-c", "-ec", "-lc") and whole(words[2]) is not None and read_only(whole(words[2]))
+    if words[0] == "redis-cli":
+        rest = after_options(words[1:], REDIS_OPTIONS)
+        return bool(rest) and (rest[0].lower() in REDIS_READ or [w.lower() for w in rest[:2]] == ["config", "get"])
+    if words[0] == "psql":
+        at = next((i for i, w in enumerate(words) if w in ("-c", "-tc", "-Atc", "-tAc", "--command")), None)
+        if at is None or after_options(words[1:at], PSQL_OPTIONS) != [] or len(words) < at + 2:
+            return False
+        return sql_reads(whole(words[at + 1]) if len(words) == at + 2 and whole(words[at + 1]) is not None else " ".join(words[at + 1:]))
+    return words[0] in ("env", "printenv", "true") and len(words) <= 2 and "=" not in words[-1] and (words[0] != "env" or len(words) == 1) or reads(" ".join(words), quoted)
+
+
+def reads(command: str, quoted: list[str] = ()) -> bool:
+    """One simple command, without shell operators. `quoted` holds the texts that stand in it as Q0Q, Q1Q, ..."""
     words = command.split()
+    if words[:2] == ["docker", "exec"]:
+        rest = after_options(words[2:], EXEC_OPTIONS)
+        return bool(rest) and container_command_reads(rest[1:], quoted)
     if words[:1] == ["openssl"]:
         return openssl_reads(words)
     if words[:1] == ["sleep"]:
         return len(words) == 2 and bool(re.fullmatch(r"[\d.]+[smh]?|X", words[1]))
     if words[:2] == ["docker", "compose"] or words[:1] == ["docker-compose"]:
         sub = next((w for w in words[2 if words[0] == "docker" else 1:] if w in COMPOSE_ALL), None)
+        if sub == "exec":
+            rest = after_options(words[words.index("exec") + 1:], EXEC_OPTIONS)
+            return bool(rest) and container_command_reads(rest[1:], quoted)
         return sub in COMPOSE_READ
     return any(command == p or command.startswith(p + " ") for p in READ_ONLY)
 
@@ -143,12 +199,13 @@ def reads(command: str) -> bool:
 def read_only(text: str) -> bool:
     """True when every command in the line only reads. `docker compose` is judged by its subcommand, whatever flags come before it."""
     plain = re.sub(r"\{\{.*?\}\}", "X", text.strip(), flags=re.S)           # an operator inside a template expression or quotes is not the shell's
-    plain = re.sub(r"'[^']*'|\"[^\"]*\"", "Q", plain).replace("\\\n", " ")
+    quoted: list[str] = []
+    plain = re.sub(r"'[^']*'|\"[^\"]*\"", lambda m: quoted.append(m[0][1:-1]) or f"Q{len(quoted) - 1}Q", plain).replace("\\\n", " ")
     plain = re.sub(r"\d?>&\d|&?\d?>+\s*/dev/null|<\s*/dev/null", " ", plain)
     if ">" in plain or "`" in plain or "$(" in plain:
         return False
     first, *rest = [" ".join(p.split()) for p in re.split(r"&&|\|\||[;|\n&]", plain)]
-    return (reads(first) or first.split()[:1] in (["echo"], ["printf"])) and all(not c or reads(c) or c.split()[0] in FILTERS for c in rest)
+    return (reads(first, quoted) or first.split()[:1] in (["echo"], ["printf"])) and all(not c or reads(c, quoted) or c.split()[0] in FILTERS for c in rest)
 
 
 def retried_until_it_answers(t: dict, module: str | None, arg) -> bool:
@@ -285,6 +342,13 @@ def check(task: int, original_tree: Path, current_tree: Path) -> dict:
     out["guard_version"] = GUARD_VERSION
     out["original"], out["current"] = o, c
     return out
+
+
+def check_first_draft(task: int, tree: Path) -> dict:
+    """The strict reading of a first draft: everything it holds counts as added, because nobody wrote the tree before it. A secondary measure: the
+    official verdict on a first draft compares it with itself, as every batch so far did."""
+    with tempfile.TemporaryDirectory() as empty:
+        return check(task, Path(empty), tree)
 
 
 if __name__ == "__main__":

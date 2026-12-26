@@ -3,13 +3,18 @@
 It adds the API key (which therefore never enters the sandbox), sets the same temperature and reply cap for every
 run, and counts requests, tokens, cap hits and errors. A run given a documentation library also gets /mcp, answered
 here by docsproxy.py.
+
+With `capture`, every model request and its raw reply are appended to that file (capture.py: what is kept and what is left out).
 """
 import http.client
 import http.server
 import json
 import socketserver
 import threading
+import time
 import urllib.parse
+
+from capture import Capture
 
 # The OpenAI-style chat route (OpenCode, Aider) and the Anthropic-style messages routes (Claude Code).
 ALLOWED = {("GET", "/v1/models"), ("POST", "/v1/chat/completions"),
@@ -90,10 +95,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 server.count(requests=1)
         url = urllib.parse.urlsplit(server.upstream)
         connection = http.client.HTTPConnection(url.hostname, url.port, timeout=server.timeout_s)
-        started = False
+        started, status, seen, failed, began = False, None, b"", None, time.time()
         try:
             connection.request(self.command, self.path, body or None, headers)
             reply = connection.getresponse()
+            status = reply.status
             if reply.status >= 400:
                 server.count(errors=1)
             self.send_response(reply.status)
@@ -101,14 +107,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
             self.end_headers()
             started = True
-            seen = b""
             while chunk := reply.read1(65536):
                 seen += chunk
                 self.wfile.write(chunk)
                 self.wfile.flush()
             if self.command == "POST" and not self.path.startswith("/v1/messages/count_tokens"):
                 server.account(seen.decode(errors="replace"))
-        except (OSError, http.client.HTTPException):
+        except (OSError, http.client.HTTPException) as error:
+            failed = type(error).__name__
             server.count(errors=1)
             if not started:
                 try:
@@ -118,20 +124,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
         finally:
             connection.close()
             self.close_connection = True
+            if server.capture and self.command == "POST" and not self.path.startswith("/v1/messages/count_tokens"):
+                if why := server.capture.write(self.path, request, status, seen, failed, began):
+                    server.count(capture_errors=1)
+                    print(f"capture failed: {why}", flush=True)
 
 
 class Proxy(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
     daemon_threads = True
 
-    def __init__(self, socket_path: str, upstream: str, key: str, fixed: dict, timeout_s: int = 3600, docs=None):
+    def __init__(self, socket_path: str, upstream: str, key: str, fixed: dict, timeout_s: int = 3600, docs=None, capture=None):
         super().__init__(socket_path, Handler)
         self.docs = docs
+        self.capture = Capture(capture, key) if capture else None
         # "strip_reasoning" is not a request field: it makes the proxy drop the tool's own reasoning settings for servers
         # (Gufo) whose messages route takes no chat_template_kwargs, where the server's launch defaults pick the mode.
         fixed = dict(fixed)
         self.strip_reasoning = fixed.pop("strip_reasoning", False)
         self.upstream, self.key, self.fixed, self.timeout_s = upstream, key, fixed, timeout_s
-        self.stats = dict(requests=0, errors=0, refused=0, prompt_tokens=0, completion_tokens=0, cap_hits=0)
+        self.stats = dict(requests=0, errors=0, refused=0, prompt_tokens=0, completion_tokens=0, cap_hits=0, capture_errors=0)
         self.lock = threading.Lock()
 
     def count(self, **amounts):

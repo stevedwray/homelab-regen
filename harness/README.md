@@ -71,7 +71,9 @@ not start unless the server offers the tools and finds Authentik pages. Searches
 45 and 70 calls without a change to `output/`.
 
 `arms/run.sh <results folder>` runs the three arms of the vendor documentation experiment on the Framework.
-`ARMS=A` runs one arm. `HARNESS_MEMORY_MAX` limits each builder's memory with a systemd scope.
+For the ladder, `TASK=32 CHECKLIST=$PWD/arms/research-l2.md ARMS="D S"` compares the checklist arm with the same plus the simplicity text
+(`docs/ladder/phase-a-plan-2026-12-27.md`). Every model request and raw reply of a draft or a ladder repair is kept in the run folder as
+`requests.jsonl.gz`, without the key and the session's `metadata` (`capture.py`). `ARMS=A` runs one arm. `HARNESS_MEMORY_MAX` limits each builder's memory with a systemd scope.
 
 Score the API work of the drafts, counting what was left out and what could not be read:
 

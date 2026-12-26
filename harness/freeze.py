@@ -19,12 +19,18 @@ sys.path[:0] = [str(REPO), str(REPO / "harness")]
 
 GROUPS = {
     "evaluator": ["ladder/accept_common.py", "ladder/accept_l1.py", "ladder/accept_l2.py", "ladder/accept_l3.py", "ladder/guest_level.py", "ladder/guest_l3.py", "ladder/synthetic.py", "ladder/requirements.py", "ladder/levels.py",
-                  "validation/guest_run.py", "validation/run_candidate.py"],
+                  "validation/guest_run.py", "validation/run_candidate.py", "validation/acceptance.py"],
     "integrity_guard": ["harness/integrity.py"],
     "model_input": ["validation/feedback.py", "harness/autorepair.py", "harness/arms/research-l1.md", "harness/arms/research-l2.md", "harness/arms/research-l3.md", "docs/ladder/common.md",
                     "docs/ladder/level-1.md", "docs/ladder/level-2.md", "docs/ladder/level-3.md", "spec/ladder.pl", "packet.py", "ladder/build_packet.py"],
     "orchestration": ["harness/repair_batch.py", "harness/remote.py", "harness/repair_step.py", "harness/repair.py", "harness/run.py", "harness/profiles.py",
                       "harness/loop_guard.py", "harness/docsproxy.py", "harness/proxy.py", "harness/arms/run.sh", "harness/arms/repair-session.sh"],
+    "tools_and_sandbox": ["harness/tools.py", "harness/sandbox.py", "harness/inside.py", "harness/capture.py"],
+    "arms": ["harness/arms/research-l1-simple.md", "harness/arms/research-l2-simple.md", "harness/arms/research-l3-simple.md"],
+    "checker": ["check.py", "analyse.py", "structure.py", "speclib.py", "harness/extra_checks.py", "harness/ansible_scan.py", "ladder/static.py", "validation/accommodate.py",
+                "validation/synthetic_env.py"],
+    "measures": ["harness/exact_values.py", "harness/complexity.py"],
+    "decision_rules": ["docs/ladder/phase-a-plan-2026-12-27.md", "docs/evaluator-versions-and-classification.md"],
     "calibration": ["ladder/controls/l1.json", "ladder/controls/l2.json", "ladder/controls/l3.json", "ladder/controls.py", "ladder/gates.py"],
 }
 PROFILE = "flash-nothink-gufo"
@@ -37,12 +43,14 @@ def sha(data: bytes) -> str:
 
 def current() -> dict:
     import autorepair
+    import complexity
+    import exact_values
     import integrity
     from ladder.accept_common import EVALUATOR_VERSION
     from profiles import PROFILES
     serve = re.search(r"gufo serve .*?(?= > )", (REPO / "harness/arms/run.sh").read_text())
     return {
-        "versions": {"evaluator": EVALUATOR_VERSION, "integrity_guard": integrity.GUARD_VERSION},
+        "versions": {"evaluator": EVALUATOR_VERSION, "integrity_guard": integrity.GUARD_VERSION, "exact_values": exact_values.VERSION, "complexity": complexity.VERSION},
         "sampling": {"profile": PROFILE, **PROFILES[PROFILE]},
         "serving_command": serve.group(0) if serve else None,
         "repair_prompt_sha256": sha(autorepair.REPAIR_PROMPT.encode()),

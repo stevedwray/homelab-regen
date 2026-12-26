@@ -11,13 +11,13 @@ ladder_level(ladder_data, 2, 'the single sign-on data tier: PostgreSQL and Redis
 ladder_level(ladder_proxy, 3, 'a reverse proxy with TLS in front of an application that already runs').
 
 % ladder_env(Service, NAME, Kind, Note): the whole list of environment variables a deploy may read. Kinds: secret, address, value.
-ladder_env(ladder_cache, 'APT_CACHER_2_ADMIN_PASSWORD', secret, 'login for the cache''s maintenance page').
+ladder_env(ladder_cache, 'APT_CACHER_2_ADMIN_PASSWORD', secret, 'login for the cache''s maintenance actions').
 ladder_env(ladder_cache, 'LAB_IP_EGRESS_2', address, 'the outbound proxy; it listens on port 3128').
 ladder_env(ladder_data, 'AUTHENTIK_2_POSTGRES_PASSWORD', secret, 'the database''s password').
 
 secret_variable(ladder_cache, admin_password, 'APT_CACHER_2_ADMIN_PASSWORD').
 secret_variable(ladder_data, db_password, 'AUTHENTIK_2_POSTGRES_PASSWORD').
-requires_secret(ladder_cache, admin_password, 'login for the cache\'s report and maintenance page').
+requires_secret(ladder_cache, admin_password, 'login for the cache\'s maintenance actions; its report page is read without a login').
 requires_secret(ladder_data, db_password, 'its database').
 
 % ---- level 1: from stacks/apt_cacher.pl ----

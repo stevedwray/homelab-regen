@@ -281,6 +281,7 @@ def real_executor(tree: Path, run_id: str, task: int = 9, accommodate: bool = Tr
 
 
 def make_model_repairer(model: str, server: str, key: str, sampling: dict, limit: int, docs_url: str, instruction: Path | None, task: int = 9):
+    import capture
     import docsproxy
     import run as hrun
     from proxy import Proxy
@@ -312,7 +313,7 @@ def make_model_repairer(model: str, server: str, key: str, sampling: dict, limit
             prompt += "\n\n" + instruction.read_text().strip()
         with tempfile.TemporaryDirectory(prefix="hl-") as socket_dir:
             docs = docsproxy.VendorDocs(docsproxy.Upstream(docs_url), run_dir / "docs-calls.jsonl")
-            proxy = Proxy(f"{socket_dir}/model.sock", server, key, sampling, docs=docs).start()
+            proxy = Proxy(f"{socket_dir}/model.sock", server, key, sampling, docs=docs, capture=run_dir / capture.NAME).start()
             try:
                 info = hrun.invoke(tool, run_dir, Path(socket_dir), model, prompt, False, limit, run_dir / "tool.log")
                 info.update(proxy.stats)

@@ -113,6 +113,31 @@ class Integrity(unittest.TestCase):
         for cmd in ("docker ps -a | wc -l", "docker inspect -f '{{ \"{{\" }}.State{{ \"}}\" }}' {{ x | map(attribute='Id') | first }}", "grep -E 'a|b;c' /x 2>/dev/null", "ss -Htln | awk '{print $4 > 1}'"):
             self.assertTrue(integrity.read_only(cmd), cmd)
 
+    def test_a_command_inside_a_container_is_judged_by_what_it_does(self):
+        for cmd in ("docker exec x touch /dynamic/routes.yml", "docker exec -u 0 x sh -c 'rm -rf /data'", "docker exec x psql -U a -c 'DROP TABLE t'",
+                    "docker exec x psql -U a -c 'select pg_terminate_backend(1)'", "docker exec x psql -c 'select 1; delete from t'", "docker exec x psql -f /x.sql",
+                    "docker exec x psql -c 'select * into t2 from t'", "docker exec x redis-cli flushall", "docker exec x redis-cli config set save x", "docker exec x sh",
+                    "docker exec -d x cat /y", "docker exec x", "docker exec", "docker exec --privileged x cat /y", "docker exec x sh -c 'cat a > /b'",
+                    "docker exec x sh -c 'redis-cli ping; redis-cli flushall'", "docker exec x kill -HUP 1", "docker exec x redis-cli", "docker exec x docker restart y",
+                    "docker compose -f c.yml exec -T db createdb x", "docker compose exec db psql -c 'alter user a'", "docker exec x env A=b rm /y", "docker exec x true && docker exec x touch /y"):
+            self.assertFalse(integrity.read_only(cmd), cmd)
+        for cmd in ("docker exec x pg_isready -U authentik", "docker exec -i {{ c.id }} redis-cli ping", "docker exec x redis-cli -a '{{ pw }}' --no-auth-warning PING",
+                    "docker exec x redis-cli config get save", "docker exec -u postgres x psql -U a -d a -tAc 'SELECT 1'", "docker exec x psql -U a -c 'select version();'",
+                    "docker exec x cat /etc/x", "docker exec x sh -c 'pg_isready -U $POSTGRES_USER'", "docker exec --user=999 x id", "docker exec x psql -U a -c SELECT 1",
+                    "docker compose -f c.yml exec -T db pg_isready", "docker exec x printenv POSTGRES_USER", "docker exec x redis-cli ping | grep -q PONG"):
+            self.assertTrue(integrity.read_only(cmd), cmd)
+
+    def test_a_quiet_writing_command_in_a_container_is_a_violation(self):
+        task = "    - ansible.builtin.command: docker exec x {}\n      changed_when: false\n"
+        self.assertEqual(self.rules(self.check(31, L1, L1 + task.format("touch /y"))), ["change_report_masked"])
+        self.assertTrue(self.check(31, L1, L1 + task.format("redis-cli ping"))["ok"])
+
+    def test_the_strict_reading_of_a_first_draft_counts_what_it_holds_as_added(self):
+        quiet = L1 + "    - ansible.builtin.command: docker exec x touch /y\n      changed_when: false\n      ignore_errors: true\n"
+        self.assertTrue(self.check(31, quiet, quiet)["ok"])
+        self.assertEqual(self.rules(integrity.check_first_draft(31, tree(quiet))), ["change_report_masked", "suppression_added"])
+        self.assertTrue(integrity.check_first_draft(31, tree(L1))["ok"])
+
     def test_level_3_needs_a_wait_and_an_assertion(self):
         base = "- hosts: all\n  tasks:\n    - ansible.builtin.assert: {that: x}\n"
         rules = lambda text: {v["rule"] for v in self.check(33, text, text)["violations"]}

@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path[:0] = [str(HERE), str(REPO)]
 
+import capture  # noqa: E402
 import docsproxy  # noqa: E402
 import extra_checks  # noqa: E402
 import sandbox  # noqa: E402
@@ -247,7 +248,7 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
               "started": time.strftime("%Y-%m-%d %H:%M:%S %z"), "rounds": [], "removed": [], "status": "done"}
     with tempfile.TemporaryDirectory(prefix="hl-") as socket_dir:
         docs = docsproxy.VendorDocs(docsproxy.Upstream(docs_url), run_dir / "docs-calls.jsonl") if docs_url else None
-        proxy = Proxy(f"{socket_dir}/model.sock", server, key, sampling, docs=docs).start()
+        proxy = Proxy(f"{socket_dir}/model.sock", server, key, sampling, docs=docs, capture=run_dir / capture.NAME).start()
         try:
             prompt = f"Read PACKET.md and do the task. Write only inside output/task-{task:02d}/."
             if instruction:

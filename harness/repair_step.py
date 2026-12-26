@@ -32,7 +32,7 @@ def step(round_dir: Path, task: int, model: str, profile: str, limit: int, instr
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(output, out / "tree", symlinks=True)
     (out / "info.json").write_text(json.dumps(info, indent=1, default=str))
-    for name in ("tool.log", "docs-calls.jsonl"):
+    for name in ("tool.log", "docs-calls.jsonl", "requests.jsonl.gz"):
         if (round_dir / "session" / name).is_file():
             shutil.copy(round_dir / "session" / name, out / name)
     return info

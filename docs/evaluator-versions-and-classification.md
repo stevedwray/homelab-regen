@@ -30,6 +30,21 @@ Known cases: `pull: always` is an environment limitation; the bootstrap-token de
 and the three-stage-only `bind_flow` were evaluator defects; the accepted-400 tasks (see the scan below) are candidate
 defects unless a person classes a case as an expected duplicate.
 
+## Transcription errors (from 2026-12-27)
+
+A candidate defect gets a second label that says how it came about. It does not change the class, the verdict or any count.
+
+| Label | Meaning | Test |
+|---|---|---|
+| Transcription error | The model had the right value and wrote a damaged copy of it. | The specification (or a documentation page the model had read) states the exact value; the code holds a word that is almost it: characters missing, changed, swapped, or replaced by an ellipsis. |
+| Reasoning error | The model chose a wrong value, structure or step. | Everything else, including a name that nobody gave it (an invented one) and a different but well-formed value, unless the captured session shows that it meant to copy. |
+
+- **The authority is the source, never the model.** `harness/exact_values.py` reads the values from the spec, parses the draft and compares. The draft's own checks, comments and `GAPS.md` do not count.
+- The tool's `damaged` findings are candidates; a person confirms each one. Its `different` and `not_seen` findings are for reading and are not transcription errors by themselves.
+- It knows the values in the spec. A miscopied module parameter or field name from a documentation page is found by a person, from the captured requests.
+- One error counts once per draft, with the number of places. Found in a draft and again in its repairs, it is one origin, and the repairs that failed to remove it are named.
+- The 30 drafts made before this rule hold one: batch 1 level 2 r1, `AUTHENTIK_POSTG…WORD` for `AUTHENTIK_POSTGRES_PASSWORD`. Its first repair saw the error and wrote another damaged copy, `AUTHENTIK_POS…RD`.
+
 ## Tasks that accept an HTTP error as success
 
 `validation/scan_error_acceptance.py TREE` lists uri tasks whose `status_code` includes a 4xx and whether a later GET of the
