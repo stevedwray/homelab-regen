@@ -46,3 +46,25 @@ S 4 at level 2 stopped because the guest has no Python `requests` library, which
 reads `State.Health.Status` from a field that is plain text, the fault that stopped S 2, S 11 and D 5. By reading, not by a run, it would not have been clean with the library either. The verdict stands.
 
 Raw data, outside git: `~/homelab-model-tests/ladder-phase-a-stage1-2026-12-27/` (`scoring/stage1-analysis.json`) and `~/homelab-model-tests/validation/runs/pa1-*`.
+
+## Repairs, up to two per draft (added 28 December)
+
+19 drafts, 49 guest runs, 30 repair sessions. Repairs use the same prompt for both arms, without the simplicity text. Library counts and configuration 5 unchanged; nothing sensitive in the captures.
+
+| | L2 D | L2 S | L1 D | L1 S |
+|---|---|---|---|---|
+| Clean first drafts | 3 of 12 | 6 of 12 | 4 of 6 | 4 of 6 |
+| Repaired to success | 7 of 9 | 1 of 6 | 2 of 2 | 1 of 2 |
+| **Clean after at most two repairs** | **10 of 12** | **7 of 12** | **6 of 6** | **5 of 6** |
+
+The order turns round: S starts ahead at level 2 and ends behind. Neither end result separates the arms (level 2, 10 against 7: one-sided exact test 0.19). The repair rate alone, 7 of 9 against
+1 of 6, would come up by chance in about 1 of 29 such experiments; it was picked out after seeing the data, and the two groups are not alike: six S drafts that failed against nine D drafts.
+D's failures were nearly all a wrong health check on a working stack, the easiest kind to repair. S's were more mixed.
+
+- **S 5 (level 2)** passes everything, but its new script creates the volumes and changes their owner while the task reports "no change". The guard is right to refuse it. Counted, S would have 8 of 12.
+- **S 6 (level 2)** also passes every test, but its second deployment reports a change. The guard also objects to its health loop, which only reads: a false alarm, and it changes nothing here.
+- In 5 of the 19 a repair broke tests that had passed (level 2 D 1, S 6, S 12; level 1 D 6, S 4). D 1 lost the whole stack and never got it back.
+- First repair 7 successes in 3.0 hours, second repair 4 more in 2.2 hours (model time).
+
+**Interruption.** The workstation, which ran the loop, was shut down at 21:02 on 27 December during D 8, round 2. That round's guest run and repair session had both finished, so they were
+used as they were and the draft got no extra attempt; decided before any result was read. Record: `RESUME.md` in `~/homelab-model-tests/repair-phase-a-stage1-2026-12-27/`.
