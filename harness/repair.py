@@ -133,6 +133,7 @@ def main() -> int:
     parser.add_argument("--instruction", type=Path, help="build: add this file's text to the builder's prompt")
     parser.add_argument("--prefill", type=Path, help="build: put these generated files in the output folder first")
     parser.add_argument("--vendor-docs", metavar="URL", help="build: offer the vendor documentation library at URL")
+    parser.add_argument("--vendor-pages", type=Path, help="build: replace the return values of the pages in this file (arms/corrected-pages.json)")
     args = parser.parse_args()
     results = args.results.expanduser().resolve()
     if args.stage == "report":
@@ -145,9 +146,9 @@ def main() -> int:
     key = "none" if args.external else run.ssh(host, "cat /etc/llamacpp/api-key", 60).strip()
     sampling = PROFILES[args.profile]
     name = args.model
-    if args.stage != "build" and (args.reference or args.instruction or args.vendor_docs or args.prefill):
-        raise SystemExit("--reference, --instruction, --prefill and --vendor-docs are for build")
-    for file in ("reference", "instruction", "prefill"):
+    if args.stage != "build" and (args.reference or args.instruction or args.vendor_docs or args.prefill or args.vendor_pages):
+        raise SystemExit("--reference, --instruction, --prefill, --vendor-docs and --vendor-pages are for build")
+    for file in ("reference", "instruction", "prefill", "vendor_pages"):
         if getattr(args, file):
             setattr(args, file, getattr(args, file).resolve(strict=True))
 
@@ -177,7 +178,7 @@ def main() -> int:
             build_args = argparse.Namespace(temperature=sampling["temperature"], reply_cap=sampling["max_tokens"],
                                             sampling=sampling, profile=args.profile, limit=args.limit, guide=None,
                                             loop_guard=True, max_rounds=1, target=target, reference=args.reference,
-                                            instruction=args.instruction, vendor_docs=args.vendor_docs, prefill=args.prefill)
+                                            instruction=args.instruction, vendor_docs=args.vendor_docs, prefill=args.prefill, vendor_pages=args.vendor_pages)
             r = run.one_run(run_dir, name, TOOLS["claude"], job, server, key, build_args)
             fails, requests = len(r["rounds"][0]["fail"]), r["rounds"][0]["requests"]
             line = f"{r['status']}: {fails} FAIL"

@@ -24,6 +24,32 @@ def md_text(value) -> str:
     return ANSIBLE_MARK.sub(lambda m: f"`{m.group(2).split('|')[0]}`" if m.group(1) in "OVCI" else m.group(2).split("|")[0], text)
 
 
+def sample_text(value) -> str:
+    """A sample on one line: text as it is, anything else (and text of several lines) as JSON."""
+    text = value if isinstance(value, str) and value and "\n" not in value else json.dumps(value, ensure_ascii=False)
+    return f"`` {text} ``" if "`" in text else f"`{text}`"
+
+
+def return_values(fields: dict, depth: int = 0) -> list[str]:
+    """One line for each returned field, nested fields indented below their parent. Until 28 December 2026 only the first level was written, without samples."""
+    out = []
+    for name, v in sorted(fields.items()):
+        kind = v.get("type", "") + (f" of {v['elements']}" if v.get("elements") else "")
+        returned = f"returned {md_text(v['returned'])}" if v.get("returned") else "" if depth else "returned "
+        text = md_text(v.get("description"))
+        text = re.sub(r"\s*\n\s*", " ", text) if depth else text
+        bits = [text if not text or text.rstrip()[-1] in ".:!?" or not ({"choices", "sample", "contains"} & v.keys()) else text.rstrip() + "."]
+        if v.get("choices"):
+            bits.append("One of " + ", ".join(f"`{c}`" for c in v["choices"]) + ".")
+        if "sample" in v:
+            bits.append(f"Sample: {sample_text(v['sample'])}")
+        if v.get("contains"):
+            bits.append("Each item has these fields:" if v.get("type") == "list" else "Fields:")
+        out.append(f"{'  ' * depth}- `{name}` ({'; '.join(b for b in (kind, returned) if b)}): " + " ".join(bits))
+        out += return_values(v.get("contains") or {}, depth + 1)
+    return out
+
+
 def module_page(fqcn: str, doc: dict, source: str) -> str:
     d = doc["doc"]
     out = [f"# {fqcn}", "", f"{md_text(d.get('short_description'))}", "",
@@ -48,10 +74,7 @@ def module_page(fqcn: str, doc: dict, source: str) -> str:
     if doc.get("examples"):
         out += ["## Examples", "", "```yaml", doc["examples"].strip(), "```", ""]
     if doc.get("return"):
-        out += ["## Return values", ""]
-        for k, v in sorted(doc["return"].items()):
-            out.append(f"- `{k}` ({v.get('type', '')}; returned {v.get('returned', '')}): {md_text(v.get('description'))}")
-        out.append("")
+        out += ["## Return values", "", *return_values(doc["return"]), ""]
     return "\n".join(out)
 
 

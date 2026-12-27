@@ -1,6 +1,6 @@
 # Phase E design: documentation (draft for review, 2026-12-28)
 
-Written for the operator. **Nothing here is approved, built or frozen.** Phase A is closed: arm D (documentation library, instruction, the level's checklist) stays the baseline.
+Written for the operator. **Approved as a design on 28 December 2026, with the offline preparation; no GPU or guest work is approved.** The rules that count are in `phase-e-plan-2026-12-28.md`. Phase A is closed: arm D (documentation library, instruction, the level's checklist) stays the baseline.
 
 ## What the phase A drafts show
 

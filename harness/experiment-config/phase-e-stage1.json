@@ -1,0 +1,8 @@
+{
+ "name": "pe1",
+ "configuration": "harness/experiment-config/ladder-config-6.json",
+ "base": "~/homelab-model-tests/framework/ladder-phase-e-stage1",
+ "batches": [{"level": 2, "arms": ["D", "R", "Q"], "repeats": 12}],
+ "budget": 2,
+ "rule": {"level": 2, "control": "D", "first": "R", "second": "Q", "second_needs": 2, "needs": 4}
+}

@@ -82,6 +82,30 @@ class Simplicity(unittest.TestCase):
         self.assertIn('D) options=(--vendor-docs $DOCS --instruction "$CHECKLIST")', text)
 
 
+class ReturnedFields(unittest.TestCase):
+    """Arm Q's checklist is arm D's with one item added at the end of the list, the same at every level."""
+    ITEM = ('Results that a later task reads: the exact names and types of the fields the module or command returns, from the "Return values" part of its page, '
+            'and how to write literal double braces in a playbook.')
+
+    def test_one_line_is_added_and_it_names_no_answer(self):
+        for level, number in ((1, 8), (2, 7), (3, 7)):
+            control = (ARMS / f"research-l{level}.md").read_text().splitlines()
+            changed = (ARMS / f"research-l{level}-fields.md").read_text().splitlines()
+            at = changed.index(f"{number}. {self.ITEM}")
+            self.assertTrue(changed[at - 1].startswith(f"{number - 1}. "))
+            self.assertEqual(changed[:at] + changed[at + 1:], control, level)
+        for word in ("Health", "State", "ID", "raw", "docker", "compose", "format"):
+            self.assertNotRegex(self.ITEM, rf"(?i)\b{word}\b")
+
+    def test_run_sh_gives_each_arm_its_checklist_and_pages(self):
+        text = (ARMS / "run.sh").read_text()
+        self.assertIn('R) options=(--vendor-docs $DOCS --instruction "$CHECKLIST" --vendor-pages "$PAGES")', text)
+        self.assertIn('Q) options=(--vendor-docs $DOCS --instruction "${CHECKLIST%.md}-fields.md" --vendor-pages "$PAGES")', text)
+        self.assertEqual(text.count("--vendor-pages"), 2)
+        self.assertIn("arms R and Q need a ladder task", Simplicity.run_sh(self, ARMS="D R Q"))
+        self.assertIn("only 0 GiB free", Simplicity.run_sh(self, ARMS="D R Q", TASK="32", CHECKLIST=str(ARMS / "research-l2.md")))
+
+
 class LevelOneWording(unittest.TestCase):
     """The specification asks for the report page without the login, so nothing may say that the login protects it (configurations 1 to 4 did)."""
 

@@ -213,7 +213,9 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
                    check=True, capture_output=True)
     sampling = getattr(args, "sampling", None) or {"temperature": args.temperature, "max_tokens": args.reply_cap}
     reference, instruction = getattr(args, "reference", None), getattr(args, "instruction", None)
-    docs_url = getattr(args, "vendor_docs", None)
+    docs_url, pages = getattr(args, "vendor_docs", None), getattr(args, "vendor_pages", None)
+    if pages and not docs_url:
+        raise SystemExit("corrected pages need the documentation library")
     if docs_url and tool.name != "claude":
         raise SystemExit("the documentation library is wired up for Claude Code only")
     if reference:
@@ -242,12 +244,13 @@ def one_run(run_dir: Path, model: str, tool, task: int, server: str, key: str, a
               "reference_sha": hashlib.sha256(reference.read_bytes()).hexdigest()[:12] if reference else None,
               "instruction_sha": hashlib.sha256(instruction.read_bytes()).hexdigest()[:12] if instruction else None,
               "loop_guard_sha": hashlib.sha256((REPO / "harness/loop_guard.py").read_bytes()).hexdigest()[:12] if guard else None,
-              "vendor_docs": docs_url, "prefill": str(prefill) if prefill else None,
+              "vendor_docs": docs_url, "vendor_pages_sha": hashlib.sha256(pages.read_bytes()).hexdigest()[:12] if pages else None, "prefill": str(prefill) if prefill else None,
               "spec_commit": subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
                                             capture_output=True, text=True).stdout.strip(),
               "started": time.strftime("%Y-%m-%d %H:%M:%S %z"), "rounds": [], "removed": [], "status": "done"}
     with tempfile.TemporaryDirectory(prefix="hl-") as socket_dir:
-        docs = docsproxy.VendorDocs(docsproxy.Upstream(docs_url), run_dir / "docs-calls.jsonl") if docs_url else None
+        docs = docsproxy.VendorDocs(docsproxy.Upstream(docs_url), run_dir / "docs-calls.jsonl",
+                                    pages=json.loads(pages.read_text()) if pages else None) if docs_url else None
         proxy = Proxy(f"{socket_dir}/model.sock", server, key, sampling, docs=docs, capture=run_dir / capture.NAME).start()
         try:
             prompt = f"Read PACKET.md and do the task. Write only inside output/task-{task:02d}/."

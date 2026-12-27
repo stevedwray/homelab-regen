@@ -3,6 +3,7 @@
 python3 -m unittest discover -s harness
 """
 import argparse
+import hashlib
 import http.server
 import json
 import shutil
@@ -111,6 +112,52 @@ class Restrictions(unittest.TestCase):
         self.assertIn("returns nothing", docsproxy.ready(Fake(found=())))
 
 
+class CorrectedPages(unittest.TestCase):
+    """Arms R and Q read corrected return values; without the corrections every answer is the server's own, byte for byte."""
+    PATH, HEADER = "vendor/x/m.md", "[Vendor documentation: x 1 -- here]\n\n"
+    BODY = "# m\n\n## Examples\n\nold\n\n## Return values\n\n- `a` (list): old\n"
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.log = Path(folder.name) / "c.jsonl"
+        self.pages = {self.PATH: {"page_sha256": hashlib.sha256(self.BODY.encode()).hexdigest(), "before": "- `a` (list): old\n", "after": "- `a` (list): new é\n  - `ID` (str)\n"}}
+        self.hit = {"file_path": self.PATH, "heading_path": "x > m > Return values", "chunk_text": "- `a` (list): old", "score": 0.5}
+
+    def ask(self, name, text, pages):
+        fake = type("One", (), {"request": lambda _, method, params=None: {"content": [{"type": "text", "text": text}]}})()
+        answer = ask(docsproxy.VendorDocs(fake, self.log, pages=pages), name, {"file_path": self.PATH, "query": "q"})["content"][0]["text"]
+        return answer, json.loads(self.log.read_text().splitlines()[-1])
+
+    def test_without_corrections_nothing_changes(self):
+        for name, text in (("get_document", self.HEADER + self.BODY), ("search_vendor_docs", json.dumps(self.hit, indent=1))):
+            answer, record = self.ask(name, text, None)
+            self.assertEqual(answer, text)
+            self.assertFalse({"corrected", "not_corrected"} & record.keys())
+
+    def test_only_the_return_values_of_an_opened_page_change(self):
+        answer, record = self.ask("get_document", self.HEADER + self.BODY, self.pages)
+        self.assertEqual(answer, self.HEADER + self.BODY.replace("- `a` (list): old\n", self.pages[self.PATH]["after"]))
+        self.assertEqual((record["corrected"], record["content"]), ([self.PATH], answer))
+
+    def test_only_the_return_values_part_of_a_search_changes(self):
+        other = {**self.hit, "heading_path": "x > m > Examples"}
+        answer, record = self.ask("search_vendor_docs", "\n".join(json.dumps(h, indent=2) for h in (other, self.hit)), self.pages)
+        self.assertEqual(docsproxy.objects(answer), [other, {**self.hit, "chunk_text": self.pages[self.PATH]["after"].strip()}])
+        self.assertEqual(record["corrected"], [self.PATH])
+        self.assertEqual([h["score"] for h in record["hits"]], [0.5, 0.5])
+
+    def test_a_page_that_is_not_the_expected_one_is_passed_on_and_recorded(self):
+        for name, text in (("get_document", self.HEADER + self.BODY.replace("Examples", "Example")), ("search_vendor_docs", json.dumps({**self.hit, "chunk_text": "other"}))):
+            answer, record = self.ask(name, text, self.pages)
+            self.assertEqual((answer, record["not_corrected"]), (text, [self.PATH]))
+
+    def test_a_library_with_another_page_is_reported_before_a_batch(self):
+        server = lambda text: type("One", (), {"request": lambda _, method, params=None: {"content": [{"type": "text", "text": text}]}})()
+        self.assertIsNone(docsproxy.uncorrectable(server(self.HEADER + self.BODY), self.pages))
+        self.assertIn(self.PATH, docsproxy.uncorrectable(server(self.HEADER + self.BODY + "x"), self.pages))
+
+
 class McpServer(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -164,6 +211,30 @@ class InTheSandbox(unittest.TestCase):
         self.assertEqual(result["prefill_report"], {"placed": 1, "unchanged": 1, "modified": [], "deleted": []})
         self.assertEqual(result["stray"], [], logs)
         self.assertEqual(result["status"], "done", logs)
+
+    def test_a_corrected_page_reaches_the_model_and_the_result_names_the_corrections(self):
+        class OnePage(Fake):
+            def request(self, method, params=None):
+                if params and params.get("name") == "get_document":
+                    return {"content": [{"type": "text", "text": CorrectedPages.HEADER + CorrectedPages.BODY}]}
+                return super().request(method, params)
+        library = http.server.ThreadingHTTPServer(("127.0.0.1", 0), McpServer)
+        library.fake = OnePage()
+        threading.Thread(target=library.serve_forever, daemon=True).start()
+        server = standin.start()
+        server.script = [{"name": "mcp__vendor-docs__get_document", "input": {"file_path": CorrectedPages.PATH}}]
+        for each in (library, server):
+            self.addCleanup(each.server_close)
+            self.addCleanup(each.shutdown)
+        with tempfile.TemporaryDirectory() as tmp:
+            pages = Path(tmp) / "pages.json"
+            pages.write_text(json.dumps({CorrectedPages.PATH: {"page_sha256": hashlib.sha256(CorrectedPages.BODY.encode()).hexdigest(),
+                                                               "before": "- `a` (list): old\n", "after": "- `a` (list): marker-corrected\n"}}))
+            args = argparse.Namespace(temperature=0.2, reply_cap=1000, limit=180, guide=None, max_rounds=1, loop_guard=True, vendor_pages=pages,
+                                      vendor_docs=f"http://127.0.0.1:{library.server_port}/mcp")
+            result = run.one_run(Path(tmp) / "r1", "standin", TOOLS["claude"], 12, f"http://127.0.0.1:{server.server_port}", "dry-run-key", args)
+            self.assertEqual(result["vendor_pages_sha"], hashlib.sha256(pages.read_bytes()).hexdigest()[:12])
+        self.assertIn("marker-corrected", str(server.seen[-1]["messages"]))
 
 
 if __name__ == "__main__":

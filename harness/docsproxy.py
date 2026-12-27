@@ -4,8 +4,12 @@ The builder talks to the harness's proxy, never to the server. The tool list is 
 server offers (the repository's documents, other tools) is visible or callable, and the server's wording that points at
 them never reaches the model.
 
-python3 harness/docsproxy.py <url> [--ca FILE]    check that the server can serve a run
+python3 harness/docsproxy.py <url> [--ca FILE] [--pages FILE]    check that the server can serve a run
+
+With --pages (arms/corrected-pages.json, made by ladder/page_corrections.py) the "Return values" part of the named pages is replaced on its way to the
+builder; the library itself is not changed. Without it every answer passes as the server gave it.
 """
+import hashlib
 import json
 import re
 import ssl
@@ -122,11 +126,48 @@ def refused(name: str, arguments: dict) -> tuple[dict, str | None]:
     return {}, f"there is no tool named {name}"
 
 
-class VendorDocs:
-    """Answers the MCP messages of one run. `log` gets one JSON line per tool call, with the returned text."""
+def corrected_page(text: str, page: dict) -> str | None:
+    """A fetched page with its corrected return values, or None if it is not the page the correction was made for. The server puts one header line
+    and an empty line before the page; they stay."""
+    header, _, body = text.partition("\n\n")
+    if hashlib.sha256(body.encode()).hexdigest() != page["page_sha256"] or not body.endswith(page["before"]):
+        return None
+    return f"{header}\n\n{body[:-len(page['before'])]}{page['after']}"
 
-    def __init__(self, upstream, log: Path, suggest: bool = False):
-        self.upstream, self.log, self.lock, self.suggest = upstream, log, threading.Lock(), suggest
+
+def corrected_hits(text: str, pages: dict) -> tuple[str, list[str], list[str]]:
+    """One search result part with corrected return values: the new text, the pages corrected in it, and those whose text was not the expected one."""
+    done, unexpected, hits = [], [], objects(text)
+    for hit in hits:
+        page = pages.get(hit.get("file_path"))
+        if page and str(hit.get("heading_path")).endswith("> Return values"):
+            if hit.get("chunk_text") == page["before"].strip():
+                hit["chunk_text"] = page["after"].strip()
+                done.append(hit["file_path"])
+            else:
+                unexpected.append(hit["file_path"])
+    return ("\n".join(json.dumps(h, indent=2, ensure_ascii=False) for h in hits) if done else text), done, unexpected
+
+
+class VendorDocs:
+    """Answers the MCP messages of one run. `log` gets one JSON line per tool call, with the returned text. `pages` holds corrected pages by path;
+    a page that is not the one its correction was made for is passed on as it is and logged under "not_corrected": such a run does not count."""
+
+    def __init__(self, upstream, log: Path, suggest: bool = False, pages: dict | None = None):
+        self.upstream, self.log, self.lock, self.suggest, self.pages = upstream, log, threading.Lock(), suggest, pages or {}
+
+    def correct(self, name: str, arguments: dict, text: str, record: dict) -> str:
+        if name == "search_vendor_docs":
+            text, done, unexpected = corrected_hits(text, self.pages)
+        elif name == "get_document" and (page := self.pages.get(arguments.get("file_path"))):
+            new = corrected_page(text, page)
+            text, done, unexpected = (text, [], [arguments["file_path"]]) if new is None else (new, [arguments["file_path"]], [])
+        else:
+            return text
+        for key, paths in (("corrected", done), ("not_corrected", unexpected)):
+            if paths:
+                record[key] = record.get(key, []) + paths
+        return text
 
     def handle(self, message: dict) -> dict | None:
         method, ident = message.get("method"), message.get("id")
@@ -168,6 +209,8 @@ class VendorDocs:
             if name == "search_vendor_docs" and any("file_path" in o and not vendor_path(o["file_path"]) for o in objects(text)):
                 dropped += 1                 # never pass on anything that is not vendor documentation
                 continue
+            if self.pages and not result.get("isError"):
+                text = self.correct(name, arguments, text, record)
             content.append({"type": "text", "text": text})
         text = "\n".join(part["text"] for part in content)
         error = bool(result.get("isError")) or text.startswith("ERROR:")
@@ -219,9 +262,24 @@ def ready(upstream) -> str | None:
     return None
 
 
+def uncorrectable(upstream, pages: dict) -> str | None:
+    """Why the corrections do not fit the library as it is now, or None. Each page is fetched and compared."""
+    for path, page in sorted(pages.items()):
+        try:
+            answer = upstream.request("tools/call", {"name": "get_document", "arguments": {"file_path": path}})
+        except (OSError, ValueError, KeyError) as error:
+            return f"the server did not answer: {str(error)[:200]}"
+        if corrected_page("\n".join(c.get("text", "") for c in answer.get("content") or []), page) is None:
+            return f"{path} is not the page its correction was made for"
+    return None
+
+
 def main() -> int:
-    ca = sys.argv[sys.argv.index("--ca") + 1] if "--ca" in sys.argv else None
-    why = ready(Upstream(sys.argv[1], ca))
+    option = lambda name: sys.argv[sys.argv.index(name) + 1] if name in sys.argv else None
+    upstream = Upstream(sys.argv[1], option("--ca"))
+    why = ready(upstream)
+    if not why and option("--pages"):
+        why = uncorrectable(upstream, json.loads(Path(option("--pages")).read_text()))
     print(why or "ready")
     return 1 if why else 0
 

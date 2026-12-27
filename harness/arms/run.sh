@@ -6,6 +6,8 @@
 # Arm G: arm D with a checklist derived from the Prolog spec by checklist.py instead of the hand-written one.
 # Arm F: arm D, and the files the deterministic generator writes are already in the output folder (generate.py, task 9).
 # Arm S: arm D, and the simplicity text after the checklist (ladder tasks only; docs/ladder/phase-a-plan-2026-12-27.md).
+# Arm R: arm D, and the Ansible pages of the library with their full return values (corrected-pages.json; the library is not changed). Ladder tasks only.
+# Arm Q: arm R, and one more checklist item (docs/ladder/phase-e-plan-2026-12-28.md).
 # The arms are interleaved. Rerunning skips finished drafts. The model that was loaded is restored.
 #   run.sh <results folder>          ARMS="A" or "D E" (default), REPEATS=6
 set -u
@@ -14,14 +16,16 @@ FLASH=qwen3.8-flash-next-q4-gufo
 DOCS=https://docs-rag.lab.gibbsgreatly.xyz/mcp
 M=/mnt/nvme2/models-gguf/qwen3.8-flash-next-q4/UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf
 TASK=${TASK:-9}   # 9 (the sign-on deployment) or a ladder task: 31 (level 1), 32 (level 2), 33 (level 3)
-CHECKLIST=${CHECKLIST:-$H/arms/research.md}   # arm D: the level's own checklist, arms/research-l<level>.md; arm S reads the file of the same name ending in -simple.md
+CHECKLIST=${CHECKLIST:-$H/arms/research.md}   # arm D: the level's own checklist, arms/research-l<level>.md; arm S reads the file of the same name ending in -simple.md, arm Q -fields.md
+PAGES=$H/arms/corrected-pages.json
 export HARNESS_MEMORY_MAX=${HARNESS_MEMORY_MAX:-8G}
 mkdir -p "$D"; LOG=$D/run.log
 exec 9>"$D/lock"; flock -n 9 || { echo "already running"; exit 1; }
 echo $$ > "$D/pid"
 say() { echo "$(date +%H:%M) $*" >> "$LOG"; }
 api() { curl -s -H "Authorization: Bearer $(cat /etc/llamacpp/api-key)" "$@"; }
-library() { case " $ARMS " in *" B "*|*" C "*|*" D "*|*" E "*|*" F "*|*" G "*|*" S "*) python3 "$H/docsproxy.py" $DOCS >> "$LOG" 2>&1 ;; esac; }
+library() { case " $ARMS " in *" B "*|*" C "*|*" D "*|*" E "*|*" F "*|*" G "*|*" S "*) python3 "$H/docsproxy.py" $DOCS >> "$LOG" 2>&1 || return 1 ;; esac
+  case " $ARMS " in *" R "*|*" Q "*) python3 "$H/docsproxy.py" $DOCS --pages "$PAGES" >> "$LOG" 2>&1 ;; esac; }
 library || { say "STOP: the documentation library cannot serve a run; nothing was unloaded"; exit 1; }
 pgrep -x gufo >/dev/null && { say "STOP: a gufo is already running"; exit 1; }
 was=$(curl -s localhost:8099/running | python3 -c 'import json,sys; print((json.load(sys.stdin).get("running") or [{}])[0].get("model",""))')
@@ -42,6 +46,7 @@ restore() {
 trap restore EXIT
 [ "$TASK" = 9 ] || case " $ARMS " in *" A "*|*" E "*|*" F "*|*" G "*) say "STOP: arms A, E, F and G are task 9 only"; exit 1 ;; esac
 case " $ARMS " in *" S "*) [ "$TASK" != 9 ] && [ -f "${CHECKLIST%.md}-simple.md" ] || { say "STOP: arm S needs a ladder task and ${CHECKLIST%.md}-simple.md"; exit 1; } ;; esac
+case " $ARMS " in *" R "*|*" Q "*) [ "$TASK" != 9 ] && [ -f "${CHECKLIST%.md}-fields.md" ] || { say "STOP: arms R and Q need a ladder task and ${CHECKLIST%.md}-fields.md"; exit 1; } ;; esac
 [ "$TASK" = 9 ] || [ "$(basename "$CHECKLIST")" = "research-l$((TASK-30)).md" ] || { say "STOP: task $TASK needs CHECKLIST=arms/research-l$((TASK-30)).md"; exit 1; }
 say "start: arms $ARMS, $REPEATS each (was loaded: $was)"
 api -m 120 localhost:8099/unload >/dev/null 2>&1; sleep 30
@@ -64,6 +69,8 @@ for rep in $(seq "$REPEATS"); do
       C) options=(--vendor-docs $DOCS --instruction "$H/arms/consult.md") ;;
       D) options=(--vendor-docs $DOCS --instruction "$CHECKLIST") ;;
       S) options=(--vendor-docs $DOCS --instruction "${CHECKLIST%.md}-simple.md") ;;
+      R) options=(--vendor-docs $DOCS --instruction "$CHECKLIST" --vendor-pages "$PAGES") ;;
+      Q) options=(--vendor-docs $DOCS --instruction "${CHECKLIST%.md}-fields.md" --vendor-pages "$PAGES") ;;
       F) [ -d "$D/generated-09" ] || python3 "$H/../generate.py" 9 --out "$D/generated-09" >> "$LOG" 2>&1 || { say "STOP: generate.py failed"; exit 1; }
          options=(--vendor-docs $DOCS --instruction "$H/arms/research-generated.md" --prefill "$D/generated-09") ;;
       G) options=(--vendor-docs $DOCS --instruction "$H/arms/research-derived.md") ;;
