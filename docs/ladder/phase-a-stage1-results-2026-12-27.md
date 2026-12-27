@@ -68,3 +68,5 @@ D's failures were nearly all a wrong health check on a working stack, the easies
 
 **Interruption.** The workstation, which ran the loop, was shut down at 21:02 on 27 December during D 8, round 2. That round's guest run and repair session had both finished, so they were
 used as they were and the draft got no extra attempt; decided before any result was read. Record: `RESUME.md` in `~/homelab-model-tests/repair-phase-a-stage1-2026-12-27/`.
+
+**Phase A closed by the operator on 28 December 2026.** Arm D stays the baseline; the simplicity text is not adopted. Next: `phase-e-design-2026-12-28.md`.
