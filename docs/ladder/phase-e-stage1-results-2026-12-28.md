@@ -1,5 +1,9 @@
 # Phase E, stage 1: results (2026-12-28)
 
+**Closed by the operator on 29 December 2026.** Arm D stays the baseline, the corrected pages are not loaded into the shared library, there is no stage 2.
+With guard 7 (`guard-7-rejudgement-2026-12-29.md`) Q has 4 clean first drafts instead of 3, and 8 instead of 7 after repairs. The decision is the same. The tables below keep the verdicts of the frozen guard 6.
+Next: `phase-d-design-2026-12-29.md`.
+
 Written for the operator. Plan: `phase-e-plan-2026-12-28.md`. Configuration 6, unchanged before and after every step. The whole stage ran on the Framework, 02:01 to 12:03 UTC, without a stop.
 
 ## Result
