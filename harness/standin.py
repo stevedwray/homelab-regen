@@ -49,12 +49,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
                      "content_block": {**block, "input": {}} if call else {"type": "text", "text": ""}}
             delta = ({"type": "input_json_delta", "partial_json": json.dumps(block["input"])} if call
                      else {"type": "text_delta", "text": "done"})
+            thinks = (request.get("thinking") or {}).get("type") == "enabled" and getattr(self.server, "thinks", False)
+            thought = [("content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "thinking", "thinking": "", "signature": ""}}),
+                       ("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "marker-thought"}}),
+                       ("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "signature_delta", "signature": "x"}}),
+                       ("content_block_stop", {"type": "content_block_stop", "index": 0})] if thinks else []
+            at = 1 if thinks else 0
             for name, data in (
                     ("message_start", {"type": "message_start", "message": {**base, "content": [], "stop_reason": None,
                                                                             "usage": {"input_tokens": 10, "output_tokens": 0}}}),
-                    ("content_block_start", start),
-                    ("content_block_delta", {"type": "content_block_delta", "index": 0, "delta": delta}),
-                    ("content_block_stop", {"type": "content_block_stop", "index": 0}),
+                    *thought,
+                    ("content_block_start", {**start, "index": at}),
+                    ("content_block_delta", {"type": "content_block_delta", "index": at, "delta": delta}),
+                    ("content_block_stop", {"type": "content_block_stop", "index": at}),
                     ("message_delta", {"type": "message_delta", "delta": {"stop_reason": stop, "stop_sequence": None},
                                        "usage": {"output_tokens": 5}}),
                     ("message_stop", {"type": "message_stop"})):

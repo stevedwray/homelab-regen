@@ -1,0 +1,285 @@
+{
+ "name": "pd1",
+ "configuration": "harness/experiment-config/ladder-config-7.json",
+ "base": "~/homelab-model-tests/framework/ladder-phase-d",
+ "arms": {
+  "off": "flash-nothink-gufo",
+  "think": "flash-think-gufo"
+ },
+ "budget": 2,
+ "limit": 7200,
+ "rule": {
+  "blocks": 2,
+  "confirm_early": 5,
+  "stop_early": -1,
+  "confirm": 4
+ },
+ "pilot": {
+  "repairs": [
+   {
+    "name": "L2-a-r6",
+    "task": 32,
+    "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-a-r6/tree",
+    "sha256": "81b1cd25eeb6b78136810afed8c1b5b76b43140731214dfb690ed7962e59179e",
+    "feedback": "~/homelab-model-tests/framework/phase-d-drafts/L2-a-r6/feedback.md",
+    "arms": [
+     "think",
+     "off"
+    ]
+   },
+   {
+    "name": "L2-b12-r7",
+    "task": 32,
+    "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-b12-r7/tree",
+    "sha256": "48f94bf876dd91d1ffe97045b4dac3e8e30d998e98f5aa8eec19a0def300f834",
+    "feedback": "~/homelab-model-tests/framework/phase-d-drafts/L2-b12-r7/feedback.md",
+    "arms": [
+     "think"
+    ]
+   }
+  ],
+  "drafts": [
+   {
+    "task": 33,
+    "number": 1,
+    "arm": "think"
+   }
+  ]
+ },
+ "pairs": [
+  {
+   "name": "L3-b3-r10",
+   "task": 33,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L3-b3-r10/tree",
+   "sha256": "95c8760632c84150f33604f47c2dd96e1d9511b440803cc57ae0fb1e5fea2cd2",
+   "source": "repair-2026-12-25/rep-L3-r10",
+   "block": 1
+  },
+  {
+   "name": "L2-e-r3",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-e-r3/tree",
+   "sha256": "e6894989f0027682a850187fa270f6b202232f32c5055a72635a64d5496e0a62",
+   "source": "ladder-phase-e-stage1-2026-12-28/ladder-phase-e-stage1/repairs/pe1rep-L2-D-r3",
+   "block": 1
+  },
+  {
+   "name": "L2-b12-r8",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-b12-r8/tree",
+   "sha256": "b4787789022afffa58aabd7cdefa791edfdf7318e6dec3bbe6abe59601b96fb3",
+   "source": "repair-2026-12-24/rep-L2-r8",
+   "block": 1
+  },
+  {
+   "name": "L2-b12-r3",
+   "task": 32,
+   "kind": "behaviour",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-b12-r3/tree",
+   "sha256": "4541b5dc93af336a445230d49dfb8f4800c9c61b5f1964c703b92a88d63b85ef",
+   "source": "repair-2026-12-24/rep-L2-r3",
+   "block": 1
+  },
+  {
+   "name": "L3-b3-r6",
+   "task": 33,
+   "kind": "deployment",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L3-b3-r6/tree",
+   "sha256": "adda4303aac642bfe615574f69e7e8d575fb6020e76f11bc61d7bf0b605c59e6",
+   "source": "repair-2026-12-25/rep-L3-r6",
+   "block": 1
+  },
+  {
+   "name": "L2-b12-r1",
+   "task": 32,
+   "kind": "deployment",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-b12-r1/tree",
+   "sha256": "e77933ff5a8e5255b6b7f69a2f2eb49044b9120dd03a023079cf36c7759d9f6e",
+   "source": "repair-2026-12-24/rep-L2-r1",
+   "block": 1
+  },
+  {
+   "name": "L3-b3-r5",
+   "task": 33,
+   "kind": "behaviour",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L3-b3-r5/tree",
+   "sha256": "370557fdab27b42e5cdd8162f12405bb4e02fad4f13bc842c1e59c7d917d4761",
+   "source": "repair-2026-12-25/rep-L3-r5",
+   "block": 1
+  },
+  {
+   "name": "L2-e-r11",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-e-r11/tree",
+   "sha256": "65496e36078f53605578ec9f950a5e7cff77b02ebee728f7102b5c154dbe933b",
+   "source": "ladder-phase-e-stage1-2026-12-28/ladder-phase-e-stage1/repairs/pe1rep-L2-D-r11",
+   "block": 1
+  },
+  {
+   "name": "L3-b3-r3",
+   "task": 33,
+   "kind": "behaviour",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L3-b3-r3/tree",
+   "sha256": "3314392a952091562b9941267cc26a5e51644ae8b380cb367fca9ca656b28d62",
+   "source": "repair-2026-12-25/rep-L3-r3",
+   "block": 1
+  },
+  {
+   "name": "L2-a-r11",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-a-r11/tree",
+   "sha256": "9bec9e28f0a494a08733a355ec3ae4ef555fb349987489878d9ee99c0bf2a9c2",
+   "source": "repair-phase-a-stage1-2026-12-27/results/pa1rep-L2-D-r11",
+   "block": 1
+  },
+  {
+   "name": "L3-b3-r7",
+   "task": 33,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L3-b3-r7/tree",
+   "sha256": "aa678f9b2136e6f4639771d9dedee166f7f35e4fb8a01396384a0930c9148b5b",
+   "source": "repair-2026-12-25/rep-L3-r7",
+   "block": 1
+  },
+  {
+   "name": "L2-a-r12",
+   "task": 32,
+   "kind": "deployment",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-a-r12/tree",
+   "sha256": "3c653878fbb5e4fe45bda060b988f90e7b5412c38e3a894277515ef8037c11ab",
+   "source": "repair-phase-a-stage1-2026-12-27/results/pa1rep-L2-D-r12",
+   "block": 1
+  },
+  {
+   "name": "L2-a-r5",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-a-r5/tree",
+   "sha256": "8d27719e8cdd2c94d661f4234e472f8a5f22c25cb112cb4c15fa67ffbe0240b6",
+   "source": "repair-phase-a-stage1-2026-12-27/results/pa1rep-L2-D-r5",
+   "block": 1
+  },
+  {
+   "name": "L2-a-r7",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-a-r7/tree",
+   "sha256": "30bc6a18f34f7b3edf05b57d3302b7a03f851403fcb01439aa8b07daca98e04e",
+   "source": "repair-phase-a-stage1-2026-12-27/results/pa1rep-L2-D-r7",
+   "block": 1
+  },
+  {
+   "name": "L2-b12-r4",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-b12-r4/tree",
+   "sha256": "eb282cf2f223e6aab68ff69ef01262ad3e78218d9fb79515ac9fc32ecc8261f0",
+   "source": "repair-2026-12-24/rep-L2-r4",
+   "block": 1
+  },
+  {
+   "name": "L3-b3-r9",
+   "task": 33,
+   "kind": "behaviour",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L3-b3-r9/tree",
+   "sha256": "465b59464d0c4a6aff6b7d6f391a4b06107d81bcc87946974039e207104e9969",
+   "source": "repair-2026-12-25/rep-L3-r9",
+   "block": 1
+  },
+  {
+   "name": "L2-e-r7",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-e-r7/tree",
+   "sha256": "082296fa63a2a6be635201f79dfb67fda85d819c1956565c7f2f0b023ecc3706",
+   "source": "ladder-phase-e-stage1-2026-12-28/ladder-phase-e-stage1/repairs/pe1rep-L2-D-r7",
+   "block": 2
+  },
+  {
+   "name": "L2-a-r2",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-a-r2/tree",
+   "sha256": "ca760b97ecbb779cec260ca0b7cb1c2a1f95046d22b38040ce1781dd3e40c85f",
+   "source": "repair-phase-a-stage1-2026-12-27/results/pa1rep-L2-D-r2",
+   "block": 2
+  },
+  {
+   "name": "L2-e-r9",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-e-r9/tree",
+   "sha256": "13d0d5c03dbb64a080237555f80398ca7bbb9842a9d8fa6447fb0e3bc5975ff2",
+   "source": "ladder-phase-e-stage1-2026-12-28/ladder-phase-e-stage1/repairs/pe1rep-L2-D-r9",
+   "block": 2
+  },
+  {
+   "name": "L2-b12-r5",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-b12-r5/tree",
+   "sha256": "51f742bd645607cb2da003c91a4d3c1aefeb85e9b7cf0adc58e5d86614924796",
+   "source": "repair-2026-12-24/rep-L2-r5",
+   "block": 2
+  },
+  {
+   "name": "L2-e-r12",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-e-r12/tree",
+   "sha256": "07581f2f620678b0cb27cc3d5ad4f1f10d7e083300385dda8fbf49f5805c1936",
+   "source": "ladder-phase-e-stage1-2026-12-28/ladder-phase-e-stage1/repairs/pe1rep-L2-D-r12",
+   "block": 2
+  },
+  {
+   "name": "L2-e-r4",
+   "task": 32,
+   "kind": "deployment",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-e-r4/tree",
+   "sha256": "2d5c7d6f3f2aa8061b4aa06cfee3c1ac1244031c3c81a447fab55cdbe88c520a",
+   "source": "ladder-phase-e-stage1-2026-12-28/ladder-phase-e-stage1/repairs/pe1rep-L2-D-r4",
+   "block": 2
+  },
+  {
+   "name": "L2-a-r1",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-a-r1/tree",
+   "sha256": "c27a67e6c7cf0720e8e01526d51cf35f74720e22eb7dbeeca57329561560913f",
+   "source": "repair-phase-a-stage1-2026-12-27/results/pa1rep-L2-D-r1",
+   "block": 2
+  },
+  {
+   "name": "L2-b12-r6",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-b12-r6/tree",
+   "sha256": "e82671839a4279509d10da4d66a8b37c9f8886f9282b93b199dd3552c493ff32",
+   "source": "repair-2026-12-24/rep-L2-r6",
+   "block": 2
+  },
+  {
+   "name": "L2-e-r6",
+   "task": 32,
+   "kind": "deployment",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-e-r6/tree",
+   "sha256": "203f309e077f0effcf3bdc99d446c506308b87853da34aaaeaffb70a394032c8",
+   "source": "ladder-phase-e-stage1-2026-12-28/ladder-phase-e-stage1/repairs/pe1rep-L2-D-r6",
+   "block": 2
+  },
+  {
+   "name": "L2-a-r10",
+   "task": 32,
+   "kind": "own check",
+   "candidate": "~/homelab-model-tests/framework/phase-d-drafts/L2-a-r10/tree",
+   "sha256": "d0af0b72b19ad2bf24852f8a1b9751f82edac9b0b317498f44bfd27bec8bd713",
+   "source": "repair-phase-a-stage1-2026-12-27/results/pa1rep-L2-D-r10",
+   "block": 2
+  }
+ ]
+}

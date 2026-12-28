@@ -72,6 +72,14 @@ def read(path: Path) -> list[dict]:
         return [json.loads(line) for line in f]
 
 
+def thinking(records: list[dict]) -> dict:
+    """How many model replies there are, how many hold thinking text, and how many requests hand earlier thinking back."""
+    replies = [r for r in records if r["path"] == "/v1/messages" and r["status"] == 200]
+    thought = sum(any(json.loads(d).get("delta", {}).get("thinking") for d in re.findall(r"^data: (\{.*thinking_delta.*\})\s*$", r["reply"], re.M)) for r in replies)
+    back = sum(any(isinstance(m.get("content"), list) and any(b.get("type") == "thinking" for b in m["content"]) for m in r["request"].get("messages") or []) for r in replies)
+    return {"replies": len(replies), "with_thinking": thought, "handed_back": back}
+
+
 def main() -> int:
     bad = 0
     for r in read(Path(sys.argv[1])):

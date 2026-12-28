@@ -176,12 +176,15 @@ def check_isolation(workspace: Path) -> list[str]:
 
 # ---------------- the loop ----------------
 
-def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer, task: int = 9, strict: bool = False) -> dict:
+def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer, task: int = 9, strict: bool = False, first_run: Path | None = None) -> dict:
     """executor(tree, run_id) -> run directory with result.json; repairer(round_dir, tree_in, feedback, history, run_dir) -> (tree_out, info).
 
     strict (the ladder tasks): success is `clean` (deploys, every test passes after both deployments, deployment 2 changes no state and reports no
     change) AND the integrity guard (harness/integrity.py) holds against the draft the repair started from. A tree that is clean but fails the
-    guard is recorded as such and the loop stops there: it is not a success. Without strict the older rule applies: `functional`."""
+    guard is recorded as such and the loop stops there: it is not a success. Without strict the older rule applies: `functional`.
+
+    first_run: the run directory of an execution of this very candidate, used as round 1's instead of executing it again. Loops that are
+    compared with each other then start from the same evidence, so the first repair of each gets the same feedback."""
     import integrity
     base = out / name
     base.mkdir(parents=True, exist_ok=True)
@@ -204,7 +207,7 @@ def loop(candidate: Path, name: str, out: Path, budget: int, executor, repairer,
         round_dir.mkdir(exist_ok=True)
         shutil.copytree(current, round_dir / "input", symlinks=True)
         started = time.monotonic()
-        run = executor(round_dir / "input", f"{name}-R{k:02d}")
+        run = first_run if first_run and k == 1 else executor(round_dir / "input", f"{name}-R{k:02d}")
         execution_s = round(time.monotonic() - started)
         result = json.loads((run / "result.json").read_text())
         o = outcome(result)

@@ -28,11 +28,11 @@ GROUPS = {
     "tools_and_sandbox": ["harness/tools.py", "harness/sandbox.py", "harness/inside.py", "harness/capture.py"],
     "arms": ["harness/arms/research-l1-simple.md", "harness/arms/research-l2-simple.md", "harness/arms/research-l3-simple.md",
              "harness/arms/research-l1-fields.md", "harness/arms/research-l2-fields.md", "harness/arms/research-l3-fields.md", "harness/arms/corrected-pages.json"],
-    "stage": ["harness/stage.py", "harness/experiment-config/phase-e-stage1.json"],
+    "stage": ["harness/stage.py", "harness/experiment-config/phase-e-stage1.json", "harness/paired.py", "harness/select_pairs.py", "harness/experiment-config/phase-d-pairs.json"],
     "checker": ["ansible_yaml.py", "check.py", "analyse.py", "structure.py", "speclib.py", "harness/extra_checks.py", "harness/ansible_scan.py", "ladder/static.py", "validation/accommodate.py",
                 "validation/synthetic_env.py"],
     "measures": ["harness/exact_values.py", "harness/complexity.py"],
-    "decision_rules": ["docs/ladder/phase-a-plan-2026-12-27.md", "docs/ladder/phase-e-plan-2026-12-28.md", "docs/evaluator-versions-and-classification.md"],
+    "decision_rules": ["docs/ladder/phase-a-plan-2026-12-27.md", "docs/ladder/phase-e-plan-2026-12-28.md", "docs/ladder/phase-d-design-2026-12-29.md", "docs/evaluator-versions-and-classification.md"],
     "calibration": ["ladder/controls/l1.json", "ladder/controls/l2.json", "ladder/controls/l3.json", "ladder/controls.py", "ladder/gates.py"],
 }
 PROFILE = "flash-nothink-gufo"

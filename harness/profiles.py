@@ -46,4 +46,12 @@ PROFILES = {
     "flash-nothink-gufo": {
         "temperature": 0.7, "top_p": 0.8, "top_k": 20, "max_tokens": 32768, "strip_reasoning": True,
     },
+    # The publisher's thinking settings (huggingface.co/Qwen/Qwen3.8-Flash-Next, README.md read on 2026-12-29: temperature 1.0, top_p 0.95,
+    # top_k 20, min_p 0, presence penalty 0, repetition penalty 1), for the same server as flash-nothink-gufo. A request's own values
+    # override the server's `--think off --presence-penalty 1.5`; min_p 0 and repeat penalty 1.0 are the server's already. Effort is not
+    # sent, so the model's default (xhigh) applies. The reply limit is that of the other profile: a larger one could overflow the context.
+    "flash-think-gufo": {
+        "temperature": 1.0, "top_p": 0.95, "top_k": 20, "presence_penalty": 0.0, "max_tokens": 32768, "strip_reasoning": True,
+        "thinking": {"type": "enabled"},
+    },
 }

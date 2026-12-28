@@ -1,97 +1,110 @@
-# Phase D design: thinking (draft for review, 2026-12-29)
+# Phase D: thinking, beginning with paired repairs (revision 2, 2026-12-29)
 
-Written for the operator. **Nothing here is approved: no build work, no GPU, no guest run.** Phase E is closed; arm D of phases A and E (library, instruction, the level's checklist) stays the baseline and is called **Off** here.
+Written for the operator and Astra. Revision 1 (same file, commit 9892302) compared thinking under our own sampling and started with first drafts; Astra's review replaced both.
+**Built and tested offline only. Not approved: installation on the Framework, any GPU work, any guest run, any push or merge.**
 
-## Question
+## 1. The two configurations
 
-Does Flash-Next produce more clean work when it thinks first, and is it enough to let it think only when repairing?
+| Setting | Baseline (Off) | Thinking | Source of the thinking value |
+|---|---|---|---|
+| Thinking | off | on | - |
+| Temperature | 0.7 | 1.0 | publisher's card, model file |
+| Top p | 0.8 | 0.95 | publisher's card, model file |
+| Presence penalty | 1.5 | 0 | publisher's card |
+| Top k / min p / repetition penalty | 20 / 0 / 1.0 | the same | publisher's card |
+| Effort | - | `xhigh`, the model's default | publisher's card, chat template |
+| Earlier thinking | - | kept in the conversation, the default | publisher's card |
+| Longest reply | 32,768 tokens | the same | our choice, see below |
 
-| Way of working | First draft | Repairs |
+- **Verified:** Hugging Face, `Qwen/Qwen3.8-Flash-Next`, README.md and generation_config.json, read on 29 December (README sha256 `5c151489…e104`). Gufo has the same presets built in for each mode.
+- **Our server forces a penalty of 1.5 on both modes.** The thinking arm therefore sends its own values with each request, which override the server's. The baseline's server command and requests stay as they were.
+- **Tested** with the real Claude Code against a stand-in model: each arm sends exactly these values, and Claude Code hands earlier thinking back. **Read in Gufo's source but not tried:** that Gufo accepts the penalty and the thinking switch on this route. The pilot shows it.
+- **Longest reply:** the publisher advises far more. Our repair sessions already reach 66,000 prompt tokens of 131,072, so a larger reply could overflow the context. If the pilot reaches the limit, it goes to 49,152 for both arms.
+
+As Astra says, this compares two complete configurations. It cannot tell which setting made a difference.
+
+## 2. Candidates and selection
+
+The pool is every failed first draft of levels 2 and 3 made with the baseline prompt: 29. Each was sorted by what its first run showed. How its earlier repairs went was not used.
+
+| What the first run showed | Level 2 | Level 3 | Block 1 | Block 2 | Pilot |
+|---|---|---|---|---|---|
+| Service worked, the playbook's own check stopped it | 18 | 2 | 7 + 2 | 8 | 3 left over |
+| Stopped before the service worked | 4 | 1 | 2 + 1 | 2 | |
+| Playbook finished, a test or the second deployment failed | 1 | 3 | 1 + 3 | 0 | |
+| **Total** | **23** | **6** | **16** | **10, and up to 6 new** | |
+
+- `harness/select_pairs.py` draws with a fixed seed; names and hashes are in `harness/experiment-config/phase-d-pairs.json`.
+- **Level 3 has only six failed drafts.** Block 2 would make 10 new baseline drafts at level 3 and use up to six that fail, in order of their number.
+
+## 3. How a pair runs
+
+- The original draft is executed once under the frozen evaluator. Both arms get that same run and the same feedback text. If it passes this time, it leaves the comparison for both arms.
+- Up to two repairs per arm, each in a fresh session; which arm goes first alternates. Every tree of every round is kept.
+- Before the analysis, the recorded replies must show thinking in the thinking arm only, no refused request, and an unchanged library.
+- Everything runs on the Framework alone (`harness/paired.py`) and can be resumed.
+
+## 4. Sample size and rule
+
+The measure is **clean after at most two repairs**. The lead is the pairs only thinking gets clean, minus the pairs only the baseline gets clean.
+
+| After | Lead | What follows |
 |---|---|---|
-| **Off** (baseline) | without thinking | without thinking |
-| **Repair-only** | without thinking | with thinking |
-| **Always** | with thinking | with thinking |
+| Block 1 (16 pairs) | 5 or more | promising: propose a confirmation |
+| | -1 or less | stop |
+| | 0 to 4 | block 2 |
+| Block 2 (up to 32 pairs) | 4 or more | promising: propose a confirmation |
+| | 3 or less | thinking stays off; no benefit shown, none disproved |
 
-Off and Repair-only have the same first drafts. So two sets of drafts are enough, and every failed Off draft is repaired twice, separately: once without and once with thinking. Comparing the two on the same drafts removes the luck of the draft.
-
-## Why it may help, and why it may not
-
-- **For:** level 3 drafts were shown the right text and misapplied it. In phase E two drafts opened the page that gives `Health` as plain text and still read it as a nested field. More documentation did not fix that.
-- **Against:** in 11 of phase E's 21 failures the stack worked and only the playbook's own check of it was wrong. A model that thinks longer may add more such checks. `extra_checks` is therefore watched.
-- **Room to improve:** first drafts, much (clean at level 2: 8 of 24, level 3: 4 of 10). Repairs, less: after two of them the baseline has 19 of 24 at level 2 and 8 of 10 at level 3.
-
-Flash-Next has never been run with thinking in this project. Qwen4 has: much slower and not better (`docs/model-testing.md`). That was another model on easier checks.
-
-## The one variable
-
-Thinking on or off, sent with each request. Gufo accepts that switch on the route Claude Code uses (read in its source and documentation, not yet tried), so both arms share one server and take turns.
-
-| Setting | Off | Thinking |
+| True clean rate after two repairs, baseline about 65 % | Called promising | Needs block 2 |
 |---|---|---|
-| Temperature, top p, top k, presence penalty | 0.7, 0.8, 20, 1.5 | the same |
-| Effort | - | the model's default, `xhigh` |
-| Longest single reply | 32,768 tokens | 65,536, because thinking counts towards it |
-| Time limit for a session | 7,200 s | 7,200 s |
+| 53 % (thinking is worse) | 1 % | 24 % |
+| 65 % (no difference) | 12 % | 58 % |
+| 78 % | 56 % | 76 % |
+| 85 % | 83 % | 70 % |
+| 91 % | 95 % | 55 % |
 
-- **The time limit rises from 3,600 s for both.** The longest of the last 82 drafts took 1,538 s and none reached the reply limit, so this should not change Off.
-- **The model card, as mirrored, advises other sampling for thinking** (temperature 1.0, top p 0.95, no presence penalty). Using it would change four things at once. The penalty is also fixed when the server starts, so the arms could not take turns.
-  The price: a poor result means "thinking with our sampling does not help", not "thinking does not help". Phases B and C cover those settings.
+Simulated, with drafts that differ in difficulty. "Promising" is not adoption: about one in eight useless changes would pass.
 
-## Steps, each with its own approval
+Reported besides: success after one repair, wins, losses, ties, regressions, integrity violations, failure mechanisms that persist (classed without the arm's name), time, tokens, and both per clean draft.
 
-**0. Pilot: 3 thinking drafts (two at level 2, one at level 3) and one thinking repair of an old failed draft.** No guest scoring, no judgement of quality; these drafts are never counted. It answers:
+## 5. Pilot and GPU time
 
-- Do the recorded replies contain thinking in this arm, and none in Off (one short Off request)?
-- Does Claude Code send the thinking back in the next turn, and does Gufo accept it?
-- How long does it take? Does any reply or session hit a limit, or the conversation get compacted?
+Three thinking repairs or drafts and one baseline repair, on drafts outside the comparison: one level 2 draft repaired in both arms, a second one with thinking, and one new level 3 first draft with thinking. No guest run, nothing judged, nothing counted. It has to show:
 
-Fixed now: if the median draft takes more than 45 minutes, or a reply hits its limit, effort goes down to `medium` and the pilot is repeated once. If that fails too, I stop and report.
+1. thinking in the replies of the thinking arm only, and handed back;
+2. no refused request, no reply at the limit, no session cut off (limit 7,200 s, both arms);
+3. how long it takes.
 
-**1. First drafts: 8 at level 2 and 8 at level 3 in each arm (32), interleaved, scored twice (64 guest runs).** Level 3 is included because it is where text was misapplied, and because level 2's failures are by now well known to us.
-
-**2. Repairs, up to two for each draft that is not clean.** Off drafts both ways, Always drafts with thinking.
-
-| Step | GPU, estimated | Basis |
+| Step | GPU time, estimated | Guest runs |
 |---|---|---|
-| 0 | 1 to 3 h | thinking 3 to 5 times slower: **a guess**, the pilot replaces it |
-| 1 | 8 to 13 h | Off about 2 h, the rest thinking |
-| 2 | 10 to 16 h | about 10 failed Off drafts and 6 failed Always drafts |
+| Pilot | 1 to 2 h | 0 |
+| Block 1 | 10 to 16 h | about 75 |
+| Block 2, if needed | 11 to 17 h | about 95 |
 
-GLM is unloaded during GPU work. Everything runs on the Framework alone, as in phase E.
+Basis: a baseline repair takes about 9 minutes and a draft needs about 1.5 of them. Thinking is assumed to add 10,000 to 30,000 tokens per session at the measured 26 tokens a second, which makes it 1.7 to 3 times slower. **That assumption is untested.**
+If the pilot puts block 1 above 24 hours, I come back before starting it.
 
-## Rules, fixed before any draft
+## 6. Should first drafts with thinking wait for the repairs?
 
-1. **Always** goes on to confirmation if it has at least 5 more clean first drafts than Off, of 16.
-2. **Repair-only** goes on if thinking repairs at least 3 more of the same failed drafts than repairing without it.
-3. If both pass, both go on. If neither passes, thinking stays off. As before, that does not show there is no benefit.
+**Wait, but do not require a gain.** Repairing with feedback and writing without it are different skills, so a neutral repair result says little about drafting.
 
-| True clean rate of Always (level 2 / level 3; Off 33 / 40 %) | Rule 1 passes |
-|---|---|
-| 33 / 40 % (no gain) | 5 % |
-| 50 / 55 % | 24 % |
-| 60 / 65 % | 46 % |
-| 70 / 75 % | 69 % |
-| 80 / 85 % | 88 % |
+- Block 1 says "stop": no drafting experiment.
+- Otherwise: propose it after the repairs, sized with the measured times, with clean after two repairs as its primary measure. If thinking repairs are promising, both arms of it repair with thinking.
 
-| True repair rate without / with thinking, 10 drafts | Rule 2 passes |
-|---|---|
-| 60 / 60 % (no gain) | 13 % |
-| 60 / 80 % | 40 % |
-| 50 / 90 % | 79 % |
+## 7. Where I disagree, or would add something
 
-**So this finds only large gains.** That fits the price: thinking has to be clearly better to be worth several times the time. Rule 2 is weak and only decides what is looked at again.
+1. **There is little room above the baseline.** With the budget and guard as now, 20 of these 29 drafts already came clean within two repairs. A real but modest gain will often look like nothing. Success after one repair (14 of 29) has more room and is shown beside it, without deciding.
+2. **Only failed drafts are tested.** That suits a question about repair. It does not measure the whole way of working; the drafting experiment does.
+3. **Most of the pool is one mechanism,** a wrong self-check on a working stack (18 of 23 at level 2). The mixture is representative, so a gain may be a gain on that mechanism. Results are shown for each kind.
+4. **Reusable patterns (the new phase):** agreed. We know these failures well by now, so patterns written from them can only be judged on tasks nobody has tuned to. The unseen tasks should be defined before that phase starts.
+5. **Converter:** corrected in the code since phase E, and the 20 pages are ready. Loading them changes the library, so it should wait until phase D has finished, with its own approval. They need a note on `Publishers`: all four drafts that used that field misread it.
 
-Reported beside them: clean after two repairs for all three ways, time per clean result, regressions during repair, extra checks, transcription errors, strict integrity. Failures are classed from copies without the arm, before the totals are opened.
-A session that ends at a limit counts as a failure of its arm and is named. Definitions, reruns after machine faults and "no looking early" stay as in phases A and E.
+## Research order from here
 
-## To build first, offline
+D thinking, F repair workflow and feedback, new: reusable patterns, G task decomposition, B and C temperature and presence penalty, I context, H secondary sampling, J inference speed, K unseen tasks.
 
-1. A thinking profile, and the switch in the harness's proxy. Tests that Off's requests stay the same.
-2. `run.sh`, `repair-session.sh` and `stage.py`: a thinking setting per arm, two ways of repairing the same draft, level 3 scoring in one stage.
-3. A check before scoring that every recorded reply has thinking in the right arm only.
-4. Guard 7 and these rules frozen as configuration 7, installed on the Framework before the pilot with its own approval.
+## Next, each with its own approval
 
-## Decisions for you
-
-1. The same sampling in both arms (recommended), or the card's sampling for thinking.
-2. Levels 2 and 3 with 8 each (recommended), or level 2 alone with 12.
+1. Freeze configuration 7 (guard 7, this plan, the pairs), install it and the drafts on the Framework, run the pilot.
+2. Block 1. 3. Block 2, if the rule asks for it.
