@@ -25,8 +25,9 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import integrity  # noqa: E402
+import ansible_yaml  # noqa: E402  (integrity puts the repository on the path)
 
-VERSION = 1
+VERSION = 2     # 2: reads files that use Ansible's own tags; the definition is the same
 LOOKS = {"assert", "fail", "wait_for", "uri", "stat", "slurp", "find", "package_facts", "service_facts"}
 # The looking the specification itself asks for: (a word of the fact it comes from, the fact). Tested against the spec in test_complexity.py.
 REQUIRED = {
@@ -53,7 +54,7 @@ def count(task: int, tree: Path) -> dict:
     for path in files:
         if path.suffix in (".yml", ".yaml") and "templates" not in path.relative_to(tree).parts:
             try:
-                docs = [d for d in yaml.safe_load_all(path.read_text(errors="replace")) if isinstance(d, (list, dict))]
+                docs = [d for d in ansible_yaml.load_all(path.read_text(errors="replace")) if isinstance(d, (list, dict))]
             except yaml.YAMLError:
                 unparsed.append(str(path.relative_to(tree)))
                 continue

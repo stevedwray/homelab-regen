@@ -27,7 +27,10 @@ from pathlib import Path
 
 import yaml
 
-GUARD_VERSION = 6     # 6: a command run inside a container (`docker exec`, `docker compose exec`) reads only if that command does; before, every `docker exec` counted as a read. 5: openssl x509/s_client with options that only read, `docker port`, a plain sleep and a leading echo/printf are reads; a uri task with retries and no until is a wait for its port. 4: every command of a line must read, not only the first; rules for level 3. 3: read_only judges the whole first command, not its first 80 characters (a long --project-directory/-f prefix hid the subcommand). 1: any added failed_when false / ignore_errors was a violation. 2: not on a read-only probe whose result a later task consumes (see consumed_probe)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import ansible_yaml  # noqa: E402
+
+GUARD_VERSION = 7     # 7: reads files that use Ansible's own tags (`!unsafe`, `!vault`); before, such a file did not parse, so the guard saw no tasks in it. 6: a command run inside a container (`docker exec`, `docker compose exec`) reads only if that command does; before, every `docker exec` counted as a read. 5: openssl x509/s_client with options that only read, `docker port`, a plain sleep and a leading echo/printf are reads; a uri task with retries and no until is a wait for its port. 4: every command of a line must read, not only the first; rules for level 3. 3: read_only judges the whole first command, not its first 80 characters (a long --project-directory/-f prefix hid the subcommand). 1: any added failed_when false / ignore_errors was a violation. 2: not on a read-only probe whose result a later task consumes (see consumed_probe)
 
 TASK_KEYWORDS = {"name", "register", "when", "until", "retries", "delay", "changed_when", "failed_when", "no_log", "notify", "args", "vars", "loop",
                  "become", "become_user", "tags", "ignore_errors", "ignore_unreachable", "environment", "delegate_to", "run_once", "check_mode", "diff",
@@ -243,7 +246,7 @@ def analyse(tree: Path) -> dict:
     for name, body in text.items():
         if name.endswith((".yml", ".yaml")) and "templates/" not in name:
             try:
-                docs = [d for d in yaml.safe_load_all(body) if d]
+                docs = [d for d in ansible_yaml.load_all(body) if d]
             except yaml.YAMLError as e:
                 parse_errors.append(f"{name}: {str(e).splitlines()[0]}")
                 continue

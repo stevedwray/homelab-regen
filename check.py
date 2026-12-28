@@ -23,6 +23,7 @@ from pathlib import Path
 import yaml
 
 import analyse
+import ansible_yaml
 import structure
 from speclib import HERE, TASKS, column, one, query
 import packet  # noqa: E402
@@ -105,7 +106,7 @@ def code_files(output: Path) -> list[Path]:
 
 def load_yaml(path: Path):
     try:
-        return yaml.safe_load(text(path))
+        return ansible_yaml.load(text(path))
     except yaml.YAMLError:
         return None
 
@@ -146,7 +147,7 @@ def parses(output: Path) -> list[str]:
         name = f.relative_to(output)
         try:
             if f.suffix in (".yml", ".yaml"):
-                list(yaml.safe_load_all(text(f)))
+                list(ansible_yaml.load_all(text(f)))
             elif f.suffix == ".json":
                 yaml.safe_load(text(f))
             elif f.suffix == ".py":

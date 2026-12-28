@@ -8,6 +8,8 @@ from pathlib import Path
 
 import yaml
 
+import ansible_yaml
+
 DOCUMENTS = {".md"}
 
 
@@ -105,7 +107,7 @@ def walk(node):
 
 def load(source: str):
     try:
-        return list(yaml.safe_load_all(source))
+        return list(ansible_yaml.load_all(source))
     except yaml.YAMLError:
         return []
 

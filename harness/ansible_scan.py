@@ -11,6 +11,9 @@ from pathlib import Path
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import ansible_yaml  # noqa: E402
+
 # Task keywords that are never module arguments. Left out on purpose: vars, delay, retries, until, environment
 # (some modules take them), and the include_*/import_* modules, which accept vars and tags.
 KEYWORDS = {"register", "when", "notify", "no_log", "loop", "with_items", "become", "become_user",
@@ -43,7 +46,7 @@ def _walk(tasks, found: list, where: str):
 def scan_file(path: Path, root: Path) -> list[str]:
     where = str(path.relative_to(root))
     try:
-        docs = list(yaml.safe_load_all(path.read_text()))
+        docs = list(ansible_yaml.load_all(path.read_text()))
     except (yaml.YAMLError, UnicodeDecodeError) as e:
         return [f"{where}: not valid YAML ({str(e).splitlines()[0][:80]})"] if path.suffix in (".yml", ".yaml") and "playbooks" in where else []
     found: list[str] = []

@@ -25,11 +25,12 @@ import yaml
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(REPO), str(REPO / "harness")]
+import ansible_yaml  # noqa: E402
 import integrity  # noqa: E402
 from ladder.levels import LEVELS  # noqa: E402
 from speclib import query  # noqa: E402
 
-VERSION = 1
+VERSION = 2     # 2: reads files that use Ansible's own tags (`!unsafe`, `!vault`) instead of falling back to their text
 WORD = re.compile(r"[A-Za-z0-9_…./:@-]+")
 PATH = re.compile(r"(?<![\w/:.])/[\w.-]+(?:/[\w.-]+)+")
 NAME = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")
@@ -136,7 +137,7 @@ def parsed(tree: Path) -> tuple[str, list[tuple[dict, dict]]]:
         docs = None
         if path.suffix in (".yml", ".yaml"):
             try:
-                docs = [d for d in yaml.safe_load_all(body) if d]
+                docs = [d for d in ansible_yaml.load_all(body) if d]
             except yaml.YAMLError:
                 docs = None
         if docs is None:

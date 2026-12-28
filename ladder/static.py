@@ -14,6 +14,7 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import ansible_yaml  # noqa: E402
 from ladder.levels import LEVELS  # noqa: E402
 from speclib import query  # noqa: E402
 
@@ -44,7 +45,7 @@ def findings(output: Path, task: int) -> tuple[list[str], list[str]]:
         if stray.name == "ansible.cfg" or any(part in ("library", "roles", "filter_plugins", "action_plugins", "modules") or part.endswith("_plugins") for part in rel.parts):
             fails.append(f"{rel}: Ansible would load this as code; not allowed")
     try:
-        doc = yaml.safe_load(play.read_text())
+        doc = ansible_yaml.load(play.read_text())
     except yaml.YAMLError as e:
         return [f"{play.name} does not parse: {str(e).splitlines()[0]}"], notes
     if not isinstance(doc, list) or not all(isinstance(p, dict) and "hosts" in p for p in doc):
