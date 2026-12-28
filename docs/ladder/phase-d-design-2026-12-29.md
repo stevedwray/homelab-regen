@@ -1,7 +1,7 @@
 # Phase D: thinking, beginning with paired repairs (revision 2, 2026-12-29)
 
 Written for the operator and Astra. Revision 1 (same file, commit 9892302) compared thinking under our own sampling and started with first drafts; Astra's review replaced both.
-**Built and tested offline only. Not approved: installation on the Framework, any GPU work, any guest run, any push or merge.**
+**Approved by the operator on 29 December: freezing and installing configuration 7, and the pilot. Not approved: blocks 1 and 2, any guest run, any push or merge.**
 
 ## 1. The two configurations
 

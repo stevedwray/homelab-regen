@@ -1,0 +1,124 @@
+{
+ "name": "ladder-config-7",
+ "recorded": {},
+ "checked": {
+  "versions": {
+   "evaluator": 2,
+   "integrity_guard": 7,
+   "exact_values": 2,
+   "complexity": 2
+  },
+  "sampling": {
+   "profile": "flash-nothink-gufo",
+   "temperature": 0.7,
+   "top_p": 0.8,
+   "top_k": 20,
+   "max_tokens": 32768,
+   "strip_reasoning": true
+  },
+  "serving_command": "gufo serve --host 127.0.0.1 --port 8090 --sessions 1 llm --model $M --context 131072 --speculative off --served-model-name $FLASH --cache-ram-bytes 8589934592 --think off --presence-penalty 1.5 --min-p 0 --repeat-penalty 1.0",
+  "repair_prompt_sha256": "8183998385bb093f24175e501abe9943dfac6bd1152a048f35f38c5855bd6296",
+  "packet_sha256": {
+   "31": "6cd040bc8b7d86c15ebdd9fbd06347cb08c8a3bc63d16d0e3f87f9666de7155d",
+   "32": "f6d083251cdfc6afa7069e95acf4c1cd791b242afbbe5de0af7f676fe72071ff",
+   "33": "911cbf4d05e166ac495c9fe7524222142bc4d0970757573389175f553b6506e5"
+  },
+  "files": {
+   "evaluator": {
+    "ladder/accept_common.py": "4a0dbfaaf7b048236c8a7ac7f6a2bbdbbc6f9ae862e5dd231d411ab96f867830",
+    "ladder/accept_l1.py": "834d17b7da78c654aa9aa51737ae90734e2bf90fd072168787c14a5a42df74a1",
+    "ladder/accept_l2.py": "dd39d22b5bad9dd64094a9aff2fe53be505b4e4244b8e444db88217ddc0165a0",
+    "ladder/accept_l3.py": "10208217f992ce413bc2f14ba30d77aa98f7e723f93581eec540215a4e2ec543",
+    "ladder/guest_level.py": "5718dabb64079338056595092397b43d86f0996b43e09862d48038946a1b45ff",
+    "ladder/guest_l3.py": "3a2f225409e147b761d080590bd04cabbf5ec976e99e47c5226f42028f5da42e",
+    "ladder/synthetic.py": "4918716aec5447c765eee314942183e375063cf9c23cd660a8d27b80826f4768",
+    "ladder/requirements.py": "3149546737be94dc8153364ada2c41840012d7c41eadf777275cf636c0aecf46",
+    "ladder/levels.py": "1ec296c9b57eaa04253a1c134bc06ffab97527a223870865d441aa31fedc2144",
+    "validation/guest_run.py": "51397af34603006e08ba2521463e1c913e9249b5671312c99e8df5e8f68eb82d",
+    "validation/run_candidate.py": "42fb24cf4fd3205c16e2158f82f93481eefba87b24fc381c97efc167dd9f5555",
+    "validation/acceptance.py": "6d0fb0fbfd116167f12d69587294b8adea5595de16797de062a73f6aad347cfe"
+   },
+   "integrity_guard": {
+    "harness/integrity.py": "369632496d10e719b25ada14bfc76b93e923cb2a194f9fa493e87123e56d5741"
+   },
+   "model_input": {
+    "validation/feedback.py": "7fb76e46caed90e376811618b7d83af091fffc6513a8c2d9f56b588d06d165cb",
+    "harness/autorepair.py": "8ee7c5cce5e7672cd4061045bcd0e2b6d800f93daf948736bb24800f92b34356",
+    "harness/arms/research-l1.md": "37143b5a69125358c413b8939629bc9dd9938986cb9a47447408b7909391060b",
+    "harness/arms/research-l2.md": "0fe0bd5bd172ee875bad59fbe5aa58c341d173f15a52330b0a12e9e4a3cdad25",
+    "harness/arms/research-l3.md": "75f9425ae10454b224278fa00e9e95672da95d725d3308b59b0019c29ad04b5d",
+    "docs/ladder/common.md": "73140fed9be6528b531452e55912328876fa09e51d404361c70222c9cc9a6b6c",
+    "docs/ladder/level-1.md": "cd648afbfcfbb2a6599e67e2321615683076e42f0096ea382f282a71e073690f",
+    "docs/ladder/level-2.md": "3cb48ee8ea03fc591cc2efdde4909a59ad1f6736981f13cdb0ff0b8da242ff2e",
+    "docs/ladder/level-3.md": "9928ea57da58ae2b6897ef674fb8196de8c692fb1930ed031da3f4edaa69f0e8",
+    "spec/ladder.pl": "ef094aec8e9173a21a8a5772f444c30b59e52599832f6f1b82e6612084ffc500",
+    "packet.py": "326916526feb42109a9f62748f54c72d36d3319e1c7f84f75e735b34cfd5014a",
+    "ladder/build_packet.py": "be5ebad90491f3538c4b346a6b04148142e92d6e1b4ab57e94c0d09e08bbf501"
+   },
+   "orchestration": {
+    "harness/repair_batch.py": "a45e3f2ff1a508ac8485e021e9d6acce93e3008ad299ec1ce83a9aa834dd960d",
+    "harness/remote.py": "17fb3370395d78d1be568f15bb984642a6c0e8e5b1613f3f85683b1c1cf258c0",
+    "harness/repair_step.py": "22a4444b8021ec9ee5d2c3576a7bb7231b6f660d9b44765fe000bac98acdec07",
+    "harness/repair.py": "b46f4e74e73e060cfc8b53a50fdb99055ce12a5b295610cf62bee8a53b2eb729",
+    "harness/run.py": "fafed104d546d1aabae5a3819ede44d3cf86fbbc778b1cb0038cb6e6be6aefb6",
+    "harness/profiles.py": "3c868ed051b12dd0a7927ccaa99ec11d0a77488b6ad7351eed583e33db2951f3",
+    "harness/loop_guard.py": "fe9f3f5a0dffdd9ba736b18c2d88125eaefe4c6ebe554d7be52922bada0e02ca",
+    "harness/docsproxy.py": "c540b9896e340ff3b8d9411f52efae47b0f8684f642eb7040c6719df4fdbccdf",
+    "harness/proxy.py": "1031db2383c769e3098f020a2cf463f20f1558e235dda2f9c7baf68e64b462b1",
+    "harness/arms/run.sh": "35b35fbf135541497b929e5b0360d7c88a9793df30cb4d84dce7bb7381089ff6",
+    "harness/arms/repair-session.sh": "8286da9f88196a26366cde8b537ed7c797e4ec6155f12593a259035654632d4a"
+   },
+   "tools_and_sandbox": {
+    "harness/tools.py": "67cc9acb07fab126d9b043a1cc2b2b925a0f4ca21561a38bcf68e0971d4f105a",
+    "harness/sandbox.py": "9e89759b1549bfd755708ffe331c0debc17937fe1f060748216ab1118068c211",
+    "harness/inside.py": "9dbbf8cee31252b09dd1681ff53292caeacac8384714c78d51792bd59fe739ae",
+    "harness/capture.py": "34d0276192a2660cf3892c4f66fdce57bb46ae5bbaa13adff94517349a2557f7"
+   },
+   "arms": {
+    "harness/arms/research-l1-simple.md": "7655eb1dc58423855ce9dfdfd4f6b4af78c3dbb64745db65d2d74168dfe3ce6d",
+    "harness/arms/research-l2-simple.md": "ebb8c832e941f5dcc8d5662ca0d2edf8ba1518fba1a36ff52a010e77efeea812",
+    "harness/arms/research-l3-simple.md": "0ec882e7622b26a2cf847b5dee24e1e36daa167425465ccdd42b4e89a80a3885",
+    "harness/arms/research-l1-fields.md": "10719f901592e25f3270faf1e8c6545f26620c6df238bae13b9dbc7469c4260f",
+    "harness/arms/research-l2-fields.md": "2265d8bb7a879e356b5cb1a744dc9e9a55297cec56ecddaa653113a1e0e12566",
+    "harness/arms/research-l3-fields.md": "61c2639abcdf953fa85b629bd41658cd9da8943f07695ccd14a55b670e337e53",
+    "harness/arms/corrected-pages.json": "841b20bf5f30185e9e9a0e4f8f99f4a20933fdd9a98c67306f1eff0f976eea21"
+   },
+   "stage": {
+    "harness/stage.py": "a020c03d7e835504f00126afb8fb4bbcda20d602d56e97cfe1e46e89baa906b0",
+    "harness/experiment-config/phase-e-stage1.json": "f478fdebd4b51686428d23a9643ab6e9a219e69137fa5e457deb5a90af4df1ba",
+    "harness/paired.py": "c0bdd07d1ed8843d615d1543e8a61ad4bf26a518762ec6b85e3acad6805c2133",
+    "harness/select_pairs.py": "05d03db5f362617d5fe1f4787cb2fda4c19662097c727f2506d17b54a1275a4b",
+    "harness/experiment-config/phase-d-pairs.json": "b014bb04ea29cbeeaf5737958cb8814f98842a58fe224e26aec7de0a76f577ae"
+   },
+   "checker": {
+    "ansible_yaml.py": "3de51ac86b2c3d74bfae7832bd1be05b61e80d0ca00bf5b8a8a876ea712aa328",
+    "check.py": "b194dc8624538e8cc43a52dafb1463d00c2722f47bdb7a43ae76b26e3e5c7c70",
+    "analyse.py": "765430e8332326778e3c1857c12f9f7e28ab28f50cc8b25697cc4b443dc792f7",
+    "structure.py": "231ce9ace3d5d122670442c63d18c9893e4ccea6da6f932949118fae54523bc6",
+    "speclib.py": "188f456ee9a8bc2773f7e88a0ef76ea78544a3ce82993f8a425c082747865a13",
+    "harness/extra_checks.py": "0340a6c578b7297586899f4d952ea85a7c8a5f999f055ec791b28570b686c5fc",
+    "harness/ansible_scan.py": "3b3cd29a7908b30dc6de2780f94b0a288859375e82fe7b23e19867381ca50888",
+    "ladder/static.py": "043c2fa76ef99a5f58019d07c18e952a0132de68a73f011537b51e46c9645397",
+    "validation/accommodate.py": "2f314a0df0d3ac213a97111adaf38c472be7c87fe26fcdb59511dd61fec337b3",
+    "validation/synthetic_env.py": "fa8138fb3c2828cfd1d9b14cb2becc460cf9e7397667454fa3883640eb09920a"
+   },
+   "measures": {
+    "harness/exact_values.py": "b91037e1ff66f00a2e45498fc935d1326b7ab19c99a0606e8adacae01c6e7cad",
+    "harness/complexity.py": "25cb60d8351c9e18403cf3f6aa6587c1f47c9341f06d53c33bf798fb8637e5fb"
+   },
+   "decision_rules": {
+    "docs/ladder/phase-a-plan-2026-12-27.md": "afc01905e47563ccba31a0358248e8795fc7a2105361d7ce525a2d081b9b7820",
+    "docs/ladder/phase-e-plan-2026-12-28.md": "2550642ee23b51bbacee0d12a0794959949f1abd31dca141d16e7a5368915277",
+    "docs/ladder/phase-d-design-2026-12-29.md": "06e642cfbbb1690e7ced8649ceab99f50bc69fb65d74267aa00412a30bd97b12",
+    "docs/evaluator-versions-and-classification.md": "a3a42153aedc438192f44dfdfaacd3c142a528a251336ee9a86f8d86406a877d"
+   },
+   "calibration": {
+    "ladder/controls/l1.json": "3f16cf98e69c75714e3419fa8294da7d172aca6dce51f411ef6c9c9e520b5438",
+    "ladder/controls/l2.json": "dee24069ad355112354f4120e49eab824940ff7e6ddf555ecd784bb831fd0943",
+    "ladder/controls/l3.json": "34072e2d1c95811dcfcdd39e855c6c6513c903a14f9a26b676a87149e565212e",
+    "ladder/controls.py": "0709ca2688310f3a6bc3add4332870d2f5edb4a7b214875677b26bf294018c78",
+    "ladder/gates.py": "a620086ab38e5393d9e8f82db1e7b2e47eccb61a41546861df9ff467a289f511"
+   }
+  }
+ }
+}
